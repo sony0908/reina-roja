@@ -876,6 +876,13 @@
         savannaGrass: [[116,100,52],[142,122,64],[168,146,78],[190,168,96],[210,189,118]],
         savannaEarth: [[108,74,50],[132,92,62],[156,112,76],[178,134,94],[198,156,114]],
         borealGround: [[34,50,40],[46,66,52],[60,84,66],[76,102,80],[96,120,96],[116,138,112]],
+        // Paletas artesanales de calzadas, adoquines y cunetas por bioma (mismo dithering Bayer 4x4 que el terreno)
+        roadWarm:     [[96,82,58],[128,111,80],[158,140,104],[188,170,129],[214,198,156],[234,221,182],[246,237,208]],
+        roadVerge:    [[54,47,33],[74,64,45],[96,84,58],[120,105,74],[144,127,92]],
+        roadCold:     [[68,80,92],[92,107,120],[120,136,149],[152,168,180],[186,200,210],[216,227,234],[238,244,248]],
+        roadColdEdge: [[52,64,74],[74,89,102],[102,118,130],[140,156,168],[184,198,208]],
+        roadDesert:   [[116,87,56],[146,113,74],[176,141,96],[204,169,118],[226,194,142],[241,214,168],[250,231,196]],
+        roadBoreal:   [[62,65,54],[84,88,73],[110,113,95],[138,140,118],[168,168,144],[196,194,168],[219,216,192]],
       };
 
       const TREE_PALETTES = [
@@ -2228,22 +2235,44 @@
         return path;
       }
 
+      // Caché espacial pixel-art de caminos (celdas de mundo sin solapamiento -> 0 costuras y 60 FPS!)
+      const ROAD_CELL_W = 192;
+      const ROAD_RES = 2; // 2x sub-píxel idéntico a LOD 3 Detalle del terreno!
+      const roadCellCache = new Map();
+      let roadGraphDirty = true;
+      let roadGraphData = { nodes: [], edges: [], cells: new Map() };
+
+      function invalidateRoadVisuals(gx, gy) {
+        roadGraphDirty = true;
+        if (gx === undefined || gy === undefined) { roadCellCache.clear(); return; }
+        const s = sampleTerrain(gx + 0.5, gy + 0.5);
+        const p = isoToWorld(gx + 0.5, gy + 0.5, s.isWater ? 0.14 : s.h);
+        const pad = 42;
+        const cMinX = Math.floor((p.x - pad) / ROAD_CELL_W), cMaxX = Math.floor((p.x + pad) / ROAD_CELL_W);
+        const cMinY = Math.floor((p.y - pad) / ROAD_CELL_W), cMaxY = Math.floor((p.y + pad) / ROAD_CELL_W);
+        for (let cy = cMinY; cy <= cMaxY; cy++) {
+          for (let cx = cMinX; cx <= cMaxX; cx++) roadCellCache.delete(`${cx},${cy}`);
+        }
+      }
+
       function addRoadTile(gx, gy, owner = 'player', kind = 'street', facId = 'royal', dirHint = 0) {
         const k = roadKey(gx, gy);
         const s = sampleTerrain(gx + 0.5, gy + 0.5);
         if (s.isWater) {
-          state.roads.set(k, { gx, gy, h: 0.12, kind: 'bridge', owner });
+          state.roads.set(k, { gx, gy, h: 0.12, kind: 'bridge', owner, biome: s.biome });
           const hasB = state.buildings.some(b => b.type === 'bridge' && b.gx === gx && b.gy === gy);
           if (!hasB) {
             state.buildings.push({ id: state.nextId++, owner, type: 'bridge', gx, gy, h: 0.12, facId, dir: dirHint, anim: 0.9 });
           }
+          invalidateRoadVisuals(gx, gy);
           return;
         }
         const prev = state.roads.get(k);
         // Jerarquía vial: avenue (avenida/plaza) > street (calle de barrio) > path (sendero rural)
         const rank = { path: 1, dirt: 1, street: 2, cobble: 2, avenue: 3 };
         const finalKind = (prev && (rank[prev.kind] || 1) >= (rank[kind] || 1)) ? prev.kind : kind;
-        state.roads.set(k, { gx, gy, h: s.h, kind: finalKind, owner });
+        state.roads.set(k, { gx, gy, h: s.h, kind: finalKind, owner, biome: s.biome });
+        invalidateRoadVisuals(gx, gy);
       }
 
       // Conecta automáticamente cualquier edificio nuevo a la red de avenidas/calles más cercana
@@ -4611,20 +4640,41 @@
         }
       }
 
-      // Renderiza avenidas arenosas orgánicas, plazoletas en cruces y calles continuas en 2 PASADAS (bordes + relleno sin cortes!)
-      function drawRoadsOnMap(activeLod, t) {
-        if (state.roads.size === 0 && state.roadDraft.length === 0) return;
-
-        // Precalcular posiciones en mundo, grados (vecinos) y aristas únicas (4 cardinales + diagonales cuando forman curva)
+      // Reconstruye el grafo geométrico de caminos y lo indexa en celdas de mundo (solo cuando cambia un camino)
+      function rebuildRoadGraph() {
+        roadGraphDirty = false;
         const nodes = [];
         const edges = [];
+        const cells = new Map();
         const posCache = new Map();
         const cardDirs = [[1,0],[0,1],[-1,0],[0,-1]];
         const diagDirs = [[1,1],[1,-1],[-1,1],[-1,-1]];
 
+        const addToCells = (minX, minY, maxX, maxY, item, kind) => {
+          const cx0 = Math.floor(minX / ROAD_CELL_W), cx1 = Math.floor(maxX / ROAD_CELL_W);
+          const cy0 = Math.floor(minY / ROAD_CELL_W), cy1 = Math.floor(maxY / ROAD_CELL_W);
+          for (let cy = cy0; cy <= cy1; cy++) {
+            for (let cx = cx0; cx <= cx1; cx++) {
+              const ck = `${cx},${cy}`;
+              let bucket = cells.get(ck);
+              if (!bucket) { bucket = { cx, cy, nodes: [], edges: [] }; cells.set(ck, bucket); }
+              if (kind === 'node') bucket.nodes.push(item); else bucket.edges.push(item);
+            }
+          }
+        };
+
         for (const [k, rd] of state.roads.entries()) {
           const p = isoToWorld(rd.gx + 0.5, rd.gy + 0.5, rd.kind === 'bridge' ? 0.14 : rd.h);
-          posCache.set(k, p);
+          const sL = sampleTerrain(rd.gx - 0.1, rd.gy + 0.5).h;
+          const sR = sampleTerrain(rd.gx + 1.1, rd.gy + 0.5).h;
+          const sU = sampleTerrain(rd.gx + 0.5, rd.gy - 0.1).h;
+          const sD = sampleTerrain(rd.gx + 0.5, rd.gy + 1.1).h;
+          const dhdx = (sR - sL) * 0.5, dhdy = (sD - sU) * 0.5;
+          const invL = 1 / Math.hypot(dhdx * 1.3, dhdy * 1.3, 1);
+          const ndotl = (-dhdx * 1.3 * -0.76 - dhdy * 1.3 * 0.34 + 0.55) * invL;
+          const samp = sampleTerrain(rd.gx + 0.5, rd.gy + 0.5);
+          const biome = rd.biome !== undefined ? rd.biome : samp.biome;
+          posCache.set(k, { x: p.x, y: p.y, shade: clamp(0.16 + ndotl * 0.80, 0.25, 0.98), biome, temp: samp.temp, humid: samp.humid });
         }
 
         for (const [k, rd] of state.roads.entries()) {
@@ -4637,85 +4687,342 @@
             if (!nb) continue;
             deg++;
             if (dx > 0 || dy > 0) {
-              const tier = (rd.kind === 'avenue' || nb.kind === 'avenue') ? 'avenue'
-                : (rd.kind === 'street' || rd.kind === 'cobble' || nb.kind === 'street' || nb.kind === 'cobble') ? 'street' : 'path';
-              edges.push({ p1: p, p2: posCache.get(nk), tier });
+              const tier = (rd.kind === 'avenue' || nb.kind === 'avenue') ? 2
+                : (rd.kind === 'street' || rd.kind === 'cobble' || nb.kind === 'street' || nb.kind === 'cobble') ? 1 : 0;
+              const p2 = posCache.get(nk);
+              const rad = tier === 2 ? 7.6 : tier === 1 ? 5.4 : 3.6;
+              const ex = p2.x - p.x, ey = p2.y - p.y;
+              const len = Math.max(0.001, Math.hypot(ex, ey));
+              const edge = {
+                x1: p.x, y1: p.y, x2: p2.x, y2: p2.y,
+                ux: ex / len, uy: ey / len, len,
+                tier, rad, biome: p.biome, shade1: p.shade, shade2: p2.shade,
+                t1: p.temp, t2: p2.temp, h1: p.humid, h2: p2.humid,
+              };
+              edges.push(edge);
+              const pad = rad * 1.55 + 4;
+              addToCells(Math.min(p.x, p2.x) - pad, Math.min(p.y, p2.y) - pad, Math.max(p.x, p2.x) + pad, Math.max(p.y, p2.y) + pad, edge, 'edge');
             }
           }
-          // Conectar suavemente esquinas diagonales para que las avenidas curven sin escaleras
+          // Conectar esquinas diagonales para curvas orgánicas suaves
           for (const [dx, dy] of diagDirs) {
             if (dx < 0) continue;
             const nk = roadKey(rd.gx + dx, rd.gy + dy);
             const nb = state.roads.get(nk);
             if (!nb) continue;
-            const c1 = state.roads.has(roadKey(rd.gx + dx, rd.gy));
-            const c2 = state.roads.has(roadKey(rd.gx, rd.gy + dy));
-            if (c1 || c2) {
-              const tier = (rd.kind === 'avenue' || nb.kind === 'avenue') ? 'avenue' : 'street';
-              edges.push({ p1: p, p2: posCache.get(nk), tier });
+            if (state.roads.has(roadKey(rd.gx + dx, rd.gy)) || state.roads.has(roadKey(rd.gx, rd.gy + dy))) {
+              const tier = (rd.kind === 'avenue' || nb.kind === 'avenue') ? 2 : 1;
+              const p2 = posCache.get(nk);
+              const rad = tier === 2 ? 7.2 : 5.0;
+              const ex = p2.x - p.x, ey = p2.y - p.y;
+              const len = Math.max(0.001, Math.hypot(ex, ey));
+              const edge = {
+                x1: p.x, y1: p.y, x2: p2.x, y2: p2.y,
+                ux: ex / len, uy: ey / len, len,
+                tier, rad, biome: p.biome, shade1: p.shade, shade2: p2.shade,
+                t1: p.temp, t2: p2.temp, h1: p.humid, h2: p2.humid,
+              };
+              edges.push(edge);
+              const pad = rad * 1.55 + 4;
+              addToCells(Math.min(p.x, p2.x) - pad, Math.min(p.y, p2.y) - pad, Math.max(p.x, p2.x) + pad, Math.max(p.y, p2.y) + pad, edge, 'edge');
             }
           }
-          nodes.push({ rd, p, deg });
+          const isPlaza = deg >= 3;
+          const nTier = isPlaza ? 3 : rd.kind === 'avenue' ? 2 : (rd.kind === 'street' || rd.kind === 'cobble') ? 1 : 0;
+          const nRad = isPlaza ? (deg >= 4 ? 12.6 : 10.6) : rd.kind === 'avenue' ? 7.8 : nTier === 1 ? 5.6 : 3.8;
+          const node = { x: p.x, y: p.y, gx: rd.gx, gy: rd.gy, deg, tier: nTier, rad: nRad, biome: p.biome, shade: p.shade, temp: p.temp, humid: p.humid };
+          nodes.push(node);
+          const pad = nRad * 1.55 + 5;
+          addToCells(p.x - pad, p.y - pad, p.x + pad, p.y + pad, node, 'node');
         }
+        roadGraphData = { nodes, edges, cells };
+      }
 
-        const wOuter = (tier) => activeLod === 0
-          ? (tier === 'avenue' ? 6.4 : tier === 'street' ? 4.4 : 2.8)
-          : (tier === 'avenue' ? 15.2 : tier === 'street' ? 10.2 : 6.2);
-        const wInner = (tier) => activeLod === 0
-          ? (tier === 'avenue' ? 4.4 : tier === 'street' ? 2.8 : 1.8)
-          : (tier === 'avenue' ? 12.2 : tier === 'street' ? 7.8 : 4.2);
+      // Hornea una celda espacial de caminos PIXEL-A-PIXEL (resolución 2x, Bayer 4x4, adoquines 3D, bordillos, rodadas y biomas!)
+      function bakeRoadCell(bucket) {
+        const res = ROAD_RES;
+        const cellMinX = bucket.cx * ROAD_CELL_W, cellMinY = bucket.cy * ROAD_CELL_W;
+        const cellMaxX = cellMinX + ROAD_CELL_W, cellMaxY = cellMinY + ROAD_CELL_W;
 
-        ctx.save();
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-
-        // PASADA 1: TODOS LOS BORDES SUAVES DE TIERRA/TINTA Y PLAZOLETAS (cero líneas cruzando intersecciones!)
-        ctx.strokeStyle = '#6b5e44';
-        ctx.fillStyle = '#6b5e44';
-        for (const e of edges) {
-          ctx.beginPath(); ctx.moveTo(e.p1.x, e.p1.y); ctx.lineTo(e.p2.x, e.p2.y);
-          ctx.lineWidth = wOuter(e.tier);
-          ctx.stroke();
+        // Recortar al bounding box real de caminos dentro de esta celda (ultra-rápido!)
+        let bMinX = cellMaxX, bMinY = cellMaxY, bMaxX = cellMinX, bMaxY = cellMinY;
+        for (const n of bucket.nodes) {
+          const r = n.rad * 1.45 + 3;
+          if (n.x - r < bMinX) bMinX = n.x - r;
+          if (n.x + r > bMaxX) bMaxX = n.x + r;
+          if (n.y - r * 0.72 < bMinY) bMinY = n.y - r * 0.72;
+          if (n.y + r * 0.72 > bMaxY) bMaxY = n.y + r * 0.72;
         }
-        for (const n of nodes) {
-          const isPlaza = n.deg >= 3 || n.rd.kind === 'avenue';
-          const rx = activeLod === 0 ? (n.deg >= 3 ? 5.2 : 3.2) : (isPlaza ? (n.deg >= 3 ? 13.4 : 8.6) : 5.4);
-          const ry = rx * 0.56;
-          ctx.beginPath(); ctx.ellipse(n.p.x, n.p.y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+        for (const e of bucket.edges) {
+          const r = e.rad * 1.45 + 3;
+          const ex0 = Math.min(e.x1, e.x2) - r, ex1 = Math.max(e.x1, e.x2) + r;
+          const ey0 = Math.min(e.y1, e.y2) - r * 0.75, ey1 = Math.max(e.y1, e.y2) + r * 0.75;
+          if (ex0 < bMinX) bMinX = ex0; if (ex1 > bMaxX) bMaxX = ex1;
+          if (ey0 < bMinY) bMinY = ey0; if (ey1 > bMaxY) bMaxY = ey1;
         }
+        const minWX = Math.floor(Math.max(cellMinX, bMinX));
+        const minWY = Math.floor(Math.max(cellMinY, bMinY));
+        const maxWX = Math.ceil(Math.min(cellMaxX, bMaxX));
+        const maxWY = Math.ceil(Math.min(cellMaxY, bMaxY));
+        const worldW = Math.max(1, maxWX - minWX);
+        const worldH = Math.max(1, maxWY - minWY);
+        const bufW = worldW * res, bufH = worldH * res;
 
-        // PASADA 2: RELLENO CONTINUO COLOR ARENA-CREMA CÁLIDO (estilo ilustración medieval europea)
-        for (const e of edges) {
-          ctx.beginPath(); ctx.moveTo(e.p1.x, e.p1.y); ctx.lineTo(e.p2.x, e.p2.y);
-          ctx.strokeStyle = e.tier === 'avenue' ? '#e1d5ac' : e.tier === 'street' ? '#d8ca9e' : '#cab98a';
-          ctx.lineWidth = wInner(e.tier);
-          ctx.stroke();
-        }
-        for (const n of nodes) {
-          const isPlaza = n.deg >= 3 || n.rd.kind === 'avenue';
-          const rx = activeLod === 0 ? (n.deg >= 3 ? 4.0 : 2.2) : (isPlaza ? (n.deg >= 3 ? 11.4 : 7.0) : 4.0);
-          const ry = rx * 0.56;
-          ctx.fillStyle = n.deg >= 3 ? '#e8ddb8' : n.rd.kind === 'avenue' ? '#e1d5ac' : '#d8ca9e';
-          ctx.beginPath(); ctx.ellipse(n.p.x, n.p.y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
-        }
+        const cv = document.createElement('canvas');
+        cv.width = bufW; cv.height = bufH;
+        const cctx = cv.getContext('2d');
+        const img = cctx.createImageData(bufW, bufH);
+        const data = img.data;
 
-        // PASADA 3: MICRO-TEXTURA PIXEL-ART DE ARENA Y ADOQUINES SUAVES EN ZOOM CERCANO
-        if (activeLod >= 1) {
-          for (const n of nodes) {
-            const x = Math.round(n.p.x), y = Math.round(n.p.y);
-            const h = hash2D(n.rd.gx, n.rd.gy, 409);
-            ctx.fillStyle = h > 0.55 ? '#f2e8ca' : '#c4b484';
-            ctx.fillRect(x - 1, y - 1, 2, 1);
-            if (n.deg >= 3) {
-              ctx.fillStyle = '#c4b484';
-              ctx.fillRect(x + 3, y + 1, 2, 1);
-              ctx.fillRect(x - 4, y, 2, 1);
-              ctx.fillStyle = '#f2e8ca';
-              ctx.fillRect(x, y - 2, 2, 1);
+        const nodes = bucket.nodes, edges = bucket.edges;
+        const ISO_Y = 1.68; // compresión vertical elíptica 2:1 de la proyección isométrica
+
+        for (let py = 0; py < bufH; py++) {
+          const wy = minWY + (py + 0.5) / res;
+          const gpy = Math.round(wy * res);
+          const rowOff = py * bufW;
+          for (let px = 0; px < bufW; px++) {
+            const wx = minWX + (px + 0.5) / res;
+            const gpx = Math.round(wx * res);
+
+            // Evaluar SDF normalizado mínimo (curvas, avenidas y plazas fundidas sin costuras)
+            let bestD = 9.0, bestTier = 0, bestTemp = 0.5, bestHumid = 0.5, bestShade = 0.65;
+            let bestAlong = 0, bestSide = 0, bestRad = 6;
+            let nearPlaza = false, plazaCx = 0, plazaCy = 0;
+
+            for (let i = 0; i < edges.length; i++) {
+              const e = edges[i];
+              const vx = wx - e.x1, vy = wy - e.y1;
+              // Descarte rápido por caja
+              const lim = e.rad * 1.45;
+              if (wx < Math.min(e.x1, e.x2) - lim || wx > Math.max(e.x1, e.x2) + lim ||
+                  wy < Math.min(e.y1, e.y2) - lim || wy > Math.max(e.y1, e.y2) + lim) continue;
+              const proj = clamp((vx * e.ux + vy * e.uy) / e.len, 0, 1);
+              const cx = e.x1 + e.ux * e.len * proj, cy = e.y1 + e.uy * e.len * proj;
+              const dx = wx - cx, dy = (wy - cy) * ISO_Y;
+              const d = Math.hypot(dx, dy) / e.rad;
+              if (d < bestD) {
+                bestD = d; bestTier = e.tier;
+                bestShade = e.shade1 + (e.shade2 - e.shade1) * proj;
+                bestTemp = e.t1 + (e.t2 - e.t1) * proj;
+                bestHumid = e.h1 + (e.h2 - e.h1) * proj;
+                bestAlong = proj * e.len;
+                bestSide = (dx * (-e.uy) + (wy - cy) * e.ux) / Math.max(1, e.rad);
+                bestRad = e.rad;
+              }
             }
+            for (let i = 0; i < nodes.length; i++) {
+              const n = nodes[i];
+              const dx = wx - n.x, dy = (wy - n.y) * ISO_Y;
+              if (Math.abs(dx) > n.rad * 1.45 || Math.abs(dy) > n.rad * 1.45) continue;
+              const d = Math.hypot(dx, dy) / n.rad;
+              if (d < bestD) {
+                bestD = d; bestTier = Math.max(bestTier, n.tier);
+                bestTemp = n.temp; bestHumid = n.humid; bestShade = n.shade;
+                bestAlong = Math.atan2(dy, dx) * n.rad;
+                bestSide = dy / Math.max(1, n.rad);
+                bestRad = n.rad;
+                if (n.tier === 3) { nearPlaza = true; plazaCx = n.x; plazaCy = n.y; }
+              } else if (n.tier === 3 && d < 1.05) {
+                bestTier = 3; nearPlaza = true; plazaCx = n.x; plazaCy = n.y;
+              }
+            }
+            if (bestD > 1.36) continue;
+
+            // Ruido orgánico de borde + micro-grano del terreno
+            const warp = (smoothNoise(wx * 0.14, wy * 0.14, 8821) - 0.5) * 0.22
+                       + (smoothNoise(wx * 0.36, wy * 0.36, 9103) - 0.5) * 0.11;
+            const d = bestD + warp;
+            if (d > 1.24) continue;
+
+            const grain = hash2D(gpx, gpy, 7391);
+            const fineN = smoothNoise(wx * 0.45, wy * 0.45, 6521);
+            const medN  = smoothNoise(wx * 0.16, wy * 0.16, 4409);
+
+            // Transición orgánica de paletas entre biomas (con dither natural, cero cortes rectos!)
+            const effTemp = bestTemp + (medN - 0.5) * 0.12 + (grain - 0.5) * 0.06;
+            const effHumid = bestHumid + (medN - 0.5) * 0.10;
+            const isCold = effTemp < 0.38;
+            const isDesert = effTemp > 0.61 && effHumid < 0.50;
+            const isBoreal = !isCold && effTemp <= 0.61 && effHumid > 0.56;
+            const mainRamp = isCold ? RAMPS.roadCold : isDesert ? RAMPS.roadDesert : isBoreal ? RAMPS.roadBoreal : RAMPS.roadWarm;
+            const edgeRamp = isCold ? RAMPS.roadColdEdge : RAMPS.roadVerge;
+
+            // Zona 1: Transición orgánica / cuneta difuminada al pasto (cero cortes artificiales!)
+            if (d > 0.96) {
+              const tEdge = (d - 0.96) / 0.28; // 0..1
+              const bayer = (BAYER4[(gpy & 3 + 4) & 3][(gpx & 3 + 4) & 3] + 0.5) / 16;
+              if (tEdge + (grain - 0.5) * 0.38 > 1.0 - bayer * 0.65) continue;
+              // Ocasionales guijarros sueltos en el margen de tierra
+              let vTone = 0.24 + bestShade * 0.42 + (grain - 0.5) * 0.22 - (bestSide > 0 ? 0.10 : -0.06);
+              if (grain > 0.91 && tEdge < 0.72) {
+                const peb = pickRamp(mainRamp, clamp(0.55 + bestShade * 0.3, 0.2, 0.95), gpx, gpy);
+                const o = (rowOff + px) << 2;
+                data[o] = peb[0]; data[o+1] = peb[1]; data[o+2] = peb[2]; data[o+3] = 235;
+                continue;
+              }
+              const col = pickRamp(edgeRamp, clamp(vTone, 0.04, 0.95), gpx, gpy);
+              const o = (rowOff + px) << 2;
+              data[o] = col[0]; data[o+1] = col[1]; data[o+2] = col[2];
+              data[o+3] = tEdge > 0.68 ? 175 : 235;
+              continue;
+            }
+
+            // Coordenadas isométricas continuas para mampostería de adoquines 3D alineada al mundo!
+            const isoU = (wx / HALF_W + wy / HALF_H) * 0.5;
+            const isoV = (wy / HALF_H - wx / HALF_W) * 0.5;
+
+            let tone = 0.46 + (bestShade - 0.5) * 0.46 + (medN - 0.5) * 0.14 + (grain - 0.5) * 0.08;
+            let useEdgeRamp = false;
+
+            if (bestTier >= 2) {
+              // === AVENIDAS Y PLAZOLETAS MEDIEVALES: BORDILLO DE PIEDRA + ADOQUINES 3D + DESGASTE DE ARENA ===
+              if (d > 0.78) {
+                // Bordillo de piedras talladas a lo largo del borde de la avenida
+                const curbIdx = Math.floor(bestAlong * 0.42);
+                const curbFrac = bestAlong * 0.42 - curbIdx;
+                const curbRand = hash2D(curbIdx, Math.round(wx * 0.2 + wy * 0.2), 5113);
+                const isJoint = curbFrac < 0.16 || d > 0.92;
+                if (isJoint) {
+                  useEdgeRamp = true;
+                  tone = 0.26 + bestShade * 0.35 + (grain - 0.5) * 0.14;
+                } else {
+                  // Bisel 3D en piedra de bordillo (arriba-izquierda iluminado, abajo-derecha sombreado)
+                  const bevel = (d < 0.85 ? 0.12 : -0.10) + (curbFrac < 0.45 ? 0.06 : -0.05);
+                  tone = 0.48 + (bestShade - 0.5) * 0.38 + (curbRand - 0.5) * 0.20 + bevel;
+                }
+                // Pequeñas briznas de musgo/pasto entre juntas del bordillo
+                if (!isCold && !isDesert && isJoint && grain > 0.78) {
+                  const o = (rowOff + px) << 2;
+                  data[o] = 74; data[o+1] = 92; data[o+2] = 56; data[o+3] = 240;
+                  continue;
+                }
+              } else {
+                // Adoquines / losas isométricas en el corazón de la avenida o plaza
+                const scale = bestTier === 3 ? 2.15 : 2.65;
+                let su = isoU * scale, sv = isoV * scale;
+                const row = Math.floor(sv);
+                if (row & 1) su += 0.5;
+                const colId = Math.floor(su);
+                const fu = su - colId, fv = sv - row;
+                const stoneVar = hash2D(colId, row, 7717);
+                const wornCenter = clamp(1 - d * 1.45, 0, 1) * (0.45 + fineN * 0.45);
+                const isMortar = fu < 0.14 || fv < 0.17;
+
+                if (nearPlaza) {
+                  // Plazoleta: patrón concéntrico sutil en el centro + losas amplias
+                  const pd = Math.hypot(wx - plazaCx, (wy - plazaCy) * ISO_Y);
+                  if (pd < 2.2) {
+                    tone += pd < 1.3 ? 0.16 : -0.18; // medallón de piedra central de plaza
+                  } else if (Math.abs((pd % 3.6) - 1.8) < 0.28 && pd < 8.5) {
+                    tone -= 0.12;
+                  }
+                }
+
+                if (isMortar) {
+                  // Arena/tierra fina entre juntas (más clara en el centro desgastado por carretas)
+                  tone -= 0.20 * (1 - wornCenter * 0.55);
+                } else {
+                  // Cara de cada adoquín con variación individual y bisel 3D luz noroeste
+                  const bevel = (fu < 0.36 || fv < 0.38) ? 0.11 : (fu > 0.78 || fv > 0.78) ? -0.10 : 0;
+                  tone += (stoneVar - 0.5) * 0.22 + bevel + wornCenter * 0.12;
+                }
+                // Polvo arenoso cálido sobre algunas zonas para fundir con la estética de mapa europeo
+                if (fineN > 0.62) tone += (fineN - 0.62) * 0.28;
+              }
+            } else if (bestTier === 1) {
+              // === CALLES DE BARRIO: TIERRA ARENOSA COMPACTA + RODADAS DE CARRETAS + PIEDRAS INCRUSTADAS ===
+              const absD = Math.abs(d);
+              const isRut = absD > 0.28 && absD < 0.50;
+              const rutDepth = isRut ? Math.sin(((absD - 0.28) / 0.22) * Math.PI) : 0;
+              tone = 0.52 + (bestShade - 0.5) * 0.44 + (medN - 0.5) * 0.18 + (grain - 0.5) * 0.14;
+              // Doble surco de ruedas de carretas (sombra en fondo del surco + reborde iluminado)
+              tone -= rutDepth * 0.16;
+              if (absD > 0.50 && absD < 0.64) tone += 0.08;
+              // Piedras/adoquines sueltos incrustados en la tierra de la calle
+              const su = isoU * 2.4, sv = isoV * 2.4;
+              const sc = Math.floor(su), sr = Math.floor(sv);
+              const fu = su - sc, fv = sv - sr;
+              const hasStone = hash2D(sc, sr, 6089) > 0.56;
+              if (hasStone && fu > 0.20 && fu < 0.82 && fv > 0.22 && fv < 0.80) {
+                const stBevel = (fu < 0.42 || fv < 0.42) ? 0.12 : (fu > 0.68 || fv > 0.68) ? -0.10 : 0.03;
+                tone += stBevel + (hash2D(sc, sr, 991) - 0.5) * 0.16;
+              }
+              if (d > 0.76) {
+                useEdgeRamp = grain > 0.42;
+                tone -= (d - 0.76) * 0.75;
+              }
+            } else {
+              // === SENDEROS RURALES: TIERRA PISADA CON FRANJA CENTRAL DE PASTO Y GUIJARROS ===
+              tone = 0.44 + (bestShade - 0.5) * 0.42 + (fineN - 0.5) * 0.22 + (grain - 0.5) * 0.16;
+              if (d > 0.68) { useEdgeRamp = true; tone -= (d - 0.68) * 0.7; }
+              // Brizna sutil de pasto en el eje central del sendero rural
+              if (!isCold && !isDesert && d < 0.22 && fineN > 0.54 && grain > 0.52) {
+                const o = (rowOff + px) << 2;
+                data[o] = 88; data[o+1] = 104; data[o+2] = 64; data[o+3] = 220;
+                continue;
+              }
+            }
+
+            // Nieve pisada en bordes en Tundra / Desierto Helado
+            if (isCold && d > 0.70 && fineN > 0.46) tone += 0.18;
+
+            const col = pickRamp(useEdgeRamp ? edgeRamp : mainRamp, clamp(tone, 0.03, 0.99), gpx, gpy);
+            const o = (rowOff + px) << 2;
+            data[o] = col[0]; data[o+1] = col[1]; data[o+2] = col[2]; data[o+3] = 255;
           }
         }
-        ctx.restore();
+
+        // Micro-detalles artesanales en esquinas de plazas (bolardos de piedra y matitas con sombrita)
+        const setMiniPx = (wx, wy, r, g, b, a = 255) => {
+          const px = Math.round((wx - minWX) * res), py = Math.round((wy - minWY) * res);
+          if (px < 0 || py < 0 || px >= bufW || py >= bufH) return;
+          const o = (py * bufW + px) << 2;
+          data[o] = r; data[o+1] = g; data[o+2] = b; data[o+3] = a;
+        };
+        for (const n of nodes) {
+          if (n.deg >= 3 && hash2D(n.gx, n.gy, 3137) > 0.35) {
+            const ang = hash2D(n.gx, n.gy, 7121) * Math.PI * 2;
+            const bx = n.x + Math.cos(ang) * (n.rad * 0.88);
+            const by = n.y + Math.sin(ang) * (n.rad * 0.88 / ISO_Y);
+            // Hito / bolardo de piedra de 2x3 subpíxeles con sombra de contacto
+            setMiniPx(bx + 0.5, by + 0.5, 32, 30, 26, 150);
+            setMiniPx(bx + 1.0, by + 0.5, 32, 30, 26, 120);
+            setMiniPx(bx, by, 126, 118, 102); setMiniPx(bx + 0.5, by, 98, 92, 80);
+            setMiniPx(bx, by - 0.5, 198, 188, 164); setMiniPx(bx + 0.5, by - 0.5, 156, 146, 126);
+            setMiniPx(bx, by - 1.0, 232, 224, 200);
+          }
+        }
+
+        cctx.putImageData(img, 0, 0);
+        return { canvas: cv, minWX, minWY, worldW, worldH };
+      }
+
+      // Renderiza la red completa de caminos pixel-art texturizados (1 drawImage por celda visible -> 60 FPS!)
+      function drawRoadsOnMap(activeLod, t) {
+        if (state.roads.size === 0 && state.roadDraft.length === 0) return;
+
+        if (state.roads.size > 0) {
+          if (roadGraphDirty) rebuildRoadGraph();
+          const halfW = (viewW * 0.5) / Math.max(0.12, cam.zoom) + 40;
+          const halfH = (viewH * 0.5) / Math.max(0.12, cam.zoom) + 40;
+          const vMinX = cam.x - halfW, vMaxX = cam.x + halfW;
+          const vMinY = cam.y - halfH, vMaxY = cam.y + halfH;
+
+          ctx.save();
+          ctx.imageSmoothingEnabled = false;
+          for (const [ck, bucket] of roadGraphData.cells.entries()) {
+            const cMinX = bucket.cx * ROAD_CELL_W, cMinY = bucket.cy * ROAD_CELL_W;
+            if (cMinX + ROAD_CELL_W < vMinX || cMinX > vMaxX || cMinY + ROAD_CELL_W < vMinY || cMinY > vMaxY) continue;
+            let cached = roadCellCache.get(ck);
+            if (!cached) {
+              cached = bakeRoadCell(bucket);
+              roadCellCache.set(ck, cached);
+            }
+            ctx.drawImage(cached.canvas, cached.minWX, cached.minWY, cached.worldW, cached.worldH);
+          }
+          ctx.restore();
+        }
 
         // Vista previa viva mientras el jugador dibuja un camino
         if (state.roadDraft.length > 0) {
