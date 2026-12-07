@@ -50,17 +50,30 @@
     .brand span { color: var(--accent); }
     .sep { width: 1px; height: 18px; background: var(--border); flex-shrink: 0; }
     .res {
-      display: flex; align-items: baseline; gap: 5px; font-size: 12px; color: var(--muted);
+      display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted);
+    }
+    .res.clickable {
+      cursor: pointer; padding: 3px 6px; border-radius: 7px;
+      border: 1px solid transparent; transition: all 0.14s ease;
+    }
+    .res.clickable:hover, .res.clickable.active {
+      background: rgba(216,181,98,0.14); border-color: rgba(216,181,98,0.38);
     }
     .res strong { font-family: var(--mono); font-size: 13px; color: var(--text); }
+    .res.gold-res strong { color: #f5d673; }
+    .res .res-lbl { font-size: 10.5px; color: var(--muted); font-weight: 600; }
     .res .delta { font-family: var(--mono); font-size: 10.5px; color: var(--olive); }
     .res .delta.neg { color: #e86b5e; }
+    .px-ico {
+      width: 15px; height: 15px; flex-shrink: 0; display: inline-block; vertical-align: -3px;
+      image-rendering: pixelated; shape-rendering: crispEdges;
+    }
+    .px-ico.sm { width: 12px; height: 12px; vertical-align: -2px; }
     .pill {
       padding: 2px 7px; border-radius: 5px; font-family: var(--mono); font-size: 11px; font-weight: 700;
       background: rgba(216,181,98,0.14); border: 1px solid rgba(216,181,98,0.32); color: #f2da99;
     }
     .pill.bad { background: rgba(201,71,62,0.22); border-color: rgba(201,71,62,0.5); color: #ffaba3; }
-    .pill.lod { background: rgba(136,194,219,0.14); border-color: rgba(136,194,219,0.32); color: var(--sky); }
 
     .mini-btn {
       background: rgba(255,255,255,0.06); color: var(--text);
@@ -92,8 +105,12 @@
       background: rgba(216,181,98,0.26); border-color: var(--accent);
       box-shadow: 0 0 0 1px var(--accent);
     }
-    .build-btn .b-name { font-size: 11.5px; font-weight: 800; }
-    .build-btn .b-cost { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+    .build-btn .b-name { font-size: 11.5px; font-weight: 800; display: flex; align-items: center; gap: 4px; }
+    .build-btn .b-cost { font-family: var(--mono); font-size: 10px; color: var(--muted); display: flex; align-items: center; gap: 5px; }
+    .build-btn .b-cost .cost-part { display: inline-flex; align-items: center; gap: 2px; }
+    .build-btn .b-cost .cost-part.gold { color: #ebd078; }
+    .build-btn .b-cost .cost-part.lack { color: #ee7a6e; }
+    .build-btn.cant-afford { opacity: 0.62; }
     .build-btn.panel-toggle { min-width: 74px; border-color: rgba(136,194,219,0.28); }
     .build-btn.panel-toggle.active { background: rgba(136,194,219,0.22); border-color: var(--sky); box-shadow: none; }
 
@@ -232,22 +249,86 @@
     </div>
   </div>
 
+  <!-- DEFINICIONES DE ICONOS PIXEL-ART SVG (CERO CUADROS ROTOS EN NINGÚN NAVEGADOR) -->
+  <svg width="0" height="0" style="position:absolute;pointer-events:none" aria-hidden="true">
+    <defs>
+      <!-- Trigo / Comida -->
+      <g id="ico-food">
+        <rect x="7" y="9" width="2" height="6" fill="#5e8a3a"/>
+        <rect x="4" y="10" width="3" height="2" fill="#7aa84c"/>
+        <rect x="9" y="11" width="3" height="2" fill="#4f7531"/>
+        <rect x="6" y="2" width="4" height="2" fill="#f5df7d"/>
+        <rect x="5" y="4" width="6" height="2" fill="#e6be4c"/>
+        <rect x="6" y="6" width="4" height="3" fill="#d1a036"/>
+        <rect x="7" y="1" width="2" height="1" fill="#fff0a8"/>
+        <rect x="5" y="4" width="2" height="1" fill="#fff0a8"/>
+        <rect x="9" y="6" width="2" height="2" fill="#b07f24"/>
+      </g>
+      <!-- Tronco / Madera -->
+      <g id="ico-wood">
+        <rect x="2" y="5" width="9" height="6" fill="#7d5233"/>
+        <rect x="3" y="4" width="8" height="2" fill="#9c6a43"/>
+        <rect x="2" y="9" width="9" height="2" fill="#4f321e"/>
+        <rect x="5" y="6" width="3" height="1" fill="#5e3c24"/>
+        <rect x="3" y="8" width="4" height="1" fill="#5e3c24"/>
+        <rect x="10" y="5" width="4" height="6" fill="#cfa472"/>
+        <rect x="11" y="4" width="2" height="1" fill="#5e3c24"/>
+        <rect x="11" y="11" width="2" height="1" fill="#4f321e"/>
+        <rect x="11" y="6" width="2" height="4" fill="#ecd0a4"/>
+        <rect x="11" y="7" width="1" height="2" fill="#a87b4c"/>
+        <rect x="14" y="6" width="1" height="4" fill="#4f321e"/>
+        <rect x="1" y="6" width="1" height="4" fill="#4f321e"/>
+      </g>
+      <!-- Moneda / Oro -->
+      <g id="ico-gold">
+        <rect x="5" y="2" width="6" height="12" fill="#966517"/>
+        <rect x="3" y="4" width="10" height="8" fill="#966517"/>
+        <rect x="5" y="3" width="6" height="10" fill="#e6b635"/>
+        <rect x="4" y="4" width="8" height="8" fill="#e6b635"/>
+        <rect x="5" y="3" width="4" height="2" fill="#fff099"/>
+        <rect x="4" y="4" width="2" height="3" fill="#ffe678"/>
+        <rect x="7" y="5" width="2" height="6" fill="#b87e1b"/>
+        <rect x="6" y="6" width="1" height="4" fill="#fff099"/>
+        <rect x="9" y="9" width="2" height="2" fill="#b87e1b"/>
+      </g>
+      <!-- Hacha / Aserradero -->
+      <g id="ico-axe">
+        <rect x="3" y="11" width="2" height="3" fill="#6b4428"/>
+        <rect x="5" y="9" width="2" height="3" fill="#8a5a36"/>
+        <rect x="7" y="7" width="2" height="3" fill="#8a5a36"/>
+        <rect x="9" y="5" width="2" height="3" fill="#6b4428"/>
+        <rect x="8" y="2" width="5" height="4" fill="#c7d2d9"/>
+        <rect x="11" y="3" width="3" height="4" fill="#99a8b3"/>
+        <rect x="12" y="2" width="2" height="2" fill="#eef4f7"/>
+      </g>
+    </defs>
+  </svg>
+
   <!-- BARRA SUPERIOR -->
   <header id="hud-top">
     <div class="brand">👑 <span>Reina Roja</span></div>
     <span class="sep"></span>
-    <div class="res">🌾 <strong id="res-food">60</strong> <span class="delta" id="delta-food">+0</span></div>
-    <div class="res">🪵 <strong id="res-wood">80</strong> <span class="delta" id="delta-wood">+0</span></div>
-    <div class="res">🪙 <strong id="res-gold">90</strong> <span class="delta" id="delta-gold">+0</span></div>
+    <div class="res clickable" data-panel="eco" title="Comida — Alimenta a tu población cada año. Clic para ver economía.">
+      <svg class="px-ico" viewBox="0 0 16 16"><use href="#ico-food"/></svg>
+      <strong id="res-food">60</strong> <span class="delta" id="delta-food">+0</span>
+    </div>
+    <div class="res clickable" data-panel="eco" title="Madera — Se usa para construir edificios. Clic para ver economía.">
+      <svg class="px-ico" viewBox="0 0 16 16"><use href="#ico-wood"/></svg>
+      <strong id="res-wood">80</strong> <span class="delta" id="delta-wood">+0</span>
+    </div>
+    <div class="res clickable gold-res" data-panel="eco" title="Oro (Dinero) — Se gana con impuestos y mercados; se gasta en edificios, ciudadanos, espías y tropas. Clic para ver detalle.">
+      <svg class="px-ico" viewBox="0 0 16 16"><use href="#ico-gold"/></svg>
+      <strong id="res-gold">90</strong> <span class="delta" id="delta-gold">+0</span>
+    </div>
     <span class="sep"></span>
-    <div class="res">👥 <strong id="res-pop">6</strong></div>
-    <div class="res">😊 <span class="pill" id="res-happy">78%</span></div>
+    <div class="res clickable" data-panel="pop" title="Población y Trabajos — Clic para asignar empleos o reclutar.">👥 <strong id="res-pop">6</strong></div>
+    <div class="res clickable" data-panel="pop" title="Felicidad promedio — Si un ciudadano llega a 0%, funda un Reino Rebelde.">😊 <span class="pill" id="res-happy">78%</span></div>
     <span class="sep hide-sm"></span>
     <div class="res hide-sm">Año <strong id="res-turn">1</strong></div>
-    <button class="mini-btn" id="btn-speed">1×</button>
+    <button class="mini-btn" id="btn-speed" title="Velocidad de simulación (1×, 2×, Pausa)">1×</button>
     <button class="mini-btn" id="btn-center" title="Centrar en tu Castillo">🏰</button>
     <span class="sep hide-sm"></span>
-    <div class="res hide-sm"><strong id="hud-coords">0,0</strong> · <span id="hud-height">Nv.1</span> <span class="pill lod" id="hud-lod">LOD Ultra</span></div>
+    <div class="res hide-sm" title="Coordenadas del cursor en el mapa"><strong id="hud-coords">0,0</strong></div>
   </header>
 
   <!-- AVISO MODO CONSTRUCCIÓN -->
@@ -264,13 +345,14 @@
 
   <!-- BARRA INFERIOR DE CONSTRUCCIÓN Y SISTEMAS -->
   <nav id="hud-bottom">
-    <button class="build-btn" data-build="farm"><span class="b-name">🌾 Granja</span><span class="b-cost">20🪵</span></button>
-    <button class="build-btn" data-build="sawmill"><span class="b-name">🪓 Aserradero</span><span class="b-cost">15🪵 10🪙</span></button>
-    <button class="build-btn" data-build="market"><span class="b-name">⚖️ Mercado</span><span class="b-cost">25🪵 25🪙</span></button>
-    <button class="build-btn" data-build="barracks"><span class="b-name">⚔️ Cuartel</span><span class="b-cost">30🪵 35🪙</span></button>
-    <button class="build-btn" data-build="watchtower"><span class="b-name">🗼 Torre</span><span class="b-cost">25🪵 20🪙</span></button>
-    <button class="build-btn" data-build="bridge"><span class="b-name">🌉 Puente</span><span class="b-cost">20🪵 15🪙</span></button>
+    <button class="build-btn" data-build="farm"><span class="b-name"><svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-food"/></svg> Granja</span><span class="b-cost"><span class="cost-part" data-cw="20">20<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-wood"/></svg></span></span></button>
+    <button class="build-btn" data-build="sawmill"><span class="b-name"><svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-axe"/></svg> Aserradero</span><span class="b-cost"><span class="cost-part" data-cw="15">15<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-wood"/></svg></span><span class="cost-part gold" data-cg="10">10<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-gold"/></svg></span></span></button>
+    <button class="build-btn" data-build="market"><span class="b-name">⚖️ Mercado</span><span class="b-cost"><span class="cost-part" data-cw="25">25<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-wood"/></svg></span><span class="cost-part gold" data-cg="25">25<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-gold"/></svg></span></span></button>
+    <button class="build-btn" data-build="barracks"><span class="b-name">⚔️ Cuartel</span><span class="b-cost"><span class="cost-part" data-cw="30">30<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-wood"/></svg></span><span class="cost-part gold" data-cg="35">35<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-gold"/></svg></span></span></button>
+    <button class="build-btn" data-build="watchtower"><span class="b-name">🗼 Torre</span><span class="b-cost"><span class="cost-part" data-cw="25">25<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-wood"/></svg></span><span class="cost-part gold" data-cg="20">20<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-gold"/></svg></span></span></button>
+    <button class="build-btn" data-build="bridge"><span class="b-name">🌉 Puente</span><span class="b-cost"><span class="cost-part" data-cw="20">20<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-wood"/></svg></span><span class="cost-part gold" data-cg="15">15<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-gold"/></svg></span></span></button>
     <span class="sep"></span>
+    <button class="build-btn panel-toggle" data-panel="eco"><span class="b-name"><svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-gold"/></svg> Tesoro</span><span class="b-cost">Oro e Imp.</span></button>
     <button class="build-btn panel-toggle" data-panel="pop"><span class="b-name">👥 Pueblo</span><span class="b-cost">Trabajos</span></button>
     <button class="build-btn panel-toggle" data-panel="spy"><span class="b-name">🕵️ Espías</span><span class="b-cost" id="badge-spies">0 listos</span></button>
     <button class="build-btn panel-toggle" data-panel="rebels"><span class="b-name">🏴 Rebeldes</span><span class="b-cost" id="badge-rebels">0 reinos</span></button>
@@ -785,6 +867,55 @@
         }
       }
 
+      // Base orgánica sin rombo gris plano: sombra de contacto difuminada + piedras/tierra dispersas que se funden con el pasto
+      function drawNaturalBase(ctx, cx, centerY, hw, hh, kind = 'shadow', seed = 71) {
+        cx = Math.round(cx); centerY = Math.round(centerY);
+        for (let dy = -hh; dy <= hh; dy++) {
+          for (let dx = -hw; dx <= hw; dx++) {
+            const nx = dx / Math.max(1, hw), ny = dy / Math.max(1, hh);
+            const dist = Math.hypot(nx, ny);
+            if (dist > 1.0) continue;
+            const px = cx + dx, py = centerY + dy;
+            const n = hash2D(px + seed, py - seed, 919 + seed);
+
+            if (kind === 'market') {
+              // Empedrado irregular que se desvanece en piedras sueltas hacia el pasto
+              const keepProb = dist < 0.56 ? 0.92 : Math.max(0, 1 - (dist - 0.56) / 0.44);
+              if (n < keepProb) {
+                const stoneCell = hash2D(Math.floor(px / 2), Math.floor(py / 2), 613 + seed);
+                const seam = ((px + (py & 1)) % 3 === 0 && (py % 2 === 0));
+                if (seam && dist < 0.78) {
+                  ctx.fillStyle = 'rgba(42, 46, 36, 0.36)';
+                } else {
+                  ctx.fillStyle = stoneCell > 0.70 ? 'rgba(196, 189, 170, 0.78)'
+                    : stoneCell > 0.36 ? 'rgba(164, 157, 140, 0.74)'
+                    : 'rgba(132, 126, 110, 0.68)';
+                }
+                ctx.fillRect(px, py, 1, 1);
+              } else if (dist < 0.92 && n > 0.74) {
+                ctx.fillStyle = 'rgba(20, 28, 22, 0.22)';
+                ctx.fillRect(px, py, 1, 1);
+              }
+            } else {
+              // Sombra de contacto suave con bordes pixelados orgánicos (sin losa artificial)
+              const shadowAlpha = dist < 0.62 ? 0.34 : dist < 0.85 ? (n > 0.32 ? 0.20 : 0) : (n > 0.68 ? 0.12 : 0);
+              if (shadowAlpha > 0) {
+                ctx.fillStyle = `rgba(18, 26, 20, ${shadowAlpha})`;
+                ctx.fillRect(px, py, 1, 1);
+              }
+              // Pequeñas piedras/tierra pisada únicamente frente a la puerta
+              const frontGate = (dy >= Math.round(hh * 0.15) && dy <= Math.round(hh * 0.78) && Math.abs(nx) < 0.38);
+              if (frontGate && n > (kind === 'castle' ? 0.58 : 0.72)) {
+                ctx.fillStyle = kind === 'sawmill'
+                  ? (n > 0.86 ? 'rgba(156, 130, 92, 0.68)' : 'rgba(122, 98, 68, 0.52)')
+                  : (n > 0.86 ? 'rgba(176, 169, 152, 0.66)' : 'rgba(138, 132, 118, 0.52)');
+                ctx.fillRect(px, py, 1, 1);
+              }
+            }
+          }
+        }
+      }
+
       function fillStoneWall(ctx, x, y, w, h, fac, shaded = false) {
         x |= 0; y |= 0; w |= 0; h |= 0;
         const cHi = shaded ? fac.stoneMid : fac.stoneHi, cMid = shaded ? fac.stoneShade : fac.stoneMid;
@@ -970,8 +1101,7 @@
 
       // Renderiza cualquiera de los 6 castillos en un canvas cacheado (cx, cy = ancla de suelo)
       function drawCastleOnCtx(ctx, cx, cy, styleId, fac) {
-        fillIsoDiamond(ctx, cx, cy - 16, 36, 17, 'rgba(20, 26, 26, 0.25)');
-        fillIsoDiamond(ctx, cx, cy - 15, 32, 15, '#999285');
+        drawNaturalBase(ctx, cx, cy + 5, 34, 14, 'castle', 17);
         if (styleId === 'bastion') {
           drawRoundTower(ctx, cx - 2, cy - 8, 6, 22, 14, fac, { slits: 2, warm: true });
           drawRoundTower(ctx, cx + 19, cy - 2, 4, 18, 11, fac, { slits: 2 });
@@ -1076,7 +1206,7 @@
           drawTexturedBlock(sctx, anchorX + 4, anchorY + 2, 15, 9, 6, fac, { style: 'timber', windows: true, warm: true, door: true, sideW: 6 });
           spx(sctx, anchorX + 23, anchorY, 4, 3, '#cfa953');
         } else if (type === 'sawmill') {
-          fillIsoDiamond(sctx, anchorX, anchorY - 7, 22, 10, '#8f7d60');
+          drawNaturalBase(sctx, anchorX + 2, anchorY + 4, 21, 8, 'sawmill', 29);
           drawTexturedBlock(sctx, anchorX - 10, anchorY + 2, 17, 10, 6, fac, { style: 'wood', windows: true, warm: true, door: true, sideW: 6 });
           for (let k = 0; k < 3; k++) {
             spx(sctx, anchorX + 12 + k * 3, anchorY + 3 - (k === 2 ? 2 : 0), 3, 2, '#694a2f');
@@ -1085,8 +1215,7 @@
           spx(sctx, anchorX - 12, anchorY + 7, 10, 2, '#7d593a');
           spx(sctx, anchorX - 8, anchorY + 4, 2, 5, '#cfd9de');
         } else if (type === 'market') {
-          fillIsoDiamond(sctx, anchorX, anchorY - 10, 24, 11, '#968f80');
-          fillIsoDiamond(sctx, anchorX, anchorY - 9, 21, 9, '#b8b09e');
+          drawNaturalBase(sctx, anchorX, anchorY + 2, 23, 10, 'market', 41);
           const stall = (sx, sy, c1, c2) => {
             spx(sctx, sx - 5, sy - 5, 1, 7, '#4e3928'); spx(sctx, sx + 4, sy - 5, 1, 7, '#4e3928');
             spx(sctx, sx - 5, sy - 1, 10, 3, '#7d5c3b');
@@ -1096,13 +1225,13 @@
           stall(anchorX + 9, anchorY - 1, fac.stall2, '#e6dec9');
           stall(anchorX,     anchorY + 6, fac.stall3, '#dfe4e0');
         } else if (type === 'barracks') {
-          fillIsoDiamond(sctx, anchorX, anchorY - 8, 23, 11, '#9c927d');
+          drawNaturalBase(sctx, anchorX + 1, anchorY + 4, 21, 9, 'shadow', 53);
           drawTexturedBlock(sctx, anchorX - 14, anchorY + 3, 19, 11, 6, fac, { windows: true, warm: true, door: true, sideW: 7 });
           drawRoundTower(sctx, anchorX + 12, anchorY + 3, 4, 16, 8, fac, { slits: 2 });
           spx(sctx, anchorX - 10, anchorY + 8, 2, 4, '#b59c62');
           spx(sctx, anchorX + 2, anchorY + 8, 6, 1, '#4a3625');
         } else if (type === 'watchtower') {
-          fillIsoDiamond(sctx, anchorX, anchorY - 6, 16, 8, '#8a857b');
+          drawNaturalBase(sctx, anchorX, anchorY + 4, 13, 6, 'shadow', 67);
           drawTexturedBlock(sctx, anchorX - 7, anchorY + 4, 11, 7, 0, fac, { door: true, sideW: 4 });
           drawRoundTower(sctx, anchorX, anchorY - 1, 5, 20, 0, fac, { slits: 3, warm: true });
           spx(sctx, anchorX - 1, anchorY - 24, 3, 2, '#e07a32');
@@ -1379,32 +1508,43 @@
       // =========================================================================
       // 6. BUCLE DE SIMULACIÓN ECONÓMICA + EVOLUCIÓN REINA ROJA (CADA TICK)
       // =========================================================================
+      function getEconomyBreakdown() {
+        const taxRate = state.taxLevel === 0 ? 0.5 : state.taxLevel === 1 ? 1.5 : 3.2;
+        const taxGold = +(state.citizens.length * taxRate).toFixed(1);
+        let farmWorkers = 0, sawmillWorkers = 0, marketWorkers = 0;
+        for (const c of state.citizens) {
+          if (c.job === 'farm') farmWorkers++;
+          else if (c.job === 'sawmill') sawmillWorkers++;
+          else if (c.job === 'market') marketWorkers++;
+        }
+        const foodBase = 3, foodJobs = +(farmWorkers * 2.6).toFixed(1), foodCons = +(state.citizens.length * 1.15).toFixed(1);
+        const woodBase = 2, woodJobs = +(sawmillWorkers * 2.4).toFixed(1);
+        const goldBase = 3, marketGold = +(marketWorkers * 3.2).toFixed(1);
+        let allyGold = 0, guerrillaLoss = 0;
+        for (const r of state.rebels) {
+          if (r.allied) allyGold += 4;
+          if (r.countermeasures.includes('guerrilla') && !r.allied) guerrillaLoss += 2.5;
+        }
+        const grossGold = Math.max(0, goldBase + taxGold + marketGold + allyGold - guerrillaLoss);
+        const spyUpkeep = Math.round((grossGold * state.spyBudgetPct) / 100);
+        return {
+          foodBase, foodJobs, foodCons, netFood: +(foodBase + foodJobs - foodCons).toFixed(1),
+          woodBase, woodJobs, netWood: +(woodBase + woodJobs).toFixed(1),
+          goldBase, taxRate, taxGold, marketGold, allyGold, guerrillaLoss, spyUpkeep,
+          netGold: +(grossGold - spyUpkeep).toFixed(1),
+          farmWorkers, sawmillWorkers, marketWorkers,
+        };
+      }
+
       function runSimulationTick() {
         if (!state.started) return;
         state.turn++;
 
         // 1) Producción y consumo de recursos (Sección 3)
-        let foodProd = 3; // base del Castillo Real
-        let woodProd = 2;
-        let goldProd = 3 + state.citizens.length * (state.taxLevel === 0 ? 0.5 : state.taxLevel === 1 ? 1.5 : 3.2);
-
-        for (const c of state.citizens) {
-          if (c.job === 'farm') foodProd += 2.6;
-          else if (c.job === 'sawmill') woodProd += 2.4;
-          else if (c.job === 'market') goldProd += 3.2;
-        }
-        // Bonificación por comercio con aliados/rebeldes amigables
-        for (const r of state.rebels) {
-          if (r.allied) goldProd += 4;
-          if (r.countermeasures.includes('guerrilla') && !r.allied) goldProd = Math.max(0, goldProd - 2.5);
-        }
-
-        const spyUpkeep = Math.round((goldProd * state.spyBudgetPct) / 100);
-        const foodCons = state.citizens.length * 1.15;
-
-        state.netFood = +(foodProd - foodCons).toFixed(1);
-        state.netWood = +(woodProd).toFixed(1);
-        state.netGold = +(goldProd - spyUpkeep).toFixed(1);
+        const eco = getEconomyBreakdown();
+        state.netFood = eco.netFood;
+        state.netWood = eco.netWood;
+        state.netGold = eco.netGold;
 
         state.food = Math.max(0, Math.round(state.food + state.netFood));
         state.wood = Math.max(0, Math.round(state.wood + state.netWood));
@@ -1487,19 +1627,19 @@
       // 7. ACCIONES DE ESPIONAJE, DIPLOMACIA, ALIANZAS, MÁRTIRES Y COMBATE
       // =========================================================================
       function recruitCitizen() {
-        if (state.gold < 25) { logEvent('Necesitas 25 🪙 de oro para reclutar.', 'alert'); return; }
+        if (state.gold < 25) { logEvent('Necesitas 25 de oro para reclutar un ciudadano.', 'alert'); return; }
         state.gold -= 25;
         spawnCitizen('idle');
         autoAssignJobs();
-        logEvent('👥 Nuevo ciudadano reclutado en tu reino.', 'good');
+        logEvent('👥 Nuevo ciudadano reclutado (-25 oro).', 'good');
         updateHud(); renderSideDrawer();
       }
 
       function trainSpy() {
-        if (state.gold < 35) { logEvent('Necesitas 35 🪙 para entrenar un espía.', 'alert'); return; }
+        if (state.gold < 35) { logEvent('Necesitas 35 de oro para entrenar un espía.', 'alert'); return; }
         state.gold -= 35;
         state.spiesTraining.push({ ticksLeft: 3 });
-        logEvent('🕵️ Entrenamiento de espía iniciado (3 años).', 'spy');
+        logEvent('🕵️ Entrenamiento de espía iniciado (-35 oro · 3 años).', 'spy');
         updateHud(); renderSideDrawer();
       }
 
@@ -1539,11 +1679,11 @@
       function tradeWithRebel(rebelId) {
         const r = state.rebels.find(x => x.id === rebelId);
         if (!r || r.martyr) return;
-        if (state.food < 20 && state.wood < 20) { logEvent('Necesitas 20 🌾 o 20 🪵 para comerciar.', 'alert'); return; }
+        if (state.food < 20 && state.wood < 20) { logEvent('Necesitas 20 de comida o 20 de madera para comerciar.', 'alert'); return; }
         if (state.food >= 20) state.food -= 20; else state.wood -= 20;
         state.gold += 18;
         r.relation = Math.min(100, r.relation + 16);
-        logEvent(`🤝 Comercio con "${r.name}": +18 🪙 y relación mejorada (${r.relation}).`, 'good');
+        logEvent(`🤝 Comercio con "${r.name}": +18 oro y relación mejorada (${r.relation}).`, 'good');
         updateHud(); renderSideDrawer();
       }
 
@@ -1576,8 +1716,8 @@
         const r = state.rebels.find(x => x.id === rebelId);
         if (!r) return;
         const barracksCount = state.buildings.filter(b => b.owner === 'player' && b.type === 'barracks').length;
-        if (barracksCount === 0) { logEvent('Construye al menos un ⚔️ Cuartel para enviar tropas.', 'alert'); return; }
-        if (state.gold < 20) { logEvent('Necesitas 20 🪙 para movilizar tropas.', 'alert'); return; }
+        if (barracksCount === 0) { logEvent('Construye al menos un Cuartel para enviar tropas.', 'alert'); return; }
+        if (state.gold < 20) { logEvent('Necesitas 20 de oro para movilizar tropas.', 'alert'); return; }
         state.gold -= 20;
         r.allied = false;
         if (!r.martyr) r.relation = Math.max(-100, r.relation - 25);
@@ -1598,7 +1738,7 @@
               state.buildings = state.buildings.filter(b => b.owner !== r.id);
               state.rebels = state.rebels.filter(x => x.id !== r.id);
               state.gold += 45; state.wood += 30;
-              logEvent(`⚔️ ¡Victoria! Sometiste a "${r.name}" (+45 🪙, +30 🪵).`, 'good');
+              logEvent(`⚔️ ¡Victoria! Sometiste a "${r.name}" (+45 oro, +30 madera).`, 'good');
             } else {
               r.strength = Math.max(8, Math.round(r.strength - attackPower * 0.55));
               logEvent(`🛡️ Asalto rechazado en "${r.name}" (Fuerza restante: ${Math.round(r.strength)}). Cambia de táctica o busca aliados.`, 'alert');
@@ -1616,8 +1756,12 @@
       const elFood = document.getElementById('res-food'), elWood = document.getElementById('res-wood'), elGold = document.getElementById('res-gold');
       const elDFood = document.getElementById('delta-food'), elDWood = document.getElementById('delta-wood'), elDGold = document.getElementById('delta-gold');
       const elPop = document.getElementById('res-pop'), elHappy = document.getElementById('res-happy'), elTurn = document.getElementById('res-turn');
-      const elCoords = document.getElementById('hud-coords'), elHeight = document.getElementById('hud-height'), elLod = document.getElementById('hud-lod');
+      const elCoords = document.getElementById('hud-coords');
       const drawer = document.getElementById('side-drawer');
+
+      function svgIco(name, sm = true) {
+        return `<svg class="px-ico${sm ? ' sm' : ''}" viewBox="0 0 16 16"><use href="#ico-${name}"/></svg>`;
+      }
 
       function fmtDelta(el, val) {
         const s = val >= 0 ? `+${val}` : `${val}`;
@@ -1626,6 +1770,10 @@
       }
 
       function updateHud() {
+        const eco = getEconomyBreakdown();
+        state.netFood = eco.netFood;
+        state.netWood = eco.netWood;
+        state.netGold = eco.netGold;
         elFood.textContent = state.food;
         elWood.textContent = state.wood;
         elGold.textContent = state.gold;
@@ -1639,6 +1787,16 @@
         elTurn.textContent = state.turn;
         document.getElementById('badge-spies').textContent = `${state.spiesReady} listos`;
         document.getElementById('badge-rebels').textContent = `${state.rebels.length} reinos`;
+
+        // Indicar visualmente qué edificios puedes costear con tu madera y oro actuales
+        document.querySelectorAll('[data-build]').forEach(btn => {
+          const cfg = BUILDINGS_CATALOG[btn.dataset.build];
+          if (!cfg) return;
+          const okW = state.wood >= cfg.wood, okG = state.gold >= cfg.gold;
+          btn.classList.toggle('cant-afford', !(okW && okG));
+          const cw = btn.querySelector('[data-cw]'); if (cw) cw.classList.toggle('lack', !okW);
+          const cg = btn.querySelector('[data-cg]'); if (cg) cg.classList.toggle('lack', !okG);
+        });
       }
 
       function setBuildMode(type) {
@@ -1647,7 +1805,8 @@
         const hint = document.getElementById('build-hint');
         if (state.activeBuild) {
           const cfg = BUILDINGS_CATALOG[state.activeBuild];
-          document.getElementById('build-hint-text').textContent = `Construyendo ${cfg.name} (${cfg.wood}🪵 ${cfg.gold ? cfg.gold + '🪙' : ''}) — Clic en el mapa`;
+          const costHtml = `${cfg.wood} ${svgIco('wood')}${cfg.gold ? ` · ${cfg.gold} ${svgIco('gold')}` : ''}`;
+          document.getElementById('build-hint-text').innerHTML = `Construyendo <strong>${cfg.name}</strong> (${costHtml}) — Clic en el mapa`;
           hint.classList.add('show');
           viewport.classList.add('building');
         } else {
@@ -1673,6 +1832,7 @@
         } else if (assigned.length > 0) {
           assigned[0].job = 'idle';
         }
+        updateHud();
         renderSideDrawer();
       }
 
@@ -1680,7 +1840,44 @@
         if (!state.activePanel) { drawer.classList.remove('open'); return; }
         drawer.classList.add('open');
 
-        if (state.activePanel === 'pop') {
+        if (state.activePanel === 'eco') {
+          const eco = getEconomyBreakdown();
+          drawer.innerHTML = `
+            <div class="drawer-head"><h2>${svgIco('gold', false)} Tesoro y Economía</h2><button class="close-x" id="dr-close">×</button></div>
+            <div class="box">
+              <div class="row"><strong>${svgIco('gold')} Oro (Dinero del Reino)</strong><strong style="color:#f5d673;font-family:var(--mono)">${state.gold} (${eco.netGold >= 0 ? '+' : ''}${eco.netGold}/año)</strong></div>
+              <div class="row"><span>Base del Castillo Real</span><strong style="color:var(--olive)">+${eco.goldBase}</strong></div>
+              <div class="row"><span>Impuestos (${state.citizens.length} ciud. × ${eco.taxRate})</span><strong style="color:var(--olive)">+${eco.taxGold}</strong></div>
+              <div class="row"><span>Mercados (${eco.marketWorkers} trab.)</span><strong style="color:var(--olive)">+${eco.marketGold}</strong></div>
+              ${eco.allyGold ? `<div class="row"><span>Comercio con aliados</span><strong style="color:var(--olive)">+${eco.allyGold}</strong></div>` : ''}
+              ${eco.guerrillaLoss ? `<div class="row"><span>Emboscadas rebeldes</span><strong style="color:#e86b5e">-${eco.guerrillaLoss}</strong></div>` : ''}
+              <div class="row"><span>Agencia de espionaje (${state.spyBudgetPct}%)</span><strong style="color:#e86b5e">-${eco.spyUpkeep}</strong></div>
+              <div class="row" style="margin-top:4px">
+                <button class="mini-btn ${state.taxLevel===0?'active':''}" data-tax="0">Imp. Bajos</button>
+                <button class="mini-btn ${state.taxLevel===1?'active':''}" data-tax="1">Medios</button>
+                <button class="mini-btn ${state.taxLevel===2?'active':''}" data-tax="2">Altos (+${svgIco('gold')})</button>
+              </div>
+            </div>
+            <div class="box">
+              <div class="row"><strong>¿En qué se gasta el Oro?</strong></div>
+              <div class="sub">• <strong>Edificios:</strong> Aserradero (10), Puente (15), Torre (20), Mercado (25), Cuartel (35).</div>
+              <div class="sub">• <strong>Reino y Guerra:</strong> Reclutar ciudadano (25), Entrenar espía (35), Movilizar tropas (20).</div>
+              <div class="row" style="margin-top:3px">
+                <button class="mini-btn" id="dr-eco-recruit">+ Ciudadano (25 ${svgIco('gold')})</button>
+                <button class="mini-btn" id="dr-eco-spy">+ Espía (35 ${svgIco('gold')})</button>
+              </div>
+            </div>
+            <div class="box">
+              <div class="row"><strong>${svgIco('food')} Comida</strong><strong style="font-family:var(--mono)">${state.food} (${eco.netFood >= 0 ? '+' : ''}${eco.netFood}/año)</strong></div>
+              <div class="sub">Castillo +${eco.foodBase} · Granjas +${eco.foodJobs} · Consumo población -${eco.foodCons}</div>
+              <div class="row" style="margin-top:4px"><strong>${svgIco('wood')} Madera</strong><strong style="font-family:var(--mono)">${state.wood} (+${eco.netWood}/año)</strong></div>
+              <div class="sub">Castillo +${eco.woodBase} · Aserraderos +${eco.woodJobs}</div>
+            </div>
+          `;
+          drawer.querySelector('#dr-eco-recruit').onclick = recruitCitizen;
+          drawer.querySelector('#dr-eco-spy').onclick = trainSpy;
+          drawer.querySelectorAll('[data-tax]').forEach(b => b.onclick = () => { state.taxLevel = Number(b.dataset.tax); updateHud(); renderSideDrawer(); });
+        } else if (state.activePanel === 'pop') {
           const counts = { idle: 0, farm: 0, sawmill: 0, market: 0 };
           for (const c of state.citizens) counts[c.job] = (counts[c.job] || 0) + 1;
           const capOf = (t) => state.buildings.filter(b => b.owner === 'player' && b.type === t).length * BUILDINGS_CATALOG[t].slots;
@@ -1691,13 +1888,13 @@
               <div class="row"><span>Población total</span><strong>${state.citizens.length} ciudadanos</strong></div>
               <div class="row"><span>Sin trabajo</span><strong>${counts.idle}</strong></div>
               <div class="row"><span>Ciudadano más descontento</span><strong style="color:${lowest < 30 ? '#ff968a' : '#cbe09e'}">${lowest}%</strong></div>
-              <div class="row"><button class="mini-btn" id="dr-recruit">+ Reclutar Ciudadano (25 🪙)</button></div>
+              <div class="row"><button class="mini-btn" id="dr-recruit">+ Reclutar Ciudadano (25 ${svgIco('gold')})</button></div>
             </div>
             <div class="box">
               <div class="row"><strong>Asignación de Trabajos</strong><span class="sub">Usados / Cupos</span></div>
               ${['farm','sawmill','market'].map(j => `
                 <div class="row">
-                  <span>${j === 'farm' ? '🌾 Granjas' : j === 'sawmill' ? '🪓 Aserraderos' : '⚖️ Mercados'}</span>
+                  <span>${j === 'farm' ? `${svgIco('food')} Granjas` : j === 'sawmill' ? `${svgIco('axe')} Aserraderos` : '⚖️ Mercados'}</span>
                   <div style="display:flex;align-items:center;gap:6px">
                     <button class="mini-btn" data-jdec="${j}">−</button>
                     <strong style="font-family:var(--mono)">${counts[j]}/${capOf(j)}</strong>
@@ -1711,7 +1908,7 @@
               <div class="row">
                 <button class="mini-btn ${state.taxLevel===0?'active':''}" data-tax="0">Bajos (+😊)</button>
                 <button class="mini-btn ${state.taxLevel===1?'active':''}" data-tax="1">Medios</button>
-                <button class="mini-btn ${state.taxLevel===2?'active':''}" data-tax="2">Altos (+🪙 -😊)</button>
+                <button class="mini-btn ${state.taxLevel===2?'active':''}" data-tax="2">Altos (+${svgIco('gold')} -😊)</button>
               </div>
               <div class="sub">Si un ciudadano cae a 0% felicidad, huye y funda un Reino Rebelde con tu perfil táctico.</div>
             </div>
@@ -1719,7 +1916,7 @@
           drawer.querySelector('#dr-recruit').onclick = recruitCitizen;
           drawer.querySelectorAll('[data-jinc]').forEach(b => b.onclick = () => assignJobDelta(b.dataset.jinc, 1));
           drawer.querySelectorAll('[data-jdec]').forEach(b => b.onclick = () => assignJobDelta(b.dataset.jdec, -1));
-          drawer.querySelectorAll('[data-tax]').forEach(b => b.onclick = () => { state.taxLevel = Number(b.dataset.tax); renderSideDrawer(); });
+          drawer.querySelectorAll('[data-tax]').forEach(b => b.onclick = () => { state.taxLevel = Number(b.dataset.tax); updateHud(); renderSideDrawer(); });
         } else if (state.activePanel === 'spy') {
           const p = state.playerProfile;
           const maxP = Math.max(20, p.eco, p.mil, p.def, p.exp);
@@ -1731,7 +1928,7 @@
               <div class="row"><span>Presupuesto agencia</span><strong>${state.spyBudgetPct}% del oro</strong></div>
               <input type="range" id="dr-spy-budget" min="0" max="30" step="5" value="${state.spyBudgetPct}" style="width:100%" />
               <div class="sub">Mayor presupuesto aumenta la probabilidad de infiltración exitosa y protege contra contraespionaje.</div>
-              <button class="mini-btn" id="dr-train-spy">Entrenar Espía (35 🪙 · 3 años)</button>
+              <button class="mini-btn" id="dr-train-spy">Entrenar Espía (35 ${svgIco('gold')} · 3 años)</button>
             </div>
             <div class="box">
               <div class="row"><strong>Tu Perfil Táctico (IA Base)</strong><span class="sub">Evaluado por Reina Roja</span></div>
@@ -1743,7 +1940,7 @@
             </div>
           `;
           drawer.querySelector('#dr-train-spy').onclick = trainSpy;
-          drawer.querySelector('#dr-spy-budget').oninput = (e) => { state.spyBudgetPct = Number(e.target.value); renderSideDrawer(); };
+          drawer.querySelector('#dr-spy-budget').oninput = (e) => { state.spyBudgetPct = Number(e.target.value); updateHud(); renderSideDrawer(); };
         } else if (state.activePanel === 'rebels') {
           drawer.innerHTML = `
             <div class="drawer-head"><h2>🏴 Reinos Rebeldes (${state.rebels.length})</h2><button class="close-x" id="dr-close">×</button></div>
@@ -1890,7 +2087,6 @@
         hoveredTile = pickTileAtWorld(wx, wy);
         if (hoveredTile) {
           elCoords.textContent = `${hoveredTile.gx},${hoveredTile.gy}`;
-          elHeight.textContent = `Nv.${hoveredTile.tier}`;
         }
       }
 
@@ -2246,7 +2442,6 @@
 
         const plan = lodPlan(cam.zoom);
         const activeLod = plan.alpha > 0.5 ? plan.base + 1 : plan.base;
-        elLod.textContent = LOD_CONFIGS[activeLod].label;
 
         const halfWX = (viewW * 0.5) / cam.zoom, halfWY = (viewH * 0.5) / cam.zoom;
         const viewMinWX = cam.x - halfWX, viewMaxWX = cam.x + halfWX;
