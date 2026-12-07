@@ -178,6 +178,27 @@
     .event-toast.good { border-left-color: var(--olive); }
     .event-toast.spy { border-left-color: #b78ad6; }
 
+    /* ===== BARRA TÁCTICA FLOTANTE DEL EJÉRCITO SELECCIONADO ===== */
+    #army-bar {
+      position: fixed; bottom: 76px; left: 50%; transform: translateX(-50%);
+      z-index: 21; display: none; align-items: center; gap: 7px; flex-wrap: nowrap;
+      padding: 6px 11px; max-width: calc(100vw - 20px); overflow-x: auto;
+      background: rgba(20, 29, 36, 0.95); border: 1px solid rgba(216, 181, 98, 0.55);
+      border-radius: 11px; backdrop-filter: blur(8px);
+      box-shadow: 0 10px 26px rgba(0,0,0,0.48); white-space: nowrap;
+      font-size: 11.5px;
+    }
+    #army-bar.show { display: flex; }
+    #army-bar .ab-title { font-weight: 900; color: var(--accent); display: flex; align-items: center; gap: 5px; }
+    #army-bar .ab-stats { font-family: var(--mono); font-size: 11px; color: #dbe3e6; display: flex; align-items: center; gap: 6px; }
+    .army-card {
+      background: rgba(15, 22, 27, 0.72); border: 1px solid rgba(255,255,255,0.10);
+      border-radius: 10px; padding: 9px 10px; display: flex; flex-direction: column; gap: 6px;
+      cursor: pointer; transition: border-color 0.14s ease;
+    }
+    .army-card:hover { border-color: rgba(216,181,98,0.45); }
+    .army-card.selected { border-color: var(--accent); background: rgba(34, 45, 52, 0.85); }
+
     /* ===== INDICADOR DE MODO CONSTRUCCIÓN ===== */
     #build-hint {
       position: fixed; top: 60px; left: 50%; transform: translateX(-50%);
@@ -387,6 +408,9 @@
   <!-- CRÓNICA DE EVENTOS -->
   <div id="chronicle"></div>
 
+  <!-- BARRA TÁCTICA DEL EJÉRCITO SELECCIONADO -->
+  <div id="army-bar"></div>
+
   <!-- BARRA INFERIOR DE CONSTRUCCIÓN Y SISTEMAS -->
   <nav id="hud-bottom">
     <button class="build-btn" data-build="farm"><span class="b-name"><svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-food"/></svg> Granja</span><span class="b-cost"><span class="cost-part" data-cw="20">20<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-wood"/></svg></span></span></button>
@@ -399,6 +423,7 @@
     <button class="build-btn" data-build="war_camp"><span class="b-name"><svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-camp"/></svg> Carpa</span><span class="b-cost"><span class="cost-part" data-cw="15">15<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-wood"/></svg></span><span class="cost-part gold" data-cg="20">20<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-gold"/></svg></span></span></button>
     <button class="build-btn" data-build="bridge"><span class="b-name">🌉 Puente</span><span class="b-cost"><span class="cost-part" data-cw="20">20<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-wood"/></svg></span><span class="cost-part gold" data-cg="15">15<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-gold"/></svg></span></span></button>
     <span class="sep"></span>
+    <button class="build-btn panel-toggle" data-panel="army"><span class="b-name">⚔️ Ejército</span><span class="b-cost" id="badge-armies">0 tropas</span></button>
     <button class="build-btn panel-toggle" data-panel="eco"><span class="b-name"><svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-gold"/></svg> Tesoro</span><span class="b-cost">Oro e Imp.</span></button>
     <button class="build-btn panel-toggle" data-panel="pop"><span class="b-name">👥 Pueblo</span><span class="b-cost">Trabajos</span></button>
     <button class="build-btn panel-toggle" data-panel="spy"><span class="b-name">🕵️ Espías</span><span class="b-cost" id="badge-spies">0 listos</span></button>
@@ -1553,11 +1578,27 @@
       ];
       const CITIZEN_NAMES = ['Aldo','Berta','Ciro','Dalia','Erico','Freya','Gael','Hilda','Ivar','Juno','Kael','Lina','Milo','Nora','Otto','Pía'];
       const COUNTERMEASURES = {
-        mil: { id: 'lancers',     name: 'Lanceros Antimontados',  desc: 'Reduce -35% la eficacia de ataques militares directos.' },
+        mil: { id: 'lancers',     name: 'Lanceros Antimontados',  desc: 'Reduce -35% la eficacia de ataques militares directos y caballería.' },
         eco: { id: 'guerrilla',   name: 'Emboscadas de Guerrilla', desc: 'Asaltan tus suministros y reducen tu comercio.' },
         spy: { id: 'counterspy',  name: 'Red de Contraespías',     desc: 'Reduce a la mitad la probabilidad de infiltración.' },
         def: { id: 'sappers',     name: 'Zapadores de Asedio',     desc: 'Anulan parte de tu bonificación defensiva.' },
       };
+
+      const UNIT_TYPES = {
+        infantry: { id: 'infantry', name: 'Infantería', short: 'Inf', icon: '🛡️', gold: 12, food: 5,  wood: 0,  atk: 5,  def: 6, speed: 5.2, siegeMult: 1.0 },
+        archers:  { id: 'archers',  name: 'Arqueros',   short: 'Arq', icon: '🏹', gold: 15, food: 4,  wood: 8,  atk: 7,  def: 3, speed: 5.4, siegeMult: 0.9 },
+        cavalry:  { id: 'cavalry',  name: 'Caballería', short: 'Cab', icon: '🐎', gold: 24, food: 8,  wood: 0,  atk: 9,  def: 4, speed: 7.8, siegeMult: 0.8 },
+        siege:    { id: 'siege',    name: 'Asedio',     short: 'Ase', icon: '⚙️', gold: 30, food: 0,  wood: 22, atk: 12, def: 3, speed: 3.8, siegeMult: 2.4 },
+      };
+
+      const FORMATIONS = {
+        line:   { id: 'line',   name: 'Línea',     icon: '▬',  spd: 1.00, atk: 1.06, def: 1.00, archMult: 1.22, cavMult: 1.00, stealth: false, desc: 'Equilibrada · +22% Arqueros' },
+        wedge:  { id: 'wedge',  name: 'Cuña',      icon: '▲',  spd: 1.16, atk: 1.25, def: 0.84, archMult: 0.90, cavMult: 1.38, stealth: false, desc: 'Carga rápida · +38% Caballería' },
+        shield: { id: 'shield', name: 'Escudo',    icon: '🛡️', spd: 0.76, atk: 0.88, def: 1.42, archMult: 0.95, cavMult: 0.85, stealth: false, desc: 'Muro defensivo · +42% Defensa' },
+        ambush: { id: 'ambush', name: 'Emboscada', icon: '🌿', spd: 0.88, atk: 1.32, def: 0.92, archMult: 1.24, cavMult: 1.05, stealth: true,  desc: 'Sigilo en bosques/carpas · +32% ataque sorpresa' },
+      };
+
+      const ARMY_NAMES = ['1ª Legión Real', 'Vanguardia Carmesí', 'Guardia de la Reina', 'Columna del Halcón', 'Batallón de Hierro', 'Lanza del Alba', 'Compañía de Sombra', 'Escuadrón Imperial'];
 
       const state = {
         started: false,
@@ -1573,15 +1614,19 @@
         spiesReady: 0,
         spiesTraining: [],   // { ticksLeft }
         playerCastle: null,  // { gx, gy, h, styleId }
-        buildings: [],       // { id, owner:'player'|rebelId, type, gx, gy, h, facId, styleId?, dir?, anim }
+        buildings: [],       // { id, owner:'player'|rebelId, type, gx, gy, h, facId, styleId?, dir?, hp?, maxHp?, anim }
         citizens: [],        // { id, name, job, happiness, gx, gy, targetGx, targetGy, workBuildingId }
         rebels: [],          // { id, name, facId, castleStyle, gx, gy, h, relation, martyr, allied, profile, pressure, countermeasures[], strength, hiddenStrength, spied }
-        agents: [],          // Unidades visibles viajando: fleeing_rebel | spy | army | counter_patrol
+        agents: [],          // Unidades viajando: fleeing_rebel | spy | army
+        armies: [],          // Ejércitos tácticos persistentes en el mapa (jugador y rebeldes)
+        projectiles: [],     // Flechas, rocas de catapulta y chispas de combate en vivo
+        selectedArmyId: null,
+        routingArmy: false,  // Modo trazado multi-punto para el ejército seleccionado
         playerProfile: { eco: 10, mil: 5, def: 5, exp: 10 },
         spyActions: 0,
         activeBuild: null,   // null | 'farm' | 'sawmill' | ...
         buildDir: 0,         // Orientación activa (para puentes, murallas y catapultas)
-        activePanel: null,   // null | 'eco' | 'pop' | 'spy' | 'rebels'
+        activePanel: null,   // null | 'army' | 'eco' | 'pop' | 'spy' | 'rebels'
         selectedRebelId: null,
         nextId: 1,
       };
@@ -1933,8 +1978,9 @@
         else if (p.def >= p.eco && p.def >= p.mil) dominantAxis = 'def';
 
         for (const r of state.rebels) {
-          // Crecimiento periódico del reino rebelde
+          // Crecimiento periódico del reino rebelde y despliegue de ejércitos rebeldes en el mapa
           if (state.turn % 4 === 0) rebelBuildNearby(r);
+          if (state.turn % 7 === 0) spawnRebelArmy(r);
           r.strength += r.martyr ? 2.2 : 1.0;
 
           if (r.allied) continue;
@@ -2041,9 +2087,12 @@
         r.relation = -100;
         r.facId = 'martyr';
         r.pressure = Math.min(100, r.pressure + 45);
-        // Todos sus edificios cambian instantáneamente a la paleta sombría de Mártires (-100)!
+        // Todos sus edificios y ejércitos cambian instantáneamente a la paleta sombría de Mártires (-100)!
         for (const b of state.buildings) {
           if (b.owner === r.id) b.facId = 'martyr';
+        }
+        for (const a of state.armies) {
+          if (a.owner === r.id) a.facId = 'martyr';
         }
         logEvent(`☠️ Ejecutaste al líder de "${r.name}". ¡Se volvió un MÁRTIR! Odio eterno (-100).`, 'alert');
         updateHud(); renderSideDrawer();
@@ -2109,13 +2158,406 @@
       }
 
       // =========================================================================
-      // 8. INTERFAZ HUD Y PANELES LATERALES
+      // 7B. SISTEMA TÁCTICO DE EJÉRCITOS: ARMAR, DIVIDIR, FUSIONAR, RUTAS Y COMBATE
       // =========================================================================
+      function armyTotalUnits(a) {
+        return (a.units.infantry || 0) + (a.units.archers || 0) + (a.units.cavalry || 0) + (a.units.siege || 0);
+      }
+
+      function getBuildingMaxHp(type) {
+        return type === 'castle' ? 95 : type === 'barracks' ? 38 : type === 'wall' ? 34 : type === 'watchtower' ? 32 : type === 'catapult' ? 28 : 24;
+      }
+
+      function armyCombatStats(a, vsFort = false, enemyCountermeasures = []) {
+        const f = FORMATIONS[a.formation] || FORMATIONS.line;
+        const u = a.units;
+        const hasLancers = enemyCountermeasures.includes('lancers');
+        const cavEff = hasLancers ? (f.stealth ? 0.78 : 0.60) : 1.0;
+        const infAtk = u.infantry * UNIT_TYPES.infantry.atk;
+        const arqAtk = u.archers  * UNIT_TYPES.archers.atk  * f.archMult;
+        const cavAtk = u.cavalry  * UNIT_TYPES.cavalry.atk  * f.cavMult * cavEff;
+        const sieAtk = u.siege    * UNIT_TYPES.siege.atk    * (vsFort ? UNIT_TYPES.siege.siegeMult : 0.85);
+        const supplyMult = a.supply < 25 ? 0.78 : 1.0;
+        const moraleMult = 0.65 + (clamp(a.morale, 10, 100) / 100) * 0.45;
+        const atk = (infAtk + arqAtk + cavAtk + sieAtk) * f.atk * supplyMult * moraleMult;
+        const def = (u.infantry * 6 + u.archers * 3 + u.cavalry * 4 + u.siege * 3) * f.def * moraleMult;
+        // Velocidad gobernada por el promedio ponderado (caballería pura vuela; asedio ralentiza)
+        const tot = Math.max(1, armyTotalUnits(a));
+        const baseSpd = (u.infantry * 5.2 + u.archers * 5.4 + u.cavalry * 7.8 + u.siege * 3.6) / tot;
+        return { atk, def, speed: baseSpd * f.spd * (a.supply < 20 ? 0.78 : 1.0), power: Math.round((atk + def * 0.65) * 0.5) };
+      }
+
+      function createArmy(owner, facId, gx, gy, units, name, formation = 'line') {
+        const a = {
+          id: `arm_${state.nextId++}`,
+          name: name || ARMY_NAMES[state.armies.length % ARMY_NAMES.length],
+          owner, facId,
+          gx, gy,
+          angle: 0,
+          waypoints: [],
+          formation,
+          units: {
+            infantry: units.infantry || 0,
+            archers:  units.archers  || 0,
+            cavalry:  units.cavalry  || 0,
+            siege:    units.siege    || 0,
+          },
+          morale: 92,
+          supply: 100,
+          hidden: false,
+          ambushReady: formation === 'ambush',
+          combatCd: 0,
+          inCombat: false,
+        };
+        state.armies.push(a);
+        return a;
+      }
+
+      function selectArmy(armyId) {
+        state.selectedArmyId = armyId || null;
+        if (!state.selectedArmyId) state.routingArmy = false;
+        if (state.selectedArmyId && state.activeBuild) setBuildMode(null);
+        renderArmyBar();
+        if (state.activePanel === 'army') renderSideDrawer();
+      }
+
+      function getSelectedArmy() {
+        if (!state.selectedArmyId) return null;
+        const a = state.armies.find(x => x.id === state.selectedArmyId && x.owner === 'player');
+        if (!a) { state.selectedArmyId = null; state.routingArmy = false; }
+        return a || null;
+      }
+
+      function recruitUnitToArmy(unitKey, forceNew = false) {
+        if (!state.playerCastle) return;
+        const u = UNIT_TYPES[unitKey];
+        if (!u) return;
+        const hasBarracks = state.buildings.some(b => b.owner === 'player' && (b.type === 'barracks' || b.type === 'war_camp'));
+        if ((unitKey === 'cavalry' || unitKey === 'siege') && !hasBarracks) {
+          logEvent(`Construye un Cuartel o Carpa de Guerra para reclutar ${u.name}.`, 'alert'); return;
+        }
+        if (state.gold < u.gold || state.food < u.food || state.wood < u.wood) {
+          logEvent(`Recursos insuficientes para ${u.name} (${u.gold} oro${u.food ? `, ${u.food} comida` : ''}${u.wood ? `, ${u.wood} madera` : ''}).`, 'alert');
+          return;
+        }
+        state.gold -= u.gold; state.food -= u.food; state.wood -= u.wood;
+        state.playerProfile.mil += (unitKey === 'siege' ? 5 : unitKey === 'cavalry' ? 4 : 2);
+
+        // Si hay un ejército seleccionado cerca de un Cuartel/Castillo/Carpa (<=14 casillas) y no se pide nueva legión, se refuerza!
+        let target = forceNew ? null : getSelectedArmy();
+        if (target) {
+          const nearHome = state.buildings.some(b =>
+            b.owner === 'player' && (b.type === 'castle' || b.type === 'barracks' || b.type === 'war_camp') &&
+            Math.hypot(b.gx - target.gx, b.gy - target.gy) <= 16
+          );
+          if (!nearHome) target = null;
+        }
+        if (!target) {
+          const spawnSrc = state.buildings.find(b => b.owner === 'player' && b.type === 'barracks')
+            || state.buildings.find(b => b.owner === 'player' && b.type === 'war_camp')
+            || state.playerCastle;
+          const offA = Math.random() * Math.PI * 2;
+          const sx = spawnSrc.gx + Math.cos(offA) * 2.2, sy = spawnSrc.gy + Math.sin(offA) * 2.2;
+          const num = state.armies.filter(x => x.owner === 'player').length;
+          target = createArmy('player', 'royal', sx, sy, { [unitKey]: 1 }, ARMY_NAMES[num % ARMY_NAMES.length], unitKey === 'cavalry' ? 'wedge' : 'line');
+          state.selectedArmyId = target.id;
+          logEvent(`⚔️ Nueva legión "${target.name}" formada con ${u.name}.`, 'good');
+        } else {
+          target.units[unitKey] = (target.units[unitKey] || 0) + 1;
+          target.morale = Math.min(100, target.morale + 3);
+          logEvent(`⚔️ +1 ${u.name} incorporado a "${target.name}".`, 'good');
+        }
+        updateHud(); renderArmyBar(); renderSideDrawer();
+      }
+
+      function splitArmy(armyId, mode = 'half') {
+        const a = state.armies.find(x => x.id === armyId && x.owner === 'player');
+        if (!a) return;
+        const tot = armyTotalUnits(a);
+        if (tot < 2) { logEvent('Necesitas al menos 2 tropas para dividir el ejército.', 'alert'); return; }
+        const splitU = { infantry: 0, archers: 0, cavalry: 0, siege: 0 };
+        if (mode === 'fast' && (a.units.cavalry > 0 || a.units.archers > 0) && (a.units.infantry + a.units.siege > 0)) {
+          splitU.cavalry = a.units.cavalry; a.units.cavalry = 0;
+          splitU.archers = Math.ceil(a.units.archers / 2); a.units.archers -= splitU.archers;
+        } else {
+          let moved = 0;
+          for (const k of ['infantry', 'archers', 'cavalry', 'siege']) {
+            const take = Math.floor(a.units[k] / 2);
+            splitU[k] = take; a.units[k] -= take; moved += take;
+          }
+          // Si todas las categorías tenían 1 unidad (moved===0), pasar 1 unidad al nuevo destacamento
+          if (moved === 0) {
+            for (const k of ['cavalry', 'archers', 'infantry', 'siege']) {
+              if (a.units[k] > 0) { splitU[k] = 1; a.units[k]--; break; }
+            }
+          }
+        }
+        const newName = `${a.name.split(' ')[0]} · Div.${state.armies.filter(x => x.owner === 'player').length + 1}`;
+        const child = createArmy('player', a.facId, a.gx + 1.8, a.gy + 1.2, splitU, newName, mode === 'fast' ? 'wedge' : a.formation);
+        child.morale = a.morale; child.supply = a.supply;
+        state.selectedArmyId = child.id;
+        logEvent(`✂️ Ejército dividido: "${child.name}" listo para flanquear.`, 'good');
+        updateHud(); renderArmyBar(); renderSideDrawer();
+      }
+
+      function mergeNearbyArmies(armyId) {
+        const a = state.armies.find(x => x.id === armyId && x.owner === 'player');
+        if (!a) return;
+        let best = null, bestD = 7.5;
+        for (const o of state.armies) {
+          if (o.owner !== 'player' || o.id === a.id) continue;
+          const d = Math.hypot(o.gx - a.gx, o.gy - a.gy);
+          if (d < bestD) { bestD = d; best = o; }
+        }
+        if (!best) { logEvent('Acerca otra legión aliada (< 7 casillas) para fusionar.', 'alert'); return; }
+        for (const k of ['infantry', 'archers', 'cavalry', 'siege']) a.units[k] += best.units[k];
+        a.morale = Math.round((a.morale + best.morale) * 0.5);
+        a.supply = Math.round((a.supply + best.supply) * 0.5);
+        state.armies = state.armies.filter(x => x.id !== best.id);
+        logEvent(`🤝 "${best.name}" se fusionó con "${a.name}" (${armyTotalUnits(a)} tropas).`, 'good');
+        updateHud(); renderArmyBar(); renderSideDrawer();
+      }
+
+      function setArmyFormation(armyId, formId) {
+        const a = state.armies.find(x => x.id === armyId && x.owner === 'player');
+        if (!a || !FORMATIONS[formId]) return;
+        a.formation = formId;
+        if (formId === 'ambush') a.ambushReady = true;
+        renderArmyBar();
+        if (state.activePanel === 'army') renderSideDrawer();
+      }
+
+      function addArmyWaypoint(armyId, gx, gy, append = true) {
+        const a = state.armies.find(x => x.id === armyId && x.owner === 'player');
+        if (!a) return;
+        if (!append) a.waypoints = [];
+        a.waypoints.push({ gx: +gx.toFixed(1), gy: +gy.toFixed(1) });
+        renderArmyBar();
+      }
+
+      function spawnRebelArmy(rebel) {
+        const existing = state.armies.filter(a => a.owner === rebel.id);
+        if (existing.length >= 2) return;
+        const camps = state.buildings.filter(b => b.owner === rebel.id && b.type === 'war_camp');
+        const src = camps.length && Math.random() < 0.5 ? camps[0] : rebel;
+        const units = {
+          infantry: 2 + Math.floor(rebel.strength / 18),
+          archers:  1 + (rebel.profile.def > 12 ? 2 : 1),
+          cavalry:  rebel.profile.mil > 16 ? 2 : 1,
+          siege:    rebel.strength > 45 ? 1 : 0,
+        };
+        const form = rebel.countermeasures.includes('lancers') ? 'shield'
+          : rebel.countermeasures.includes('guerrilla') ? 'ambush'
+          : rebel.profile.mil > rebel.profile.eco ? 'wedge' : 'line';
+        const ra = createArmy(rebel.id, rebel.facId, src.gx + 1.5, src.gy + 1.5, units, `Hueste de ${rebel.name}`, form);
+        // Patrulla alrededor de su territorio o avanza si es Mártir (-100)
+        if (rebel.martyr && state.playerCastle && Math.random() < 0.45) {
+          ra.waypoints.push({ gx: state.playerCastle.gx + (Math.random() - 0.5) * 14, gy: state.playerCastle.gy + (Math.random() - 0.5) * 14 });
+        } else {
+          const ang = Math.random() * Math.PI * 2;
+          ra.waypoints.push({ gx: rebel.gx + Math.cos(ang) * 9, gy: rebel.gy + Math.sin(ang) * 9 });
+        }
+      }
+
+      function applyCasualties(army, dmg) {
+        let rem = Math.max(1, Math.floor(dmg / 6.5));
+        let lost = 0;
+        for (const k of ['infantry', 'cavalry', 'archers', 'siege']) {
+          if (rem <= 0) break;
+          const die = Math.min(army.units[k], rem);
+          army.units[k] -= die; rem -= die; lost += die;
+        }
+        army.morale = clamp(army.morale - lost * 4.5, 5, 100);
+        return lost;
+      }
+
+      function spawnBattleFx(kind, x0, y0, x1, y1, col) {
+        state.projectiles.push({ kind, x0, y0, x1, y1, t: 0, dur: kind === 'boulder' ? 0.62 : 0.36, col });
+      }
+
+      function updateArmies(dt) {
+        if (!state.started || state.speed === 0) return;
+        const sdt = dt * state.speed;
+
+        // 1) Movimiento, velocidad por terreno/puente, suministro por bioma y sigilo en carpas/bosques
+        for (const a of state.armies) {
+          a.inCombat = false;
+          if (a.combatCd > 0) a.combatCd = Math.max(0, a.combatCd - sdt);
+
+          const tile = sampleTerrain(a.gx, a.gy);
+          const nearCamp = state.buildings.some(b =>
+            b.owner === a.owner && (b.type === 'war_camp' || b.type === 'castle') &&
+            Math.hypot(b.gx - a.gx, b.gy - a.gy) <= (b.type === 'castle' ? 9.5 : 6.5)
+          );
+          if (nearCamp) {
+            a.supply = Math.min(100, a.supply + 16 * sdt);
+            a.morale = Math.min(100, a.morale + 7 * sdt);
+          } else if (tile.biome === 2 || tile.biome === 3) {
+            // Desierto Helado / Desierto Dorado desgastan suministros lejos de Carpas de Guerra
+            a.supply = Math.max(10, a.supply - 1.5 * sdt);
+          } else {
+            a.supply = Math.min(100, a.supply + 0.8 * sdt);
+          }
+
+          // Sigilo: en formación Emboscada dentro de bosque o junto a Carpa de Guerra
+          const inWoods = !tile.isWater && tile.forestMask > 0.48;
+          a.hidden = (a.formation === 'ambush' && (inWoods || nearCamp)) || (nearCamp && a.waypoints.length === 0 && state.buildings.some(b => b.owner === a.owner && b.type === 'war_camp' && Math.hypot(b.gx - a.gx, b.gy - a.gy) <= 5.5));
+          if (a.hidden) a.ambushReady = true;
+
+          // Avanzar hacia el siguiente waypoint de la ruta
+          if (a.waypoints.length > 0) {
+            const wp = a.waypoints[0];
+            const dx = wp.gx - a.gx, dy = wp.gy - a.gy, dist = Math.hypot(dx, dy);
+            if (dist < 0.65) {
+              a.waypoints.shift();
+              // Patrulla continua para ejércitos rebeldes
+              if (a.owner !== 'player' && a.waypoints.length === 0) {
+                const reb = state.rebels.find(r => r.id === a.owner);
+                if (reb) {
+                  const ang = Math.random() * Math.PI * 2;
+                  a.waypoints.push({ gx: reb.gx + Math.cos(ang) * (5 + Math.random() * 8), gy: reb.gy + Math.sin(ang) * (5 + Math.random() * 8) });
+                }
+              }
+            } else {
+              const onBridge = state.buildings.some(b => b.type === 'bridge' && Math.hypot(b.gx - a.gx, b.gy - a.gy) <= 2.2);
+              const terrainMult = onBridge ? 1.18 : tile.isWater ? 0.42 : tile.h > 12 ? 0.72 : 1.05;
+              const stats = armyCombatStats(a, false);
+              const step = Math.min(dist, stats.speed * terrainMult * sdt);
+              a.gx += (dx / dist) * step;
+              a.gy += (dy / dist) * step;
+              a.angle = Math.atan2(dy, dx);
+            }
+          }
+        }
+
+        // 2) Combate táctico en tiempo real: Ejército vs Ejército y Asedio a Fortificaciones Rebeldes
+        const deadArmies = new Set();
+        const deadBuildings = new Set();
+        const conqueredRebels = new Set();
+
+        for (const a of state.armies) {
+          if (deadArmies.has(a.id) || armyTotalUnits(a) <= 0) { deadArmies.add(a.id); continue; }
+          const isPlayer = a.owner === 'player';
+
+          // Buscar ejército enemigo en alcance (4.5 casillas)
+          let enemyArmy = null, bestD = 4.6;
+          for (const b of state.armies) {
+            if (b.id === a.id || deadArmies.has(b.id) || armyTotalUnits(b) <= 0) continue;
+            const hostile = isPlayer
+              ? (b.owner !== 'player' && !state.rebels.find(r => r.id === b.owner && r.allied))
+              : (b.owner === 'player' && !state.rebels.find(r => r.id === a.owner && r.allied));
+            if (!hostile) continue;
+            const d = Math.hypot(b.gx - a.gx, b.gy - a.gy);
+            if (d < bestD) { bestD = d; enemyArmy = b; }
+          }
+
+          if (enemyArmy) {
+            a.inCombat = true; enemyArmy.inCombat = true;
+            if (a.combatCd <= 0) {
+              a.combatCd = 0.72;
+              const rebObj = state.rebels.find(r => r.id === (isPlayer ? enemyArmy.owner : a.owner));
+              const cms = (isPlayer && rebObj) ? rebObj.countermeasures : [];
+              const stA = armyCombatStats(a, false, cms);
+              const stB = armyCombatStats(enemyArmy, false, []);
+              const hA = sampleTerrain(a.gx, a.gy).h, hB = sampleTerrain(enemyArmy.gx, enemyArmy.gy).h;
+              const highGround = hA > hB + 1.2 ? 1.15 : 1.0;
+              const ambushBonus = a.ambushReady ? 1.45 : 1.0;
+              a.ambushReady = false;
+              const dmg = Math.max(4, (stA.atk * highGround * ambushBonus) / Math.max(8, stB.def * 0.24) * 5.2);
+              applyCasualties(enemyArmy, dmg);
+
+              const fxKind = a.units.siege > 0 ? 'boulder' : a.units.archers > 0 ? 'arrow' : 'slash';
+              spawnBattleFx(fxKind, a.gx, a.gy, enemyArmy.gx, enemyArmy.gy, (FACTIONS[a.facId] || FACTIONS.royal).banner1);
+
+              if (armyTotalUnits(enemyArmy) <= 0) {
+                deadArmies.add(enemyArmy.id);
+                a.morale = Math.min(100, a.morale + 14);
+                if (isPlayer) {
+                  state.gold += 20;
+                  logEvent(`⚔️ "${a.name}" derrotó a "${enemyArmy.name}" (+20 oro)!`, 'good');
+                } else {
+                  logEvent(`☠️ Tu legión "${enemyArmy.name}" cayó en combate contra "${a.name}".`, 'alert');
+                }
+              }
+            }
+            continue;
+          }
+
+          // Asedio de ejércitos del jugador contra edificios / castillos rebeldes (alcance 4.8 casillas)
+          if (isPlayer) {
+            let targetB = null, bestBD = 4.8;
+            for (const b of state.buildings) {
+              if (b.owner === 'player' || deadBuildings.has(b.id)) continue;
+              const reb = state.rebels.find(r => r.id === b.owner);
+              if (!reb || reb.allied) continue;
+              const d = Math.hypot(b.gx - a.gx, b.gy - a.gy);
+              if (d < bestBD) { bestBD = d; targetB = b; }
+            }
+            if (targetB) {
+              a.inCombat = true;
+              if (a.combatCd <= 0) {
+                a.combatCd = 0.78;
+                const reb = state.rebels.find(r => r.id === targetB.owner);
+                if (targetB.hp === undefined) {
+                  targetB.maxHp = getBuildingMaxHp(targetB.type);
+                  targetB.hp = targetB.maxHp;
+                }
+                const stA = armyCombatStats(a, true, reb ? reb.countermeasures : []);
+                const dmg = Math.max(5, stA.atk * 0.42);
+                targetB.hp -= dmg;
+                // Contraataque de defensas (castillo / torre / catapulta / muralla)
+                const defHit = targetB.type === 'castle' ? 11 : targetB.type === 'catapult' ? 12 : targetB.type === 'watchtower' ? 9 : 4;
+                applyCasualties(a, defHit / Math.max(0.7, (FORMATIONS[a.formation]?.def || 1)));
+
+                const fxKind = a.units.siege > 0 ? 'boulder' : a.units.archers > 0 ? 'arrow' : 'slash';
+                spawnBattleFx(fxKind, a.gx, a.gy, targetB.gx, targetB.gy, '#f5d06e');
+                if (targetB.type === 'watchtower' || targetB.type === 'catapult' || targetB.type === 'castle') {
+                  spawnBattleFx(targetB.type === 'catapult' ? 'boulder' : 'arrow', targetB.gx, targetB.gy, a.gx, a.gy, '#e8685a');
+                }
+
+                if (targetB.hp <= 0) {
+                  deadBuildings.add(targetB.id);
+                  if (targetB.type === 'castle' && reb) {
+                    conqueredRebels.add(reb.id);
+                    state.gold += 65; state.wood += 40;
+                    a.morale = Math.min(100, a.morale + 20);
+                    logEvent(`👑 ¡"${a.name}" conquistó "${reb.name}"! (+65 oro, +40 madera)`, 'good');
+                  } else {
+                    state.gold += 10;
+                    logEvent(`🔥 "${a.name}" destruyó ${BUILDINGS_CATALOG[targetB.type]?.name || 'fortificación'} enemigo (+10 oro).`, 'good');
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        if (conqueredRebels.size > 0) {
+          state.buildings = state.buildings.filter(b => !conqueredRebels.has(b.owner));
+          state.armies = state.armies.filter(a => !conqueredRebels.has(a.owner));
+          state.rebels = state.rebels.filter(r => !conqueredRebels.has(r.id));
+        }
+        if (deadBuildings.size > 0) state.buildings = state.buildings.filter(b => !deadBuildings.has(b.id));
+        if (deadArmies.size > 0) {
+          state.armies = state.armies.filter(a => !deadArmies.has(a.id) && armyTotalUnits(a) > 0);
+          if (state.selectedArmyId && !state.armies.some(a => a.id === state.selectedArmyId)) selectArmy(null);
+          updateHud(); renderArmyBar(); if (state.activePanel) renderSideDrawer();
+        }
+
+        // 3) Animar proyectiles en vuelo
+        const liveProj = [];
+        for (const p of state.projectiles) {
+          p.t += sdt;
+          if (p.t < p.dur) liveProj.push(p);
+        }
+        state.projectiles = liveProj;
+      }
       const elFood = document.getElementById('res-food'), elWood = document.getElementById('res-wood'), elGold = document.getElementById('res-gold');
       const elDFood = document.getElementById('delta-food'), elDWood = document.getElementById('delta-wood'), elDGold = document.getElementById('delta-gold');
       const elPop = document.getElementById('res-pop'), elHappy = document.getElementById('res-happy'), elTurn = document.getElementById('res-turn');
       const elCoords = document.getElementById('hud-coords'), elBiome = document.getElementById('hud-biome');
       const drawer = document.getElementById('side-drawer');
+      const armyBar = document.getElementById('army-bar');
 
       function svgIco(name, sm = true) {
         return `<svg class="px-ico${sm ? ' sm' : ''}" viewBox="0 0 16 16"><use href="#ico-${name}"/></svg>`;
@@ -2143,8 +2585,12 @@
         elHappy.textContent = `${avgH}%`;
         elHappy.className = avgH < 35 ? 'pill bad' : 'pill';
         elTurn.textContent = state.turn;
+        const pTroops = state.armies.filter(a => a.owner === 'player').reduce((s, a) => s + armyTotalUnits(a), 0);
+        const badgeArm = document.getElementById('badge-armies');
+        if (badgeArm) badgeArm.textContent = `${pTroops} tropas`;
         document.getElementById('badge-spies').textContent = `${state.spiesReady} listos`;
         document.getElementById('badge-rebels').textContent = `${state.rebels.length} reinos`;
+        renderArmyBar();
 
         // Indicar visualmente qué edificios puedes costear con tu madera y oro actuales
         document.querySelectorAll('[data-build]').forEach(btn => {
@@ -2234,11 +2680,117 @@
         renderSideDrawer();
       }
 
+      function renderArmyBar() {
+        const a = getSelectedArmy();
+        if (!a) { armyBar.classList.remove('show'); armyBar.innerHTML = ''; return; }
+        armyBar.classList.add('show');
+        const tot = armyTotalUnits(a);
+        const canMerge = state.armies.some(o => o.owner === 'player' && o.id !== a.id && Math.hypot(o.gx - a.gx, o.gy - a.gy) < 7.5);
+        const canFastSplit = (a.units.cavalry > 0 || a.units.archers > 0) && (a.units.infantry + a.units.siege > 0);
+        armyBar.innerHTML = `
+          <span class="ab-title">⚔️ ${a.name}</span>
+          <span class="ab-stats">
+            <span title="Infantería">🛡️${a.units.infantry}</span>
+            <span title="Arqueros">🏹${a.units.archers}</span>
+            <span title="Caballería">🐎${a.units.cavalry}</span>
+            <span title="Asedio">${svgIco('catapult')}${a.units.siege}</span>
+            <span class="pill" title="Moral / Suministros">M:${Math.round(a.morale)}% S:${Math.round(a.supply)}%</span>
+            ${a.hidden ? '<span class="tag ally">🌿 Oculto</span>' : ''}
+          </span>
+          <span class="sep"></span>
+          ${Object.values(FORMATIONS).map(f => `<button class="mini-btn ${a.formation===f.id?'active':''}" data-aform="${f.id}" title="${f.desc}">${f.icon} ${f.name}</button>`).join('')}
+          <span class="sep"></span>
+          <button class="mini-btn ${state.routingArmy?'active':''}" id="ab-route" title="Haz clic en el mapa para añadir puntos de ruta (o clic derecho directo)">🗺️ Ruta (${a.waypoints.length})</button>
+          ${a.waypoints.length ? `<button class="mini-btn" id="ab-undo" title="Quitar último punto">↩️</button><button class="mini-btn" id="ab-stop" title="Detener marcha">⏸️</button>` : ''}
+          ${tot >= 2 ? `<button class="mini-btn" id="ab-split" title="Dividir ejército en 2 columnas (50/50)">✂️ Dividir</button>` : ''}
+          ${canFastSplit ? `<button class="mini-btn" id="ab-split-fast" title="Separar Caballería y Arqueros para flanqueo rápido">🐎 Flanco</button>` : ''}
+          ${canMerge ? `<button class="mini-btn" id="ab-merge" title="Fusionar con legión cercana">🤝 Fusionar</button>` : ''}
+          <button class="mini-btn" id="ab-focus" title="Centrar cámara en este ejército">📍</button>
+          <button class="close-x" id="ab-close" title="Deseleccionar (Esc)">×</button>
+        `;
+        armyBar.querySelectorAll('[data-aform]').forEach(b => b.onclick = () => setArmyFormation(a.id, b.dataset.aform));
+        armyBar.querySelector('#ab-route').onclick = () => { state.routingArmy = !state.routingArmy; renderArmyBar(); };
+        const undoBtn = armyBar.querySelector('#ab-undo');
+        if (undoBtn) undoBtn.onclick = () => { a.waypoints.pop(); renderArmyBar(); };
+        const stopBtn = armyBar.querySelector('#ab-stop');
+        if (stopBtn) stopBtn.onclick = () => { a.waypoints = []; state.routingArmy = false; renderArmyBar(); };
+        const splitBtn = armyBar.querySelector('#ab-split');
+        if (splitBtn) splitBtn.onclick = () => splitArmy(a.id, 'half');
+        const fastBtn = armyBar.querySelector('#ab-split-fast');
+        if (fastBtn) fastBtn.onclick = () => splitArmy(a.id, 'fast');
+        const mergeBtn = armyBar.querySelector('#ab-merge');
+        if (mergeBtn) mergeBtn.onclick = () => mergeNearbyArmies(a.id);
+        armyBar.querySelector('#ab-focus').onclick = () => {
+          const p = isoToWorld(a.gx, a.gy, sampleTerrain(a.gx, a.gy).h);
+          cam.targetX = p.x; cam.targetY = p.y; cam.targetZoom = Math.max(cam.targetZoom, 1.35);
+        };
+        armyBar.querySelector('#ab-close').onclick = () => selectArmy(null);
+      }
+
       function renderSideDrawer() {
         if (!state.activePanel) { drawer.classList.remove('open'); return; }
         drawer.classList.add('open');
 
-        if (state.activePanel === 'eco') {
+        if (state.activePanel === 'army') {
+          const pArmies = state.armies.filter(a => a.owner === 'player');
+          const sel = getSelectedArmy();
+          drawer.innerHTML = `
+            <div class="drawer-head"><h2>⚔️ Ejército y Campañas</h2><button class="close-x" id="dr-close">×</button></div>
+            <div class="box">
+              <div class="row"><strong>Reclutar Tropas</strong><span class="sub">${sel ? `Refuerza: ${sel.name}` : 'Crea nueva legión'}</span></div>
+              ${Object.values(UNIT_TYPES).map(u => `
+                <div class="row">
+                  <span>${u.id === 'siege' ? svgIco('catapult') : u.icon} <strong>${u.name}</strong> <span class="sub">(${u.gold}${svgIco('gold')}${u.food ? ` ${u.food}${svgIco('food')}` : ''}${u.wood ? ` ${u.wood}${svgIco('wood')}` : ''})</span></span>
+                  <div style="display:flex;gap:4px">
+                    <button class="mini-btn" data-rec="${u.id}">+1</button>
+                    <button class="mini-btn" data-rec-new="${u.id}" title="Crear legión independiente con esta tropa">Nueva</button>
+                  </div>
+                </div>
+              `).join('')}
+              <div class="sub">Caballería y Asedio requieren al menos 1 Cuartel o Carpa de Guerra.</div>
+            </div>
+            <div class="box">
+              <div class="row"><strong>Legiones Activas (${pArmies.length})</strong><span class="sub">Clic para comandar</span></div>
+              ${pArmies.length === 0 ? `<div class="sub">Recluta tropas arriba para formar tu primera legión, trazar rutas por los biomas y asediar reinos rebeldes.</div>` : pArmies.map(a => {
+                const st = armyCombatStats(a);
+                const f = FORMATIONS[a.formation] || FORMATIONS.line;
+                const nearMerge = pArmies.some(o => o.id !== a.id && Math.hypot(o.gx - a.gx, o.gy - a.gy) < 7.5);
+                return `
+                  <div class="army-card ${state.selectedArmyId===a.id?'selected':''}" data-sel-army="${a.id}">
+                    <div class="row">
+                      <strong>${a.name}</strong>
+                      <span class="tag">${f.icon} ${f.name}${a.hidden ? ' · 🌿' : ''}</span>
+                    </div>
+                    <div class="sub">🛡️${a.units.infantry} · 🏹${a.units.archers} · 🐎${a.units.cavalry} · ${svgIco('catapult')}${a.units.siege} · Poder: <strong>${st.power}</strong></div>
+                    <div class="row"><span class="sub">Moral ${Math.round(a.morale)}% · Sum. ${Math.round(a.supply)}%</span><span class="sub">Ruta: ${a.waypoints.length} pts</span></div>
+                    <div style="display:flex;flex-wrap:wrap;gap:4px">
+                      <button class="mini-btn" data-ajump="${a.id}">📍 Ir</button>
+                      <button class="mini-btn" data-aroute="${a.id}">🗺️ Trazar Ruta</button>
+                      ${armyTotalUnits(a) >= 2 ? `<button class="mini-btn" data-asplit="${a.id}">✂️ Dividir</button>` : ''}
+                      ${nearMerge ? `<button class="mini-btn" data-amerge="${a.id}">🤝 Fusionar</button>` : ''}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+            <div class="box">
+              <div class="row"><strong>Manual Táctico</strong></div>
+              <div class="sub">• <strong>Clic derecho:</strong> mover ejército seleccionado (<strong>Shift + Clic der.</strong> añade puntos de ruta).</div>
+              <div class="sub">• <strong>Teclas 1-4:</strong> cambiar formación (▬ Línea, ▲ Cuña, 🛡️ Escudo, 🌿 Emboscada).</div>
+              <div class="sub">• <strong>Puentes y Carpas:</strong> los puentes aceleran cruces de ríos; las carpas ocultan tropas y reabastecen en desiertos y glaciares.</div>
+            </div>
+          `;
+          drawer.querySelectorAll('[data-rec]').forEach(b => b.onclick = () => recruitUnitToArmy(b.dataset.rec, false));
+          drawer.querySelectorAll('[data-rec-new]').forEach(b => b.onclick = () => recruitUnitToArmy(b.dataset.recNew, true));
+          drawer.querySelectorAll('[data-sel-army]').forEach(el => el.onclick = (e) => { if (!e.target.closest('button')) selectArmy(el.dataset.selArmy); });
+          drawer.querySelectorAll('[data-ajump]').forEach(b => b.onclick = () => {
+            const a = state.armies.find(x => x.id === b.dataset.ajump);
+            if (a) { selectArmy(a.id); const p = isoToWorld(a.gx, a.gy, sampleTerrain(a.gx, a.gy).h); cam.targetX = p.x; cam.targetY = p.y; cam.targetZoom = Math.max(cam.targetZoom, 1.35); }
+          });
+          drawer.querySelectorAll('[data-aroute]').forEach(b => b.onclick = () => { selectArmy(b.dataset.aroute); state.routingArmy = true; renderArmyBar(); logEvent('🗺️ Haz clic en el mapa para añadir puntos a la ruta de marcha.', 'good'); });
+          drawer.querySelectorAll('[data-asplit]').forEach(b => b.onclick = () => splitArmy(b.dataset.asplit, 'half'));
+          drawer.querySelectorAll('[data-amerge]').forEach(b => b.onclick = () => mergeNearbyArmies(b.dataset.amerge));
+        } else if (state.activePanel === 'eco') {
           const eco = getEconomyBreakdown();
           drawer.innerHTML = `
             <div class="drawer-head"><h2>${svgIco('gold', false)} Tesoro y Economía</h2><button class="close-x" id="dr-close">×</button></div>
@@ -2425,6 +2977,8 @@
           gx, gy, h, facId: 'royal', styleId: state.castleStyle, dir: 0, anim: 1.0,
         });
         for (let i = 0; i < 6; i++) spawnCitizen('idle');
+        // Guardia inicial lista para probar formaciones, división y rutas desde el primer momento
+        createArmy('player', 'royal', gx + 2.2, gy + 1.4, { infantry: 2, archers: 1, cavalry: 0, siege: 0 }, 'Guardia Real', 'line');
         const wp = isoToWorld(gx, gy, h);
         cam.targetX = wp.x;
         cam.targetY = wp.y - 12;
@@ -2574,6 +3128,19 @@
           placeBuilding(state.activeBuild, tile.gx, tile.gy);
           return;
         }
+        // Si está en modo Trazar Ruta con un ejército seleccionado, añade el punto a la ruta
+        const selArmy = getSelectedArmy();
+        if (selArmy && state.routingArmy) {
+          addArmyWaypoint(selArmy.id, tile.gx + 0.5, tile.gy + 0.5, true);
+          return;
+        }
+        // Seleccionar un ejército propio haciendo clic cerca de él en el mapa
+        for (const a of state.armies) {
+          if (a.owner === 'player' && Math.hypot(a.gx - (tile.gx + 0.5), a.gy - (tile.gy + 0.5)) < 3.2) {
+            selectArmy(a.id);
+            return;
+          }
+        }
         // Si hace clic cerca de un Reino Rebelde, abre directamente el panel de Reinos Rebeldes
         for (const r of state.rebels) {
           if (Math.hypot(r.gx - tile.gx, r.gy - tile.gy) < 3.5) {
@@ -2583,6 +3150,7 @@
             return;
           }
         }
+        if (selArmy) selectArmy(null);
       }
 
       function releasePointer(e) {
@@ -2610,14 +3178,30 @@
           const cfg = BUILDINGS_CATALOG[state.activeBuild];
           if (cfg && cfg.dirs > 1) rotateBuild();
           else setBuildMode(null);
+          return;
+        }
+        const sel = getSelectedArmy();
+        if (sel) {
+          e.preventDefault();
+          const { wx, wy } = screenToWorld(e.clientX, e.clientY);
+          const tile = pickTileAtWorld(wx, wy);
+          if (tile) addArmyWaypoint(sel.id, tile.gx + 0.5, tile.gy + 0.5, e.shiftKey || state.routingArmy);
         }
       });
 
       const keysDown = new Set();
       window.addEventListener('keydown', (e) => {
         const k = e.key.toLowerCase();
-        if (k === 'escape') setBuildMode(null);
-        else if (k === 'r' && state.activeBuild) rotateBuild();
+        if (k === 'escape') {
+          if (state.activeBuild) setBuildMode(null);
+          else if (state.routingArmy) { state.routingArmy = false; renderArmyBar(); }
+          else if (state.selectedArmyId) selectArmy(null);
+        } else if (k === 'r' && state.activeBuild) {
+          rotateBuild();
+        } else if (state.selectedArmyId && ['1','2','3','4'].includes(k)) {
+          const fm = ['line','wedge','shield','ambush'][Number(k) - 1];
+          setArmyFormation(state.selectedArmyId, fm);
+        }
         keysDown.add(k);
       });
       window.addEventListener('keyup', (e) => keysDown.delete(e.key.toLowerCase()));
@@ -2732,17 +3316,229 @@
         }
         state.agents = activeAgents;
 
-        // Animación de pop al construir
+        // Animación de pop al construir y actualización de ejércitos tácticos + combates en vivo
         for (const b of state.buildings) if (b.anim > 0) b.anim = Math.max(0, b.anim - dt * 3.5);
+        updateArmies(dt);
+      }
+
+      // Dibuja la ruta táctica (línea dorada punteada + banderas numeradas) del ejército seleccionado
+      function drawArmyRoutes(t) {
+        const sel = getSelectedArmy();
+        for (const a of state.armies) {
+          if (a.owner !== 'player' || a.waypoints.length === 0) continue;
+          const isSel = sel && sel.id === a.id;
+          const pts = [{ gx: a.gx, gy: a.gy }, ...a.waypoints].map(pt => {
+            const s = sampleTerrain(pt.gx, pt.gy);
+            return isoToWorld(pt.gx, pt.gy, s.isWater ? 0.25 : s.h + 0.15);
+          });
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(pts[0].x, pts[0].y);
+          for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+          ctx.setLineDash([5, 4]);
+          ctx.lineDashOffset = -t * 14;
+          ctx.strokeStyle = isSel ? '#f7dc7e' : 'rgba(216, 181, 98, 0.45)';
+          ctx.lineWidth = Math.max(1.0, (isSel ? 2.0 : 1.2) / cam.zoom);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          if (isSel) {
+            ctx.font = 'bold 9px ui-monospace, monospace';
+            ctx.textAlign = 'center';
+            for (let i = 1; i < pts.length; i++) {
+              const pt = pts[i];
+              ctx.fillStyle = '#182229';
+              ctx.fillRect(Math.round(pt.x) - 6, Math.round(pt.y) - 6, 12, 12);
+              ctx.strokeStyle = '#f7dc7e';
+              ctx.lineWidth = Math.max(0.8, 1.2 / cam.zoom);
+              ctx.strokeRect(Math.round(pt.x) - 6, Math.round(pt.y) - 6, 12, 12);
+              ctx.fillStyle = '#f7dc7e';
+              ctx.fillText(String(i), Math.round(pt.x), Math.round(pt.y) + 3);
+            }
+          }
+          ctx.restore();
+        }
+        // Línea fantasma hacia el cursor cuando el jugador está trazando una ruta
+        if (sel && state.routingArmy && hoveredTile) {
+          const last = sel.waypoints.length ? sel.waypoints[sel.waypoints.length - 1] : { gx: sel.gx, gy: sel.gy };
+          const p0 = isoToWorld(last.gx, last.gy, sampleTerrain(last.gx, last.gy).h + 0.15);
+          const p1 = isoToWorld(hoveredTile.gx + 0.5, hoveredTile.gy + 0.5, hoveredTile.isWater ? 0.25 : hoveredTile.h + 0.15);
+          ctx.save();
+          ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y);
+          ctx.setLineDash([3, 3]);
+          ctx.strokeStyle = 'rgba(182, 232, 130, 0.85)';
+          ctx.lineWidth = Math.max(1.0, 1.6 / cam.zoom);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      // Dibuja un ejército con sus tropas ordenadas geométricamente según la formación activa!
+      function drawArmyOnMap(a, activeLod, t) {
+        const s = sampleTerrain(a.gx, a.gy);
+        const p = isoToWorld(a.gx, a.gy, s.isWater ? 0.2 : s.h);
+        const fac = FACTIONS[a.facId] || FACTIONS.royal;
+        const isSel = a.owner === 'player' && state.selectedArmyId === a.id;
+        const tot = armyTotalUnits(a);
+        const px = Math.round(p.x), py = Math.round(p.y);
+
+        // Ejércitos rebeldes ocultos (Emboscada/Carpa) son invisibles salvo que estés cerca o hayas espiado!
+        if (a.owner !== 'player' && a.hidden) {
+          const reb = state.rebels.find(r => r.id === a.owner);
+          const nearPlayer = state.armies.some(pa => pa.owner === 'player' && Math.hypot(pa.gx - a.gx, pa.gy - a.gy) < 14);
+          if (!(reb && reb.spied) && !nearPlayer) return;
+        }
+
+        // En vista macro lejana: ficha táctica limpia con tamaño del ejército
+        if (activeLod === 0) {
+          ctx.fillStyle = isSel ? '#f7dc7e' : fac.banner1;
+          ctx.fillRect(px - 6, py - 6, 12, 12);
+          ctx.strokeStyle = '#141c21'; ctx.lineWidth = 1.5; ctx.strokeRect(px - 6, py - 6, 12, 12);
+          ctx.fillStyle = '#fff'; ctx.font = 'bold 8px ui-monospace, monospace'; ctx.textAlign = 'center';
+          ctx.fillText(String(tot), px, py + 3);
+          return;
+        }
+
+        ctx.save();
+        if (a.hidden) ctx.globalAlpha = 0.58;
+
+        // Aro de selección dorado pulsante
+        if (isSel) {
+          const rPulse = 14 + Math.sin(t * 6) * 1.6;
+          ctx.beginPath();
+          ctx.ellipse(px, py + 2, rPulse, rPulse * 0.52, 0, 0, Math.PI * 2);
+          ctx.strokeStyle = '#f7dc7e';
+          ctx.lineWidth = Math.max(1.0, 1.5 / cam.zoom);
+          ctx.stroke();
+        }
+
+        // Expandir lista visual de soldados (máx 12 mini-figuras representativas)
+        const figs = [];
+        const pushFigs = (kind, count, cap) => { for (let i = 0; i < Math.min(count, cap); i++) figs.push(kind); };
+        pushFigs('infantry', a.units.infantry, 5);
+        pushFigs('cavalry',  a.units.cavalry,  3);
+        pushFigs('archers',  a.units.archers,  3);
+        pushFigs('siege',    a.units.siege,    2);
+        if (figs.length === 0) figs.push('infantry');
+
+        // Calcular posiciones locales según la FORMACIÓN (orientadas por a.angle)
+        const cosA = Math.cos(a.angle), sinA = Math.sin(a.angle);
+        const rot = (fx, fy) => {
+          const gxOff = fx * cosA - fy * sinA, gyOff = fx * sinA + fy * cosA;
+          return { ox: Math.round((gxOff - gyOff) * 3.8), oy: Math.round((gxOff + gyOff) * 2.1) };
+        };
+
+        const n = figs.length;
+        for (let i = 0; i < n; i++) {
+          let fx = 0, fy = 0;
+          if (a.formation === 'line') {
+            const row = Math.floor(i / 5), col = i % 5, rowLen = Math.min(5, n - row * 5);
+            fx = -row * 1.1; fy = (col - (rowLen - 1) * 0.5) * 1.15;
+          } else if (a.formation === 'wedge') {
+            // Punta de flecha ▲ apuntando al frente
+            const rank = Math.floor((Math.sqrt(8 * i + 1) - 1) * 0.5);
+            const idxInRank = i - (rank * (rank + 1)) / 2;
+            fx = 1.6 - rank * 1.05; fy = (idxInRank - rank * 0.5) * 1.15;
+          } else if (a.formation === 'shield') {
+            // Bloque defensivo compacto 🛡️
+            const cols = Math.ceil(Math.sqrt(n));
+            const row = Math.floor(i / cols), col = i % cols;
+            fx = (row - 1) * 0.72; fy = (col - (cols - 1) * 0.5) * 0.78;
+          } else {
+            // Emboscada dispersa 🌿
+            const ang = i * 2.399;
+            const rad = 1.1 + (i % 3) * 0.65;
+            fx = Math.cos(ang) * rad; fy = Math.sin(ang) * rad;
+          }
+          const off = rot(fx, fy);
+          const marchBob = a.waypoints.length ? Math.round(Math.abs(Math.sin(t * 9 + i * 1.3)) * -1.4) : 0;
+          const sx = px + off.ox, sy = py + off.oy + marchBob;
+          const kind = figs[i];
+
+          // Sombra de contacto
+          ctx.fillStyle = 'rgba(16, 22, 20, 0.34)';
+          ctx.fillRect(sx - 2, sy + 1, 5, 2);
+
+          if (kind === 'cavalry') {
+            ctx.fillStyle = '#5c3c24'; ctx.fillRect(sx - 3, sy - 3, 6, 3); // caballo
+            ctx.fillStyle = '#3d2717'; ctx.fillRect(sx - 3, sy, 1, 2); ctx.fillRect(sx + 2, sy, 1, 2);
+            ctx.fillStyle = fac.surcoat; ctx.fillRect(sx - 1, sy - 6, 3, 4); // jinete
+            ctx.fillStyle = '#cfd8de'; ctx.fillRect(sx - 1, sy - 8, 3, 2); // yelmo
+            ctx.fillStyle = '#e6ecee'; ctx.fillRect(sx + 2, sy - 11, 1, 8); // lanza
+            ctx.fillStyle = fac.banner1; ctx.fillRect(sx + 3, sy - 11, 2, 2);
+          } else if (kind === 'archers') {
+            ctx.fillStyle = '#4a5c3d'; ctx.fillRect(sx - 1, sy - 4, 3, 4);
+            ctx.fillStyle = fac.banner1; ctx.fillRect(sx - 1, sy - 4, 3, 1);
+            ctx.fillStyle = '#e5be96'; ctx.fillRect(sx - 1, sy - 6, 3, 2);
+            ctx.fillStyle = '#9c6e3b'; ctx.fillRect(sx + 2, sy - 6, 1, 5); // arco
+          } else if (kind === 'siege') {
+            ctx.fillStyle = '#634326'; ctx.fillRect(sx - 3, sy - 2, 7, 3);
+            ctx.fillStyle = '#3b2818'; ctx.fillRect(sx - 2, sy, 2, 2); ctx.fillRect(sx + 2, sy, 2, 2);
+            ctx.fillStyle = '#855c37'; ctx.fillRect(sx - 2, sy - 5, 2, 4);
+            ctx.fillStyle = '#c4bdb0'; ctx.fillRect(sx - 3, sy - 6, 2, 2); // piedra
+          } else {
+            // Infantería con escudo (en formación Escudo brillan escudos más grandes!)
+            ctx.fillStyle = fac.surcoat; ctx.fillRect(sx - 1, sy - 4, 3, 4);
+            ctx.fillStyle = '#cbd5db'; ctx.fillRect(sx - 1, sy - 6, 3, 2);
+            ctx.fillStyle = a.formation === 'shield' ? '#d8e2e8' : '#9aa7b0';
+            ctx.fillRect(sx - 2, sy - 4, a.formation === 'shield' ? 2 : 1, 4);
+            ctx.fillStyle = '#e0e6ea'; ctx.fillRect(sx + 2, sy - 7, 1, 6);
+          }
+        }
+
+        // Estandarte del ejército + insignia de tropas + barra de moral
+        drawLiveBanner(ctx, px - 1, py - 11, fac, t, a.gx + a.gy);
+        const tagY = py - 21;
+        const fIco = (FORMATIONS[a.formation] || FORMATIONS.line).icon;
+        const lbl = `${fIco} ${tot}`;
+        ctx.font = 'bold 9px ui-monospace, monospace';
+        ctx.textAlign = 'center';
+        const tw = Math.max(24, ctx.measureText(lbl).width + 8);
+        ctx.fillStyle = isSel ? 'rgba(34, 42, 30, 0.92)' : 'rgba(18, 26, 32, 0.84)';
+        ctx.fillRect(px - tw / 2, tagY - 8, tw, 11);
+        ctx.strokeStyle = isSel ? '#f7dc7e' : fac.banner1;
+        ctx.lineWidth = Math.max(0.7, 1 / cam.zoom);
+        ctx.strokeRect(px - tw / 2, tagY - 8, tw, 11);
+        ctx.fillStyle = '#f5efe0';
+        ctx.fillText(lbl, px, tagY);
+        // Mini barra de moral bajo la insignia
+        ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(px - 10, tagY + 4, 20, 2);
+        ctx.fillStyle = a.morale > 50 ? '#98b569' : '#e06054';
+        ctx.fillRect(px - 10, tagY + 4, Math.round(20 * (a.morale / 100)), 2);
+
+        ctx.restore();
+      }
+
+      function drawProjectiles() {
+        for (const pr of state.projectiles) {
+          const frac = clamp(pr.t / pr.dur, 0, 1);
+          const gx = pr.x0 + (pr.x1 - pr.x0) * frac, gy = pr.y0 + (pr.y1 - pr.y0) * frac;
+          const h = sampleTerrain(gx, gy).h;
+          const p = isoToWorld(gx, gy, h);
+          const arcH = Math.sin(frac * Math.PI) * (pr.kind === 'boulder' ? 28 : pr.kind === 'arrow' ? 14 : 4);
+          const x = Math.round(p.x), y = Math.round(p.y - arcH);
+          if (pr.kind === 'boulder') {
+            ctx.fillStyle = 'rgba(16,20,20,0.32)'; ctx.fillRect(Math.round(p.x) - 2, Math.round(p.y), 4, 2);
+            ctx.fillStyle = '#47433e'; ctx.fillRect(x - 2, y - 2, 4, 4);
+            ctx.fillStyle = '#cfc8b8'; ctx.fillRect(x - 1, y - 2, 2, 2);
+          } else if (pr.kind === 'arrow') {
+            ctx.fillStyle = '#f5e8c4'; ctx.fillRect(x - 1, y - 1, 3, 1);
+            ctx.fillStyle = pr.col || '#d8b562'; ctx.fillRect(x - 2, y - 1, 1, 1);
+          } else {
+            ctx.fillStyle = '#ffe585'; ctx.fillRect(x - 1, y - 2, 3, 3);
+          }
+        }
       }
 
       function drawWorldEntities(activeLod, t) {
-        // Recolectar todos los edificios + ciudadanos + agentes para orden pintor 3D exacto
+        drawArmyRoutes(t);
+        // Recolectar todos los edificios + ciudadanos + ejércitos + agentes para orden pintor 3D exacto
         const drawables = [];
         for (const b of state.buildings) drawables.push({ kind: 'building', depth: b.gx + b.gy, b });
         if (activeLod >= 1) {
           for (const c of state.citizens) drawables.push({ kind: 'citizen', depth: c.gx + c.gy + 0.1, c });
         }
+        for (const arm of state.armies) drawables.push({ kind: 'army_unit', depth: arm.gx + arm.gy + 0.12, arm });
         for (const a of state.agents) drawables.push({ kind: 'agent', depth: a.gx + a.gy + 0.15, a });
         drawables.sort((x, y) => x.depth - y.depth);
 
@@ -2765,7 +3561,15 @@
               const bx = b.type === 'castle' ? -2 : b.type === 'war_camp' ? 0 : 6;
               drawLiveBanner(ctx, bx, bh, fac, t, b.id);
             }
+            // Barra de vida durante asedios sobre edificios dañados
+            if (b.hp !== undefined && b.maxHp && b.hp < b.maxHp) {
+              const bw = b.type === 'castle' ? 32 : 20, by = b.type === 'castle' ? -48 : -26;
+              ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(-bw / 2, by, bw, 3);
+              ctx.fillStyle = '#e0584c'; ctx.fillRect(-bw / 2, by, Math.max(1, Math.round(bw * (b.hp / b.maxHp))), 3);
+            }
             ctx.restore();
+          } else if (d.kind === 'army_unit') {
+            drawArmyOnMap(d.arm, activeLod, t);
           } else if (d.kind === 'citizen') {
             const c = d.c, s = sampleTerrain(c.gx, c.gy), p = isoToWorld(c.gx, c.gy, s.h);
             const bob = Math.round(Math.abs(Math.sin(t * 7 + c.id)) * -1.4);
@@ -2813,6 +3617,7 @@
           ctx.fillStyle = '#f4eedf';
           ctx.fillText(badge, lx, ly);
         }
+        drawProjectiles();
       }
 
       function drawHoverAndGhost(t) {
