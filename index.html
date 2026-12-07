@@ -370,7 +370,7 @@
     <button class="mini-btn" id="btn-speed" title="Velocidad de simulación (1×, 2×, Pausa)">1×</button>
     <button class="mini-btn" id="btn-center" title="Centrar en tu Castillo">🏰</button>
     <span class="sep hide-sm"></span>
-    <div class="res hide-sm" title="Coordenadas del cursor en el mapa"><strong id="hud-coords">0,0</strong></div>
+    <div class="res hide-sm" title="Coordenadas y bioma actual bajo el cursor"><strong id="hud-coords">0,0</strong> · <span id="hud-biome">Valle Otoñal</span></div>
   </header>
 
   <!-- AVISO MODO CONSTRUCCIÓN / FUNDACIÓN DE CASTILLO -->
@@ -508,23 +508,47 @@
         bridge:     { name: 'Puente',       wood: 20, gold: 15, waterOnly: true,  maxH: 3.5,  minDist: 0.78, dirs: 2, axis: { eco: 2,  mil: 0,  def: 2,  exp: 6 },  slots: 0, prod: {} },
       };
 
+      const BIOMES = [
+        { id: 0, key: 'autumn',  name: 'Valle Otoñal',    icon: '🍂', pal: 'rebel_ochre', names: ['Ducado de Ceniza', 'Liga del Brezal', 'Condado del Roble'] },
+        { id: 1, key: 'tundra',  name: 'Tundra Helada',   icon: '❄️', pal: 'rebel_slate', names: ['Marca de Escarcha', 'Bastión de Invierno', 'Clanes del Norte'] },
+        { id: 2, key: 'glacier', name: 'Desierto Helado', icon: '🏔️', pal: 'rebel_slate', names: ['Orden del Hielo Eterno', 'Ducado Glacial', 'Ciudadela Polar'] },
+        { id: 3, key: 'desert',  name: 'Desierto Dorado', icon: '☀️', pal: 'rebel_ochre', names: ['Sultanato de las Dunas', 'Liga de Arena', 'Emirato del Sol'] },
+        { id: 4, key: 'savanna', name: 'Sabana Árida',    icon: '🌾', pal: 'rebel_ochre', names: ['Señorío de Zarza', 'Marca del Ocaso', 'Clanes de la Estepa'] },
+        { id: 5, key: 'boreal',  name: 'Bosque Boreal',   icon: '🌲', pal: 'rebel_moss',  names: ['Hermandad del Pino', 'Bastión de Bruma', 'Orden del Musgo'] },
+      ];
+
       const RAMPS = {
-        ocean:      [[40,58,70],[51,73,87],[64,88,102],[80,105,118],[100,124,135],[124,146,154]],
-        wetCoast:   [[66,65,57],[84,82,71],[103,99,86],[122,117,101],[141,136,118]],
-        sand:       [[116,110,91],[139,132,109],[161,153,128],[181,173,146],[199,191,165]],
-        ochreField: [[121,104,56],[146,128,69],[173,154,84],[198,180,101],[217,200,122],[230,215,145]],
-        amberField: [[112,88,52],[136,109,63],[161,132,76],[185,156,92],[205,178,112]],
-        olive:      [[54,67,45],[69,85,55],[86,104,67],[107,124,81],[128,143,98],[148,161,115]],
-        highland:   [[38,49,36],[50,63,45],[64,78,55],[81,94,68],[99,110,82]],
-        cliff:      [[40,35,30],[54,47,40],[70,61,51],[88,77,65],[109,96,81],[129,115,98]],
-        peak:       [[64,62,57],[84,81,75],[107,103,95],[132,128,118],[158,154,143],[184,180,169]],
+        ocean:        [[40,58,70],[51,73,87],[64,88,102],[80,105,118],[100,124,135],[124,146,154]],
+        coldOcean:    [[36,56,74],[48,74,94],[64,94,116],[84,116,138],[108,140,160],[138,168,184]],
+        warmOcean:    [[36,68,78],[46,86,96],[60,106,114],[78,128,134],[102,150,152],[132,174,174]],
+        wetCoast:     [[66,65,57],[84,82,71],[103,99,86],[122,117,101],[141,136,118]],
+        sand:         [[116,110,91],[139,132,109],[161,153,128],[181,173,146],[199,191,165]],
+        ochreField:   [[121,104,56],[146,128,69],[173,154,84],[198,180,101],[217,200,122],[230,215,145]],
+        amberField:   [[112,88,52],[136,109,63],[161,132,76],[185,156,92],[205,178,112]],
+        olive:        [[54,67,45],[69,85,55],[86,104,67],[107,124,81],[128,143,98],[148,161,115]],
+        highland:     [[38,49,36],[50,63,45],[64,78,55],[81,94,68],[99,110,82]],
+        cliff:        [[40,35,30],[54,47,40],[70,61,51],[88,77,65],[109,96,81],[129,115,98]],
+        peak:         [[64,62,57],[84,81,75],[107,103,95],[132,128,118],[158,154,143],[184,180,169]],
+        // Biomas climáticos nuevos
+        tundraGround: [[70,84,82],[92,108,106],[120,136,135],[154,168,169],[188,200,202],[216,226,230]],
+        tundraSnow:   [[128,146,158],[158,176,188],[186,202,212],[210,222,230],[230,238,242],[244,248,252]],
+        glacierIce:   [[104,136,158],[132,164,184],[160,188,206],[188,210,224],[214,230,238],[236,245,250]],
+        iceCliff:     [[42,54,68],[58,74,90],[78,96,114],[104,124,142],[134,154,170],[168,186,200]],
+        desertSand:   [[144,118,74],[170,142,92],[194,166,114],[214,189,136],[230,208,160],[242,224,182]],
+        desertDune:   [[132,100,60],[158,122,76],[184,146,94],[206,169,116],[224,190,138]],
+        redCliff:     [[72,44,32],[96,60,42],[122,78,54],[148,98,68],[172,120,86],[194,144,108]],
+        savannaGrass: [[116,100,52],[142,122,64],[168,146,78],[190,168,96],[210,189,118]],
+        savannaEarth: [[108,74,50],[132,92,62],[156,112,76],[178,134,94],[198,156,114]],
+        borealGround: [[34,50,40],[46,66,52],[60,84,66],[76,102,80],[96,120,96],[116,138,112]],
       };
 
       const TREE_PALETTES = [
-        { out: [24,31,25], dark: [36,48,35], mid: [52,69,47], hi: [75,94,62] },
-        { out: [31,38,28], dark: [52,65,43], mid: [76,92,59], hi: [108,124,79] },
-        { out: [54,44,24], dark: [122,95,42], mid: [176,141,56], hi: [216,184,86] },
-        { out: [56,32,24], dark: [116,59,41], mid: [158,86,52], hi: [194,120,70] },
+        { out: [24,31,25], dark: [36,48,35], mid: [52,69,47], hi: [75,94,62] },       // 0: pino oscuro
+        { out: [31,38,28], dark: [52,65,43], mid: [76,92,59], hi: [108,124,79] },     // 1: verde oliva
+        { out: [54,44,24], dark: [122,95,42], mid: [176,141,56], hi: [216,184,86] },  // 2: otoño dorado / acacia
+        { out: [56,32,24], dark: [116,59,41], mid: [158,86,52], hi: [194,120,70] },   // 3: otoño rojizo
+        { out: [34,46,54], dark: [58,76,82], mid: [108,128,132], hi: [214,226,232] }, // 4: abeto nevado (Tundra)
+        { out: [46,52,32], dark: [82,92,54], mid: [118,126,76], hi: [158,162,104] },  // 5: matorral / palmera árida
       ];
 
       // =========================================================================
@@ -573,6 +597,19 @@
         return 4;
       }
 
+      function sampleClimate(gx, gy) {
+        const j = (smoothNoise(gx * 0.035, gy * 0.035, WORLD_SEED + 2909) - 0.5) * 0.14;
+        const rawT = fbm(gx * 0.0062 + 4.2, gy * 0.0062 - 1.7, WORLD_SEED + 2111, 2);
+        const rawH = fbm(gx * 0.0060 - 2.3, gy * 0.0060 + 3.5, WORLD_SEED + 2503, 2);
+        const temp = clamp(0.5 + (rawT - 0.5) * 2.25 + j, 0, 1);
+        const humid = clamp(0.5 + (rawH - 0.5) * 2.15 + j * 0.85, 0, 1);
+        let biome = 0; // Valle Otoñal
+        if (temp < 0.38) biome = humid < 0.50 ? 2 : 1;       // 2: Desierto Helado, 1: Tundra Helada
+        else if (temp > 0.61) biome = humid < 0.50 ? 3 : 4;  // 3: Desierto Dorado, 4: Sabana Árida
+        else biome = humid > 0.56 ? 5 : 0;                   // 5: Bosque Boreal, 0: Valle Otoñal
+        return { biome, temp, humid };
+      }
+
       function sampleTerrain(gx, gy) {
         const wx = gx + (fbm(gx * 0.016, gy * 0.016, WORLD_SEED + 31, 3) - 0.5) * 32.0;
         const wy = gy + (fbm(gx * 0.016, gy * 0.016, WORLD_SEED + 73, 3) - 0.5) * 32.0;
@@ -587,12 +624,13 @@
         const riverWidth = 0.026 + smoothstep(0.46, 0.34, landRaw) * 0.024;
         const riverCarve = smoothstep(riverWidth * 2.4, 0.0, riverField) * smoothstep(0.68, 0.44, landRaw);
 
+        const clim = sampleClimate(gx, gy);
         const landMask = (landRaw - 0.425) - riverCarve * 0.24;
         if (landMask <= 0) {
           return {
             isWater: true, h: 0, depth: clamp(-landMask * 4.2, 0.05, 1.0),
             shoreDist: -landMask * 22, moisture: fbm(gx * 0.028, gy * 0.028, WORLD_SEED + 409, 3),
-            meadowNoise: 0.5, forestMask: 0,
+            meadowNoise: 0.5, forestMask: 0, biome: clim.biome, temp: clim.temp, humid: clim.humid,
           };
         }
 
@@ -606,6 +644,17 @@
         let elev = 0.55 + hills * 3.8 + smoothstep(0.0, 4.5, inland) * 1.4;
         elev += mtnMask * (5.8 + r1 * 12.6 + r2 * 3.2 - (1 - canyon) * 3.4);
         elev += (1 - mtnMask) * (r1 * 2.4 + r2 * 0.9);
+        // Dunas suaves en desiertos y planicies abiertas en desierto helado (transición continua sin escalones!)
+        const desertW = smoothstep(0.55, 0.72, clim.temp) * smoothstep(0.56, 0.40, clim.humid);
+        const glacierW = smoothstep(0.43, 0.27, clim.temp) * smoothstep(0.56, 0.40, clim.humid);
+        if (desertW > 0) {
+          const dElev = elev * 0.74 + Math.sin(gx * 0.24 + gy * 0.14 + hills * 4) * 0.40 + 0.45;
+          elev = elev * (1 - desertW) + dElev * desertW;
+        }
+        if (glacierW > 0) {
+          const gElev = elev * 0.82 + Math.sin(gx * 0.16 - gy * 0.18) * 0.24 + 0.30;
+          elev = elev * (1 - glacierW) + gElev * glacierW;
+        }
 
         const inlandFactor = smoothstep(0.6, 2.8, inland);
         if (elev > 1.3) elev += Math.sin(elev * 1.12) * 0.34 * inlandFactor;
@@ -619,6 +668,7 @@
           moisture: fbm(gx * 0.028, gy * 0.028, WORLD_SEED + 409, 3),
           meadowNoise: fbm(wx * 0.042, wy * 0.042, WORLD_SEED + 601, 3),
           forestMask: fbm(gx * 0.052, gy * 0.052, WORLD_SEED + 1511, 3),
+          biome: clim.biome, temp: clim.temp, humid: clim.humid,
         };
       }
 
@@ -674,14 +724,15 @@
         const hArr = new Float32Array(stride * stride), wArr = new Uint8Array(stride * stride);
         const dArr = new Float32Array(stride * stride), inArr = new Float32Array(stride * stride);
         const mArr = new Float32Array(stride * stride), mdwArr = new Float32Array(stride * stride);
-        const forArr = new Float32Array(stride * stride);
+        const forArr = new Float32Array(stride * stride), bArr = new Uint8Array(stride * stride);
 
         for (let ly = -1; ly <= N; ly++) {
           const gy = gy0 + (ly + 0.5) / SUB, rowOff = (ly + 1) * stride;
           for (let lx = -1; lx <= N; lx++) {
             const gx = gx0 + (lx + 0.5) / SUB, s = sampleTerrain(gx, gy), i = rowOff + (lx + 1);
             hArr[i] = s.h; wArr[i] = s.isWater ? 1 : 0; dArr[i] = s.depth;
-            inArr[i] = s.shoreDist; mArr[i] = s.moisture; mdwArr[i] = s.meadowNoise; forArr[i] = s.forestMask;
+            inArr[i] = s.shoreDist; mArr[i] = s.moisture; mdwArr[i] = s.meadowNoise;
+            forArr[i] = s.forestMask; bArr[i] = s.biome;
           }
         }
 
@@ -726,11 +777,23 @@
           }
         }
 
-        function stampBoulder(pxC, pyC, big) {
+        function stampBoulder(pxC, pyC, big, biome = 0) {
           setPx(pxC-1, pyC+1, 30,32,30, 0.36); setPx(pxC, pyC+1, 30,32,30, 0.40); setPx(pxC+1, pyC+1, 30,32,30, 0.36);
-          setPx(pxC-1, pyC, 114,110,100); setPx(pxC, pyC, 94,90,82); setPx(pxC+1, pyC, 68,65,60);
-          setPx(pxC-1, pyC-1, 148,144,132); setPx(pxC, pyC-1, 126,122,112);
-          if (big) { setPx(pxC, pyC-2, 158,154,142); setPx(pxC+1, pyC-1, 98,94,86); }
+          if (biome === 1 || biome === 2) {
+            // Roca helada / bloque de hielo azulado
+            setPx(pxC-1, pyC, 126,148,164); setPx(pxC, pyC, 102,124,140); setPx(pxC+1, pyC, 72,90,104);
+            setPx(pxC-1, pyC-1, 198,216,226); setPx(pxC, pyC-1, 168,190,204);
+            if (big) { setPx(pxC, pyC-2, 224,236,242); setPx(pxC+1, pyC-1, 118,140,156); }
+          } else if (biome === 3 || biome === 4) {
+            // Roca arenisca cálida
+            setPx(pxC-1, pyC, 156,120,82); setPx(pxC, pyC, 132,98,66); setPx(pxC+1, pyC, 96,70,48);
+            setPx(pxC-1, pyC-1, 192,156,112); setPx(pxC, pyC-1, 170,134,94);
+            if (big) { setPx(pxC, pyC-2, 206,172,126); setPx(pxC+1, pyC-1, 124,92,62); }
+          } else {
+            setPx(pxC-1, pyC, 114,110,100); setPx(pxC, pyC, 94,90,82); setPx(pxC+1, pyC, 68,65,60);
+            setPx(pxC-1, pyC-1, 148,144,132); setPx(pxC, pyC-1, 126,122,112);
+            if (big) { setPx(pxC, pyC-2, 158,154,142); setPx(pxC+1, pyC-1, 98,94,86); }
+          }
         }
 
         const stampHalfW = 3, stampRows = 4, elevPxScale = ELEV_H * res, foliage = [], treeStep = Math.max(1, SUB >> 1);
@@ -745,6 +808,7 @@
             const gpx = Math.round(wx * res), gpy = Math.round(wy * res);
             const vSeedX = gx0 * SUB + lx, vSeedY = gy0 * SUB + ly;
 
+            const biome = bArr[i];
             if (wArr[i]) {
               const depth = dArr[i], shoreDist = inArr[i];
               const cloud = fbm(gx * 0.045, gy * 0.045, WORLD_SEED + 811, 2);
@@ -754,7 +818,8 @@
               const coastShadow = maxBack > 0 ? Math.min(0.32, maxBack * 0.06) : 0;
               const foamThresh = lodId === 0 ? 0.38 : 0.34;
               const foamRand = hash2D(vSeedX, vSeedY, WORLD_SEED + 909);
-              const waterCol = pickRamp(RAMPS.ocean, clamp((1 - depth) * 0.72 + wave + cloudBoost - coastShadow, 0.03, 0.98), gpx, gpy);
+              const oceanRamp = (biome === 1 || biome === 2) ? RAMPS.coldOcean : (biome === 3 || biome === 4) ? RAMPS.warmOcean : RAMPS.ocean;
+              const waterCol = pickRamp(oceanRamp, clamp((1 - depth) * 0.72 + wave + cloudBoost - coastShadow, 0.03, 0.98), gpx, gpy);
               let tagId = -1;
               if (shoreDist < foamThresh || (shoreDist < foamThresh * 1.9 && foamRand > 0.66)) {
                 tagId = (foamMeta.length / 3) | 0;
@@ -778,22 +843,58 @@
             const inland = inArr[i], moist = mArr[i], meadow = mdwArr[i], fMask = forArr[i];
             const bNoise = (smoothNoise(gx * 0.28, gy * 0.28, WORLD_SEED + 401) - 0.5) * 1.3;
             const hEff = h + bNoise;
+            const cliffRamp = (biome === 1 || biome === 2) ? RAMPS.iceCliff : (biome === 3 || biome === 4) ? RAMPS.redCliff : RAMPS.cliff;
 
             let ramp;
-            if (inland < 0.65 && h < 1.4) ramp = RAMPS.wetCoast;
-            else if (slope > 2.15 && h > 2.4) ramp = RAMPS.cliff;
-            else if (hEff < 2.0 && inland < 2.2) ramp = RAMPS.sand;
-            else if (hEff < 5.5 && slope < 1.35) {
-              const dm = meadow + (0.5 - moist) * 0.35 + bNoise * 0.08;
-              ramp = dm > 0.60 ? RAMPS.ochreField : dm > 0.50 ? RAMPS.amberField : RAMPS.olive;
-            } else if (hEff < 9.5) ramp = (moist < 0.35 && meadow > 0.56 && slope < 1.2) ? RAMPS.amberField : RAMPS.olive;
-            else if (hEff < 14.5) ramp = RAMPS.highland;
-            else ramp = RAMPS.peak;
+            if (biome === 2) {
+              // Desierto Helado: planicies de nieve y hielo azulado
+              if (slope > 1.95 && h > 2.2) ramp = RAMPS.iceCliff;
+              else if (inland < 0.75 && h < 1.5) ramp = RAMPS.glacierIce;
+              else ramp = (meadow + bNoise * 0.12 > 0.52 || hEff > 7.5) ? RAMPS.tundraSnow : RAMPS.glacierIce;
+            } else if (biome === 1) {
+              // Tundra Helada: liquen helado + parches de nieve
+              if (inland < 0.65 && h < 1.4) ramp = RAMPS.iceCliff;
+              else if (slope > 2.05 && h > 2.4) ramp = RAMPS.iceCliff;
+              else if (hEff > 7.2 || (meadow + bNoise * 0.10 > 0.55)) ramp = RAMPS.tundraSnow;
+              else ramp = RAMPS.tundraGround;
+            } else if (biome === 3) {
+              // Desierto Dorado: dunas de arena y acantilados de arenisca roja
+              if (slope > 1.95 && h > 2.2) ramp = RAMPS.redCliff;
+              else if (hEff > 11.5) ramp = RAMPS.redCliff;
+              else ramp = (meadow + Math.sin(gx * 0.32 + gy * 0.18) * 0.12 > 0.52) ? RAMPS.desertSand : RAMPS.desertDune;
+            } else if (biome === 4) {
+              // Sabana Árida: pasto seco dorado + tierra rojiza
+              if (inland < 0.65 && h < 1.4) ramp = RAMPS.sand;
+              else if (slope > 2.05 && h > 2.4) ramp = RAMPS.redCliff;
+              else if (hEff > 12.5) ramp = RAMPS.redCliff;
+              else ramp = (meadow + (0.5 - moist) * 0.3 > 0.52) ? RAMPS.savannaGrass : RAMPS.savannaEarth;
+            } else if (biome === 5) {
+              // Bosque Boreal: colinas verde profundo y picos nevados
+              if (inland < 0.65 && h < 1.4) ramp = RAMPS.wetCoast;
+              else if (slope > 2.1 && h > 2.4) ramp = RAMPS.cliff;
+              else if (hEff > 13.0) ramp = RAMPS.tundraSnow;
+              else if (hEff > 9.5) ramp = RAMPS.highland;
+              else ramp = RAMPS.borealGround;
+            } else {
+              // Valle Otoñal (bioma clásico)
+              if (inland < 0.65 && h < 1.4) ramp = RAMPS.wetCoast;
+              else if (slope > 2.15 && h > 2.4) ramp = RAMPS.cliff;
+              else if (hEff < 2.0 && inland < 2.2) ramp = RAMPS.sand;
+              else if (hEff < 5.5 && slope < 1.35) {
+                const dm = meadow + (0.5 - moist) * 0.35 + bNoise * 0.08;
+                ramp = dm > 0.60 ? RAMPS.ochreField : dm > 0.50 ? RAMPS.amberField : RAMPS.olive;
+              } else if (hEff < 9.5) ramp = (moist < 0.35 && meadow > 0.56 && slope < 1.2) ? RAMPS.amberField : RAMPS.olive;
+              else if (hEff < 14.5) ramp = RAMPS.highland;
+              else ramp = RAMPS.peak;
+            }
 
             let topCol;
-            if (lodId === 0 && h >= 3.2 && h <= 14.0 && fMask > 0.49 && slope < 1.55) {
+            if (lodId === 0 && h >= 3.2 && h <= 14.0 && fMask > 0.49 && slope < 1.55 && biome !== 2 && biome !== 3) {
               const cn = fbm(gx * 0.18, gy * 0.18, WORLD_SEED + 1721, 2), cr = hash2D(vSeedX, vSeedY, WORLD_SEED + 1789);
-              topCol = (cn > 0.60 && cr > 0.52) ? (cr > 0.80 ? [154,84,52] : [178,144,60]) : pickRamp(RAMPS.highland, clamp(shade * 0.86, 0.08, 0.88), gpx, gpy);
+              if (biome === 1) topCol = pickRamp(RAMPS.tundraGround, clamp(shade * 0.72, 0.06, 0.78), gpx, gpy);
+              else if (biome === 5) topCol = pickRamp(RAMPS.borealGround, clamp(shade * 0.75, 0.06, 0.75), gpx, gpy);
+              else if (biome === 4) topCol = (cr > 0.72) ? [154,132,68] : pickRamp(ramp, clamp(shade, 0.04, 0.98), gpx, gpy);
+              else topCol = (cn > 0.60 && cr > 0.52) ? (cr > 0.80 ? [154,84,52] : [178,144,60]) : pickRamp(RAMPS.highland, clamp(shade * 0.86, 0.08, 0.88), gpx, gpy);
             } else {
               topCol = pickRamp(ramp, clamp(shade, 0.04, 0.98), gpx, gpy);
             }
@@ -805,17 +906,25 @@
 
             if (cfg.micro && slope < 1.25 && h >= 1.2 && h < 11.5) {
               const dr = hash2D(vSeedX, vSeedY, WORLD_SEED + 1237);
-              if (dr > 0.935) { setPx(bx, by + 1, 44,56,36); setPx(bx + 1, by, 134,146,94); }
-              else if (dr < 0.022 && h < 6.5) {
-                const fl = dr < 0.008 ? [196,102,74] : dr < 0.015 ? [226,214,174] : [220,176,78];
-                setPx(bx, by + 1, fl[0], fl[1], fl[2]);
+              if (biome === 1 || biome === 2) {
+                if (dr > 0.95) setPx(bx, by + 1, 232, 242, 248);
+                else if (dr < 0.025) setPx(bx, by + 1, 134, 158, 174);
+              } else if (biome === 3) {
+                if (dr > 0.96) setPx(bx, by + 1, 244, 230, 190);
+                else if (dr < 0.02) setPx(bx, by + 1, 142, 108, 68);
+              } else {
+                if (dr > 0.935) { setPx(bx, by + 1, 44,56,36); setPx(bx + 1, by, 134,146,94); }
+                else if (dr < 0.022 && h < 6.5) {
+                  const fl = dr < 0.008 ? [196,102,74] : dr < 0.015 ? [226,214,174] : [220,176,78];
+                  setPx(bx, by + 1, fl[0], fl[1], fl[2]);
+                }
               }
             }
 
             const minFrontH = Math.min(hR, hD);
             const dropPx = clamp(Math.ceil((h - minFrontH) * elevPxScale) + 2, 2, Math.max(10, Math.round(42 * res)));
             const isCliffWall = dropPx >= Math.max(3, Math.round(6 * res)) || slope > 1.48;
-            const wallRamp = isCliffWall ? RAMPS.cliff : ramp;
+            const wallRamp = isCliffWall ? cliffRamp : ramp;
             const overhangPx = (isCliffWall && h < 15.5 && lodId >= 1) ? (lodId >= 3 ? 3 : lodId === 2 ? 2 : 1) : 0;
 
             for (let dy = stampRows - 1; dy < stampRows - 1 + dropPx; dy++) {
@@ -841,15 +950,40 @@
             if (cfg.trees && slope < 1.50 && (vSeedX % treeStep === 0) && (vSeedY % treeStep === 0)) {
               const tKeyX = Math.floor(gx * 2), tKeyY = Math.floor(gy * 2);
               const tr = hash2D(tKeyX, tKeyY, WORLD_SEED + 1609);
-              const isFor = (h >= 3.2 && h <= 14.2 && fMask > 0.46) || (h >= 1.6 && h < 3.5 && fMask > 0.56);
-              const cut = lodId >= 2 ? (h > 6.5 ? 0.56 : 0.70) : (h > 6.5 ? 0.66 : 0.78);
-              if (isFor && tr > cut) {
-                const cn = fbm(gx * 0.22, gy * 0.22, WORLD_SEED + 1721, 2), cr = hash2D(tKeyX, tKeyY, WORLD_SEED + 1789);
-                const palIdx = h > 9.6 ? (cr > 0.82 ? 1 : 0) : (cn > 0.60 && cr > 0.32) ? (cr > 0.78 ? 3 : 2) : (cr > 0.42 ? 1 : 0);
+              const cr = hash2D(tKeyX, tKeyY, WORLD_SEED + 1789);
+              let canTree = false, palIdx = 0;
+              if (biome === 2) {
+                // Desierto Helado: casi sin árboles, más bloques de hielo/rocas
+                canTree = false;
+              } else if (biome === 3) {
+                // Desierto Dorado: solo palmeras/matorrales cerca de oasis u orillas
+                canTree = (inland < 2.8 && h > 0.6 && h < 4.5 && tr > 0.86);
+                palIdx = 5;
+              } else if (biome === 1) {
+                // Tundra Helada: bosques ralos de abetos nevados
+                canTree = (h >= 2.0 && h <= 11.5 && fMask > 0.50 && tr > (lodId >= 2 ? 0.72 : 0.80));
+                palIdx = cr > 0.30 ? 4 : 0;
+              } else if (biome === 4) {
+                // Sabana Árida: árboles dispersos dorados/oliva
+                canTree = (h >= 1.8 && h <= 10.5 && fMask > 0.52 && tr > (lodId >= 2 ? 0.82 : 0.88));
+                palIdx = cr > 0.55 ? 2 : 5;
+              } else if (biome === 5) {
+                // Bosque Boreal: coníferas muy densas
+                canTree = (h >= 1.5 && h <= 13.5 && fMask > 0.40 && tr > (lodId >= 2 ? 0.52 : 0.64));
+                palIdx = cr > 0.78 ? 4 : 0;
+              } else {
+                // Valle Otoñal
+                const isFor = (h >= 3.2 && h <= 14.2 && fMask > 0.46) || (h >= 1.6 && h < 3.5 && fMask > 0.56);
+                const cut = lodId >= 2 ? (h > 6.5 ? 0.56 : 0.70) : (h > 6.5 ? 0.66 : 0.78);
+                canTree = isFor && tr > cut;
+                const cn = fbm(gx * 0.22, gy * 0.22, WORLD_SEED + 1721, 2);
+                palIdx = h > 9.6 ? (cr > 0.82 ? 1 : 0) : (cn > 0.60 && cr > 0.32) ? (cr > 0.78 ? 3 : 2) : (cr > 0.42 ? 1 : 0);
+              }
+              if (canTree) {
                 const size = lodId === 1 ? (tr > 0.86 ? 1 : 0) : (h > 11.5 ? 0 : (tr > 0.84 ? 2 : 1));
                 foliage.push({ kind: 'tree', x: bx, y: by + 1, palIdx, size, seed: tKeyX * 31 + tKeyY * 17 });
-              } else if (lodId >= 2 && ((h >= 13.4 && tr > 0.86) || (inland < 1.3 && h > 0.6 && tr > 0.92))) {
-                foliage.push({ kind: 'rock', x: bx, y: by + 1, big: h >= 13.4 && tr > 0.94 });
+              } else if (lodId >= 2 && ((h >= 13.4 && tr > 0.86) || (inland < 1.3 && h > 0.6 && tr > 0.92) || ((biome === 2 || biome === 3) && tr > 0.935))) {
+                foliage.push({ kind: 'rock', x: bx, y: by + 1, big: h >= 11.0 && tr > 0.94, biome });
               }
             }
           }
@@ -858,7 +992,7 @@
         for (let f = 0; f < foliage.length; f++) {
           const it = foliage[f];
           if (it.kind === 'tree') stampTree(it.x, it.y, it.palIdx, it.size, it.seed);
-          else stampBoulder(it.x, it.y, it.big);
+          else stampBoulder(it.x, it.y, it.big, it.biome);
         }
         cctx.putImageData(img, 0, 0);
 
@@ -1462,19 +1596,21 @@
         setTimeout(() => { if (div.parentNode) div.remove(); }, 9500);
       }
 
-      // Buscar un valle bonito con agua cercana para el Castillo Inicial
+      // Buscar un valle otoñal bonito para iniciar la cámara / fundación automática
       function findScenicSpawn() {
-        for (let r = 0; r < 45; r++) {
-          for (let a = 0; a < 14; a++) {
-            const gx = Math.round(Math.cos(a * 0.45) * r * 3);
-            const gy = Math.round(Math.sin(a * 0.45) * r * 3);
-            const s = sampleTerrain(gx + 0.5, gy + 0.5);
-            if (!s.isWater && s.h > 2.0 && s.h < 5.5 && s.shoreDist > 2.2) {
-              return { gx, gy, h: s.h };
+        for (let pass = 0; pass < 2; pass++) {
+          for (let r = 0; r < 55; r++) {
+            for (let a = 0; a < 16; a++) {
+              const gx = Math.round(Math.cos(a * 0.39) * r * 3);
+              const gy = Math.round(Math.sin(a * 0.39) * r * 3);
+              const s = sampleTerrain(gx + 0.5, gy + 0.5);
+              if (!s.isWater && s.h > 2.0 && s.h < 5.5 && s.shoreDist > 2.2 && (pass === 1 || s.biome === 0)) {
+                return { gx, gy, h: s.h, biome: s.biome };
+              }
             }
           }
         }
-        return { gx: 0, gy: 0, h: 2.5 };
+        return { gx: 0, gy: 0, h: 2.5, biome: 0 };
       }
 
       function getBuildingFootprint(type) {
@@ -1571,34 +1707,71 @@
         return true;
       }
 
-      // Encontrar un emplazamiento en el mundo infinito para fundar un nuevo Reino Rebelde
+      // Encontrar un emplazamiento LEJANO (85..230 casillas) en un BIOMA DISTINTO para cada Reino Rebelde
       function findRebelSite() {
         const c = state.playerCastle;
-        for (let attempt = 0; attempt < 90; attempt++) {
+        const playerBiome = sampleTerrain(c.gx + 0.5, c.gy + 0.5).biome;
+        const usedBiomes = new Set(state.rebels.map(r => r.biome));
+        // Priorizar biomas distintos al del jugador y que aún no tengan un reino rebelde
+        const priorityOrder = [1, 3, 2, 4, 5, 0]; // Tundra, Desierto, Desierto Helado, Sabana, Boreal, Otoñal
+        const preferred = priorityOrder.filter(b => b !== playerBiome && !usedBiomes.has(b));
+        const fallbackBiomes = priorityOrder.filter(b => !preferred.includes(b));
+        const searchTargets = preferred.length ? preferred : fallbackBiomes;
+
+        const isFarFromRebels = (gx, gy, minR = 44) => {
+          for (const r of state.rebels) if (Math.hypot(r.gx - gx, r.gy - gy) < minR) return false;
+          return true;
+        };
+
+        // Fase 1: buscar el primer bioma objetivo disponible en anillos lejanos (85..250 casillas)
+        for (const targetBiome of searchTargets) {
+          for (let dist = 90; dist <= 260; dist += 14) {
+            const angleOffset = Math.random() * Math.PI * 2;
+            const samples = 28;
+            for (let k = 0; k < samples; k++) {
+              const ang = angleOffset + (k / samples) * Math.PI * 2;
+              const gx = Math.round(c.gx + Math.cos(ang) * dist);
+              const gy = Math.round(c.gy + Math.sin(ang) * dist);
+              const s = sampleTerrain(gx + 0.5, gy + 0.5);
+              if (!s.isWater && s.biome === targetBiome && s.h > 1.2 && s.h < 13.0 && isFarFromRebels(gx, gy, 44) && !isCellOccupied(gx, gy, 10)) {
+                return { gx, gy, h: s.h, biome: s.biome };
+              }
+            }
+          }
+        }
+
+        // Fase 2 (respaldo): cualquier tierra firme lejana (95..220 casillas)
+        for (let attempt = 0; attempt < 160; attempt++) {
           const ang = Math.random() * Math.PI * 2;
-          const dist = 16 + Math.random() * 20;
+          const dist = 95 + Math.random() * 125;
           const gx = Math.round(c.gx + Math.cos(ang) * dist);
           const gy = Math.round(c.gy + Math.sin(ang) * dist);
           const s = sampleTerrain(gx + 0.5, gy + 0.5);
-          if (!s.isWater && s.h > 1.2 && s.h < 9.5 && !isCellOccupied(gx, gy, 7.5)) {
-            return { gx, gy, h: s.h };
+          if (!s.isWater && s.h > 1.2 && s.h < 14.0 && isFarFromRebels(gx, gy, 36) && !isCellOccupied(gx, gy, 10)) {
+            return { gx, gy, h: s.h, biome: s.biome };
           }
         }
-        return { gx: c.gx + 18, gy: c.gy + 8, h: 2.5 };
+        return { gx: c.gx + 105, gy: c.gy + 65, h: 2.5, biome: 1 };
       }
 
       function triggerRebellion(citizen) {
         const site = findRebelSite();
-        const palKey = REBEL_PALETTE_KEYS[state.rebels.length % REBEL_PALETTE_KEYS.length];
+        const biomeInfo = BIOMES[site.biome] || BIOMES[0];
+        const palKey = biomeInfo.pal || REBEL_PALETTE_KEYS[state.rebels.length % REBEL_PALETTE_KEYS.length];
         const stylePool = CASTLE_STYLES.filter(cs => cs.id !== state.castleStyle);
         const cStyle = stylePool[state.rebels.length % stylePool.length].id;
+        const usedNames = new Set(state.rebels.map(r => r.name));
+        const namePool = [...biomeInfo.names, ...REBEL_NAMES];
+        const chosenName = namePool.find(n => !usedNames.has(n)) || `${biomeInfo.names[0]} ${state.rebels.length + 1}`;
+        const distFromCastle = Math.round(Math.hypot(site.gx - state.playerCastle.gx, site.gy - state.playerCastle.gy));
 
         // Perfil heredado con distorsión ±25% (Sección 4)
         const distort = (v) => Math.max(4, Math.round(v * (0.75 + Math.random() * 0.5)));
         const rebel = {
           id: `reb_${state.nextId++}`,
-          name: REBEL_NAMES[state.rebels.length % REBEL_NAMES.length],
+          name: chosenName,
           leader: citizen.name,
+          biome: site.biome,
           facId: palKey,
           castleStyle: cStyle,
           gx: site.gx, gy: site.gy, h: site.h,
@@ -1618,13 +1791,14 @@
           countermeasures: [],
         };
 
-        // Enviar agente visual del rebelde huyendo con antorcha hasta fundar el reino!
+        // Enviar agente visual del rebelde huyendo lejos hacia su nuevo bioma!
+        const travelDist = Math.hypot(site.gx - citizen.gx, site.gy - citizen.gy);
         state.agents.push({
           id: state.nextId++,
           kind: 'fleeing_rebel',
           gx: citizen.gx, gy: citizen.gy,
           targetGx: site.gx, targetGy: site.gy,
-          speed: 6.5,
+          speed: Math.max(12, travelDist / 6.5),
           facId: palKey,
           onArrive: () => {
             state.rebels.push(rebel);
@@ -1632,12 +1806,12 @@
               id: state.nextId++, owner: rebel.id, type: 'castle',
               gx: rebel.gx, gy: rebel.gy, h: rebel.h, facId: rebel.facId, styleId: rebel.castleStyle, anim: 1.0,
             });
-            logEvent(`🔥 ¡${citizen.name} fundó el reino rebelde "${rebel.name}" en (${rebel.gx}, ${rebel.gy})!`, 'alert');
+            logEvent(`🔥 ¡${citizen.name} fundó "${rebel.name}" en ${biomeInfo.icon} ${biomeInfo.name} (${rebel.gx}, ${rebel.gy})!`, 'alert');
             updateHud();
             renderSideDrawer();
           },
         });
-        logEvent(`⚠️ ${citizen.name} llegó a 0% felicidad y huyó para fundar un Reino Rebelde.`, 'alert');
+        logEvent(`⚠️ ${citizen.name} se rebeló y partió lejos hacia ${biomeInfo.icon} ${biomeInfo.name} (${distFromCastle} casillas).`, 'alert');
       }
 
       // Expansión orgánica de edificios rebeldes alrededor de su castillo (incluye murallas, catapultas y carpas de guerra!)
@@ -1812,10 +1986,11 @@
         state.spiesReady--;
         state.spyActions++;
         const c = state.playerCastle;
+        const spyDist = Math.hypot(r.gx - c.gx, r.gy - c.gy);
         state.agents.push({
           id: state.nextId++, kind: 'spy',
           gx: c.gx, gy: c.gy, targetGx: r.gx, targetGy: r.gy,
-          speed: 9.0, facId: 'royal',
+          speed: Math.max(12, spyDist / 5.5), facId: 'royal',
           onArrive: () => {
             const baseChance = 0.45 + (state.spyBudgetPct / 100) * 1.4;
             const penalty = r.countermeasures.includes('counterspy') ? 0.45 : 1.0;
@@ -1899,10 +2074,11 @@
           }
         }
 
+        const marchDist = Math.hypot(r.gx - origin.gx, r.gy - origin.gy);
         state.agents.push({
           id: state.nextId++, kind: 'army',
           gx: origin.gx, gy: origin.gy, targetGx: r.gx, targetGy: r.gy,
-          speed: fromAmbush ? 9.2 : 7.5, facId: 'royal',
+          speed: Math.max(fromAmbush ? 14 : 11, marchDist / (fromAmbush ? 4.8 : 6.2)), facId: 'royal',
           onArrive: () => {
             const alliesPower = state.rebels.filter(x => x.allied && x.id !== r.id).reduce((acc, x) => acc + x.strength * 0.5, 0);
             const towerBonus = state.buildings.filter(b => b.owner === 'player' && b.type === 'watchtower').length * 3;
@@ -1938,7 +2114,7 @@
       const elFood = document.getElementById('res-food'), elWood = document.getElementById('res-wood'), elGold = document.getElementById('res-gold');
       const elDFood = document.getElementById('delta-food'), elDWood = document.getElementById('delta-wood'), elDGold = document.getElementById('delta-gold');
       const elPop = document.getElementById('res-pop'), elHappy = document.getElementById('res-happy'), elTurn = document.getElementById('res-turn');
-      const elCoords = document.getElementById('hud-coords');
+      const elCoords = document.getElementById('hud-coords'), elBiome = document.getElementById('hud-biome');
       const drawer = document.getElementById('side-drawer');
 
       function svgIco(name, sm = true) {
@@ -2178,6 +2354,7 @@
                     : r.allied ? '<span class="tag ally">🛡️ ALIADO</span>'
                     : `<span class="tag">Relación: ${r.relation > 0 ? '+' : ''}${r.relation}</span>`}
                 </div>
+                <div class="sub">${(BIOMES[r.biome] || BIOMES[0]).icon} ${(BIOMES[r.biome] || BIOMES[0]).name}${state.playerCastle ? ` · a ${Math.round(Math.hypot(r.gx - state.playerCastle.gx, r.gy - state.playerCastle.gy))} casillas` : ''}</div>
                 <div class="sub">Líder: ${r.leader} · Fuerza: ${Math.round(r.strength)}${(r.hiddenStrength || 0) > 0 ? (r.spied ? ` + ${Math.round(r.hiddenStrength)} en carpas` : ' (+? ocultos en carpas)') : ''} · (${r.gx}, ${r.gy})</div>
                 <div class="row"><span class="sub">Presión Evolutiva</span><span class="sub">${Math.round(r.pressure)}%</span></div>
                 <div class="bar-track"><div class="bar-fill red" style="width:${Math.round(r.pressure)}%"></div></div>
@@ -2314,7 +2491,7 @@
             const pos = isoToWorld(gx + 0.5, gy + 0.5, s.h);
             if (Math.abs(wx - pos.x) / HALF_W + Math.abs(wy - pos.y) / HALF_H <= 1.06) {
               const depth = gx + gy + s.h * 0.02;
-              if (depth > bestDepth) { bestDepth = depth; best = { gx, gy, h: s.h, isWater: s.isWater, tier: elevToTier(s.h, s.isWater) }; }
+              if (depth > bestDepth) { bestDepth = depth; best = { gx, gy, h: s.h, isWater: s.isWater, tier: elevToTier(s.h, s.isWater), biome: s.biome }; }
             }
           }
         }
@@ -2326,6 +2503,8 @@
         hoveredTile = pickTileAtWorld(wx, wy);
         if (hoveredTile) {
           elCoords.textContent = `${hoveredTile.gx},${hoveredTile.gy}`;
+          const bi = BIOMES[hoveredTile.biome] || BIOMES[0];
+          if (elBiome) elBiome.textContent = `${bi.icon} ${bi.name}`;
         }
       }
 
