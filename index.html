@@ -754,10 +754,12 @@
         { id: 'merchant',   name: 'Mansión Mercader' },
         { id: 'tavern',     name: 'Posada del Camino' },
         { id: 'blacksmith', name: 'Casa del Herrero' },
+        { id: 'rowhouse',   name: 'Casas en Hilera' },
+        { id: 'towerhouse', name: 'Torreón / Molino' },
       ];
 
       const BUILDINGS_CATALOG = {
-        house:      { name: 'Casa',         wood: 12, gold: 5,  waterOnly: false, maxH: 18.0, minDist: 1.15, dirs: 6, axis: { eco: 5,  mil: 0,  def: 2,  exp: 4 },  slots: 0, prod: {} },
+        house:      { name: 'Casa',         wood: 12, gold: 5,  waterOnly: false, maxH: 18.0, minDist: 1.50, dirs: 8, axis: { eco: 5,  mil: 0,  def: 2,  exp: 4 },  slots: 0, prod: {} },
         road:       { name: 'Camino',       wood: 1,  gold: 0,  waterOnly: false, maxH: 21.0, minDist: 0.50, dirs: 1, axis: { eco: 1,  mil: 0,  def: 0,  exp: 1 },  slots: 0, prod: {} },
         farm:       { name: 'Granja',       wood: 20, gold: 0,  waterOnly: false, maxH: 15.0, minDist: 1.35, dirs: 1, axis: { eco: 12, mil: 0,  def: 0,  exp: 6 },  slots: 2, prod: { food: 4.5 } },
         sawmill:    { name: 'Aserradero',   wood: 15, gold: 10, waterOnly: false, maxH: 17.5, minDist: 1.35, dirs: 1, axis: { eco: 10, mil: 0,  def: 0,  exp: 6 },  slots: 2, prod: { wood: 4.0 } },
@@ -1669,8 +1671,7 @@
             spx(sctx, anchorX + 9, anchorY - 1, 5, 1, '#2b241f');
             spx(sctx, anchorX + 12, anchorY, 3, 3, '#d9b35b');
             spx(sctx, anchorX - 11, anchorY + 4, 3, 3, '#6e4a2b');
-          } else {
-            // blacksmith
+          } else if (hStyle === 'blacksmith') {
             fillStoneWall(sctx, anchorX - 11, anchorY - 19, 5, 19, fac, false);
             drawTexturedBlock(sctx, anchorX - 9, anchorY + 5, 15, 9, 6, fac, {
               style: 'stone', windows: true, warm: true, door: true, sideW: 6,
@@ -1681,6 +1682,21 @@
             spx(sctx, anchorX + 10, anchorY + 1, 4, 4, '#2b2624');
             spx(sctx, anchorX + 11, anchorY + 2, 2, 3, '#ff9d3b');
             spx(sctx, anchorX + 14, anchorY + 3, 3, 2, '#7d878f');
+          } else if (hStyle === 'rowhouse') {
+            // Casas en hilera densas (doble hastial de piedra crema y tejas terracota, como el núcleo de tu referencia!)
+            drawGableWing(sctx, anchorX - 15, anchorY + 4, 11, 12, 6, 6, fac, { windowRows: 2, warm: true, door: true });
+            drawGableWing(sctx, anchorX - 3,  anchorY + 6, 12, 13, 7, 6, fac, { windowRows: 2, warm: true, door: true });
+            spx(sctx, anchorX + 9, anchorY + 5, 4, 2, '#476138'); // seto urbano
+            spx(sctx, anchorX - 18, anchorY + 4, 3, 2, '#476138');
+          } else {
+            // towerhouse: Molino / Torreón urbano redondo con techo cónico de terracota (acento vertical de tu referencia!)
+            drawRoundTower(sctx, anchorX - 1, anchorY + 5, 5, 17, 10, fac, { slits: 2, warm: true });
+            drawTexturedBlock(sctx, anchorX + 5, anchorY + 6, 9, 7, 5, fac, { style: 'stone', windows: true, warm: true, door: true, sideW: 4 });
+            // Aspas de madera del molino urbano
+            spx(sctx, anchorX - 8, anchorY - 13, 15, 1, '#6b4c30');
+            spx(sctx, anchorX - 1, anchorY - 20, 1, 15, '#6b4c30');
+            spx(sctx, anchorX - 7, anchorY - 12, 4, 2, '#e3d8be');
+            spx(sctx, anchorX + 2, anchorY - 12, 4, 2, '#e3d8be');
           }
         } else if (type === 'farm') {
           // Cuadrículas de cultivo doradas + caminos de tierra + casa de campo con entramado
@@ -2138,12 +2154,11 @@
         return path;
       }
 
-      function addRoadTile(gx, gy, owner = 'player', kind = 'dirt', facId = 'royal', dirHint = 0) {
+      function addRoadTile(gx, gy, owner = 'player', kind = 'street', facId = 'royal', dirHint = 0) {
         const k = roadKey(gx, gy);
         const s = sampleTerrain(gx + 0.5, gy + 0.5);
         if (s.isWater) {
           state.roads.set(k, { gx, gy, h: 0.12, kind: 'bridge', owner });
-          // Si aún no hay un puente físico aquí, colocamos un puente arqueado orientado en la dirección del camino!
           const hasB = state.buildings.some(b => b.type === 'bridge' && b.gx === gx && b.gy === gy);
           if (!hasB) {
             state.buildings.push({ id: state.nextId++, owner, type: 'bridge', gx, gy, h: 0.12, facId, dir: dirHint, anim: 0.9 });
@@ -2151,14 +2166,15 @@
           return;
         }
         const prev = state.roads.get(k);
-        // No degradar una calle empedrada a tierra
-        const finalKind = (prev && prev.kind === 'cobble') ? 'cobble' : kind;
+        // Jerarquía vial: avenue (avenida/plaza) > street (calle de barrio) > path (sendero rural)
+        const rank = { path: 1, dirt: 1, street: 2, cobble: 2, avenue: 3 };
+        const finalKind = (prev && (rank[prev.kind] || 1) >= (rank[kind] || 1)) ? prev.kind : kind;
         state.roads.set(k, { gx, gy, h: s.h, kind: finalKind, owner });
       }
 
-      // Conecta automáticamente cualquier edificio nuevo a la red de caminos/calles más cercana (como en Atrapanieblas!)
-      function connectRoadToNetwork(gx, gy, owner = 'player', facId = 'royal') {
-        let target = null, bestD = 22;
+      // Conecta automáticamente cualquier edificio nuevo a la red de avenidas/calles más cercana
+      function connectRoadToNetwork(gx, gy, owner = 'player', facId = 'royal', preferKind = null) {
+        let target = null, bestD = 24;
         for (const rd of state.roads.values()) {
           if (rd.owner !== owner) continue;
           const d = Math.hypot(rd.gx - gx, rd.gy - gy);
@@ -2172,68 +2188,115 @@
           }
         }
         const center = owner === 'player' ? state.playerCastle : state.rebels.find(r => r.id === owner);
-        const isUrban = center ? (Math.hypot(center.gx - gx, center.gy - gy) <= 9.5) : false;
-        const kind = isUrban ? 'cobble' : 'dirt';
+        const distC = center ? Math.hypot(center.gx - gx, center.gy - gy) : 99;
+        const kind = preferKind || (distC <= 7 ? 'avenue' : distC <= 14 ? 'street' : 'path');
         if (!target) {
           addRoadTile(gx, gy + 1, owner, kind, facId);
           return;
         }
         const path = traceTerrainRoad(gx, gy, target.gx, target.gy, false, 240);
         for (const pt of path) {
-          const urbanPt = center ? (Math.hypot(center.gx - pt.gx, center.gy - pt.gy) <= 8.5) : false;
-          addRoadTile(pt.gx, pt.gy, owner, urbanPt ? 'cobble' : 'dirt', facId);
+          const dc = center ? Math.hypot(center.gx - pt.gx, center.gy - pt.gy) : 99;
+          const ptKind = preferKind || (dc <= 6.5 ? 'avenue' : dc <= 13 ? 'street' : 'path');
+          addRoadTile(pt.gx, pt.gy, owner, ptKind, facId);
         }
       }
 
-      // Crecimiento orgánico automático de casas y calles alrededor del castillo (jugador y reinos rebeldes)
+      // Crecimiento orgánico DENSO de ciudad medieval: manzanas de casas ordenadas a ambos lados de tus avenidas y calles, dejando ver siempre los caminos arenosos!
       function growOrganicCity(owner, center, facId) {
         if (!center) return false;
         const ownedHouses = state.buildings.filter(b => b.owner === owner && b.type === 'house');
-        const maxHouses = owner === 'player' ? Math.min(20, 4 + state.citizens.length * 2) : 6;
+        const maxHouses = owner === 'player' ? Math.min(56, 12 + state.citizens.length * 4) : 12;
         if (ownedHouses.length >= maxHouses) return false;
 
-        // Reunir calles existentes del dueño para que las casas crezcan formando barrios ordenados junto a las calles
+        // Recolectar avenidas y calles del dueño (incluyendo las que dibujó el jugador!) para poblar ambos lados
         const ownerRoads = [];
         for (const rd of state.roads.values()) {
-          if (rd.owner === owner && rd.kind !== 'bridge' && Math.hypot(rd.gx - center.gx, rd.gy - center.gy) <= 13) {
+          if (rd.owner === owner && rd.kind !== 'bridge' && Math.hypot(rd.gx - center.gx, rd.gy - center.gy) <= 24) {
             ownerRoads.push(rd);
           }
         }
 
-        for (let attempt = 0; attempt < 30; attempt++) {
+        // Ocasionalmente abrir una nueva calle lateral o avenida ramificada (5-8 casillas) para formar nuevas manzanas
+        if (ownerRoads.length > 4 && ownedHouses.length >= 5 && Math.random() < 0.36) {
+          const baseRd = ownerRoads[Math.floor(Math.random() * ownerRoads.length)];
+          const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+          const [dx, dy] = dirs[Math.floor(Math.random() * 4)];
+          const len = 5 + Math.floor(Math.random() * 4);
+          const perpX = -dy, perpY = dx;
+          // Evitar pegar calles paralelas a menos de 3 casillas para que las manzanas respiren
+          let clearStrip = true;
+          for (let step = 2; step <= 4; step++) {
+            const tx = baseRd.gx + dx * step, ty = baseRd.gy + dy * step;
+            if (state.roads.has(roadKey(tx + perpX * 2, ty + perpY * 2)) || state.roads.has(roadKey(tx - perpX * 2, ty - perpY * 2))) {
+              clearStrip = false; break;
+            }
+          }
+          if (clearStrip) {
+            for (let step = 1; step <= len; step++) {
+              const nx = baseRd.gx + dx * step, ny = baseRd.gy + dy * step;
+              const ns = sampleTerrain(nx + 0.5, ny + 0.5);
+              if (ns.isWater || ns.h > 14) break;
+              if (state.buildings.some(b => Math.hypot(b.gx - nx, b.gy - ny) < 1.35)) break;
+              addRoadTile(nx, ny, owner, step <= 3 && baseRd.kind === 'avenue' ? 'avenue' : 'street', facId);
+            }
+          }
+        }
+
+        // Evita colocar casas justo en el borde sur inmediato de una avenida (donde el tejado taparía la calzada)
+        const blocksAvenueView = (gx, gy) => {
+          for (const [bx, by] of [[-1, 0], [0, -1], [-1, -1]]) {
+            const rd = state.roads.get(roadKey(gx + bx, gy + by));
+            if (rd && (rd.kind === 'avenue' || rd.kind === 'street')) return true;
+          }
+          return false;
+        };
+
+        for (let attempt = 0; attempt < 56; attempt++) {
           let gx, gy;
-          if (ownerRoads.length > 0 && attempt < 20) {
+          if (ownerRoads.length > 0 && attempt < 46) {
+            // Borde norte pegado directo a la avenida (puerta hacia la calle) + borde sur con 2 casillas de corredor libre para lucir la calzada arenosa!
             const anchor = ownerRoads[Math.floor(Math.random() * ownerRoads.length)];
-            const offs = [[2,0],[-2,0],[0,2],[0,-2],[1,1],[-1,1],[1,-1],[-1,-1]];
+            const offs = [
+              [-1, 0], [0, -1], [-1, -1], [-2, 0], [0, -2], [-2, -1], [-1, -2],
+              [2, 0], [0, 2], [2, 1], [1, 2], [2, -1], [-1, 2],
+            ];
             const [dx, dy] = offs[Math.floor(Math.random() * offs.length)];
             gx = anchor.gx + dx; gy = anchor.gy + dy;
           } else {
             const ang = Math.random() * Math.PI * 2;
-            const dist = 2.6 + Math.random() * 6.5;
+            const dist = 3.0 + Math.random() * 9.0;
             gx = Math.round(center.gx + Math.cos(ang) * dist);
             gy = Math.round(center.gy + Math.sin(ang) * dist);
           }
           const s = sampleTerrain(gx + 0.5, gy + 0.5);
           if (s.isWater || s.h > 14.5 || isCellOccupied(gx, gy, 'house')) continue;
           if (state.roads.has(roadKey(gx, gy))) continue;
+          if (blocksAvenueView(gx, gy)) continue;
 
-          // Elegir el estilo de casa según edificios cercanos (barrio comercial, agrícola, militar o residencial)
-          let styleIdx = Math.floor(Math.random() * 3); // 0 peasant, 1 tudor, 2 stone
-          const nearMkt = state.buildings.some(b => b.owner === owner && b.type === 'market' && Math.hypot(b.gx - gx, b.gy - gy) < 5);
-          const nearBar = state.buildings.some(b => b.owner === owner && b.type === 'barracks' && Math.hypot(b.gx - gx, b.gy - gy) < 5);
-          const nearFarm = state.buildings.some(b => b.owner === owner && b.type === 'farm' && Math.hypot(b.gx - gx, b.gy - gy) < 5);
-          if (nearMkt) styleIdx = Math.random() < 0.65 ? 3 : 4;       // Mansión Mercader / Posada
-          else if (nearBar) styleIdx = Math.random() < 0.65 ? 5 : 2;  // Herrero / Piedra
-          else if (nearFarm) styleIdx = 0;                            // Cabaña Campesina
-          else if (Math.hypot(center.gx - gx, center.gy - gy) < 4.8) styleIdx = [1, 2, 4][Math.floor(Math.random() * 3)];
+          // Elegir arquitectura según densidad del barrio (casas en hilera y piedra crema en el centro, cabañas en afueras)
+          const dc = Math.hypot(center.gx - gx, center.gy - gy);
+          const nearMkt = state.buildings.some(b => b.owner === owner && b.type === 'market' && Math.hypot(b.gx - gx, b.gy - gy) < 6);
+          const nearBar = state.buildings.some(b => b.owner === owner && b.type === 'barracks' && Math.hypot(b.gx - gx, b.gy - gy) < 6);
+          const nearFarm = state.buildings.some(b => b.owner === owner && b.type === 'farm' && Math.hypot(b.gx - gx, b.gy - gy) < 6);
+          const hasTowerHouse = ownedHouses.some(h => h.dir === 7);
+
+          let styleIdx;
+          if (!hasTowerHouse && ownedHouses.length >= 4 && dc > 3 && dc < 11) styleIdx = 7; // 1 Molino/Torreón urbano destacado
+          else if (nearMkt) styleIdx = [3, 6, 4][Math.floor(Math.random() * 3)];            // Mercader / Hilera / Posada
+          else if (nearBar) styleIdx = [5, 2, 6][Math.floor(Math.random() * 3)];            // Herrero / Piedra / Hilera
+          else if (nearFarm) styleIdx = Math.random() < 0.7 ? 0 : 2;                        // Cabaña Campesina
+          else if (dc < 9.5) styleIdx = [6, 6, 2, 1, 3, 4][Math.floor(Math.random() * 6)];  // Núcleo denso de casas en hilera crema/terracota!
+          else styleIdx = [0, 1, 2, 6][Math.floor(Math.random() * 4)];
 
           state.buildings.push({
             id: state.nextId++, owner, type: 'house', gx, gy, h: s.h,
             facId, dir: styleIdx, organic: true, anim: 1.0,
           });
-          connectRoadToNetwork(gx, gy, owner, facId);
-          if (owner === 'player') {
-            logEvent(`🏠 Creció una ${HOUSE_STYLES[styleIdx].name} con su calle en tu ciudad.`, 'good');
+          // Solo conectar si no estaba cerca de una calle
+          if (!hasRoadNear(gx, gy) && !hasRoadNear(gx - 1, gy - 1)) connectRoadToNetwork(gx, gy, owner, facId, 'street');
+          if (owner === 'player' && ownedHouses.length % 3 === 0) {
+            logEvent(`🏘️ Tu ciudad se expande: nueva ${HOUSE_STYLES[styleIdx].name} junto a las avenidas.`, 'good');
           }
           return true;
         }
@@ -2291,8 +2354,7 @@
           const next = state.roadDraft[Math.min(state.roadDraft.length - 1, i + 1)];
           const dx = Math.abs(next.gx - prev.gx), dy = Math.abs(next.gy - prev.gy);
           const bridgeDir = dy > dx ? 1 : 0;
-          const urban = c ? (Math.hypot(c.gx - pt.gx, c.gy - pt.gy) <= 8.5) : false;
-          addRoadTile(pt.gx, pt.gy, 'player', urban ? 'cobble' : 'dirt', 'royal', bridgeDir);
+          addRoadTile(pt.gx, pt.gy, 'player', 'avenue', 'royal', bridgeDir);
         }
         state.playerProfile.exp += Math.min(8, Math.ceil((cost.landCount + cost.waterCount) / 4));
         logEvent(`🛤️ Camino trazado (${cost.landCount} tramos${cost.waterCount ? ` y ${cost.waterCount} puentes` : ''}).`, 'good');
@@ -2546,9 +2608,12 @@
         }
         state.citizens = survivors;
 
-        // 2B) Crecimiento orgánico automático de casas y calles en tu ciudad (cuando hay comida)
-        if (state.turn % 3 === 0 && !starving && state.playerCastle) {
+        // 2B) Crecimiento orgánico denso de casas y calles en tu ciudad (cuando hay comida)
+        if (state.turn % 2 === 0 && !starving && state.playerCastle) {
           growOrganicCity('player', state.playerCastle, 'royal');
+          if (state.buildings.filter(b => b.owner === 'player' && b.type === 'house').length < 14) {
+            growOrganicCity('player', state.playerCastle, 'royal');
+          }
         }
 
         // 3) Entrenamiento de espías (Sección 6)
@@ -3772,10 +3837,17 @@
           gx, gy, h, facId: 'royal', styleId: state.castleStyle, dir: 0, anim: 1.0,
         });
         for (let i = 0; i < 6; i++) spawnCitizen('idle');
-        // Plaza inicial de calles empedradas frente al castillo para iniciar el crecimiento urbano
-        for (const [dx, dy] of [[0,1],[1,1],[0,2]]) {
-          if (!sampleTerrain(gx + dx + 0.5, gy + dy + 0.5).isWater) addRoadTile(gx + dx, gy + dy, 'player', 'cobble', 'royal');
+        // Plazoleta arenosa inicial y dos avenidas amplias frente al castillo + 2 casas iniciales de aldea
+        const seedRoads = [
+          [0,2,'avenue'],[1,2,'avenue'],[-1,2,'avenue'],[0,3,'avenue'],
+          [1,3,'avenue'],[2,3,'avenue'],[3,3,'avenue'],[4,3,'street'],[5,3,'street'],
+          [0,4,'avenue'],[0,5,'avenue'],[-1,5,'street'],[-2,5,'street'],[-3,5,'street'],
+        ];
+        for (const [dx, dy, kd] of seedRoads) {
+          if (!sampleTerrain(gx + dx + 0.5, gy + dy + 0.5).isWater) addRoadTile(gx + dx, gy + dy, 'player', kd, 'royal');
         }
+        growOrganicCity('player', state.playerCastle, 'royal');
+        growOrganicCity('player', state.playerCastle, 'royal');
         // Guardia inicial lista para probar formaciones, división y rutas desde el primer momento
         createArmy('player', 'royal', gx + 2.2, gy + 1.4, { infantry: 2, archers: 1, cavalry: 0, siege: 0 }, 'Guardia Real', 'line');
         const wp = isoToWorld(gx, gy, h);
@@ -4383,49 +4455,111 @@
         }
       }
 
-      // Renderiza la red de calles empedradas, caminos de tierra/montaña y el borrador vivo al dibujar caminos
+      // Renderiza avenidas arenosas orgánicas, plazoletas en cruces y calles continuas en 2 PASADAS (bordes + relleno sin cortes!)
       function drawRoadsOnMap(activeLod, t) {
         if (state.roads.size === 0 && state.roadDraft.length === 0) return;
-        const dirs = [[1,0],[0,1],[-1,0],[0,-1]];
 
-        for (const rd of state.roads.values()) {
-          if (rd.kind === 'bridge') continue; // Los puentes físicos ya se dibujan como sprites arqueados
-          const p = isoToWorld(rd.gx + 0.5, rd.gy + 0.5, rd.h);
-          const x = Math.round(p.x), y = Math.round(p.y);
-          const isCobble = rd.kind === 'cobble';
-          const mainCol = isCobble ? '#b8b19f' : '#c2b086';
-          const hiCol   = isCobble ? '#d4cdc0' : '#d9c99e';
-          const edgeCol = isCobble ? '#7d776a' : '#8f7d58';
+        // Precalcular posiciones en mundo, grados (vecinos) y aristas únicas (4 cardinales + diagonales cuando forman curva)
+        const nodes = [];
+        const edges = [];
+        const posCache = new Map();
+        const cardDirs = [[1,0],[0,1],[-1,0],[0,-1]];
+        const diagDirs = [[1,1],[1,-1],[-1,1],[-1,-1]];
 
-          // Conectar suavemente hacia cada casilla vecina con camino o puente (calles continuas estilo Atrapanieblas)
-          ctx.lineCap = 'round';
-          for (const [dx, dy] of dirs) {
-            const nb = state.roads.get(roadKey(rd.gx + dx, rd.gy + dy));
+        for (const [k, rd] of state.roads.entries()) {
+          const p = isoToWorld(rd.gx + 0.5, rd.gy + 0.5, rd.kind === 'bridge' ? 0.14 : rd.h);
+          posCache.set(k, p);
+        }
+
+        for (const [k, rd] of state.roads.entries()) {
+          if (rd.kind === 'bridge') continue;
+          const p = posCache.get(k);
+          let deg = 0;
+          for (const [dx, dy] of cardDirs) {
+            const nk = roadKey(rd.gx + dx, rd.gy + dy);
+            const nb = state.roads.get(nk);
             if (!nb) continue;
-            // Evitar dibujar dos veces la misma arista (solo dx>0 o dy>0)
-            if (dx < 0 || dy < 0) continue;
-            const p2 = isoToWorld(nb.gx + 0.5, nb.gy + 0.5, nb.h);
-            ctx.beginPath();
-            ctx.moveTo(x, y); ctx.lineTo(Math.round(p2.x), Math.round(p2.y));
-            ctx.strokeStyle = edgeCol;
-            ctx.lineWidth = activeLod === 0 ? 3.2 : (isCobble ? 6.4 : 5.4);
-            ctx.stroke();
-            ctx.strokeStyle = mainCol;
-            ctx.lineWidth = activeLod === 0 ? 2.0 : (isCobble ? 4.4 : 3.6);
-            ctx.stroke();
+            deg++;
+            if (dx > 0 || dy > 0) {
+              const tier = (rd.kind === 'avenue' || nb.kind === 'avenue') ? 'avenue'
+                : (rd.kind === 'street' || rd.kind === 'cobble' || nb.kind === 'street' || nb.kind === 'cobble') ? 'street' : 'path';
+              edges.push({ p1: p, p2: posCache.get(nk), tier });
+            }
           }
+          // Conectar suavemente esquinas diagonales para que las avenidas curven sin escaleras
+          for (const [dx, dy] of diagDirs) {
+            if (dx < 0) continue;
+            const nk = roadKey(rd.gx + dx, rd.gy + dy);
+            const nb = state.roads.get(nk);
+            if (!nb) continue;
+            const c1 = state.roads.has(roadKey(rd.gx + dx, rd.gy));
+            const c2 = state.roads.has(roadKey(rd.gx, rd.gy + dy));
+            if (c1 || c2) {
+              const tier = (rd.kind === 'avenue' || nb.kind === 'avenue') ? 'avenue' : 'street';
+              edges.push({ p1: p, p2: posCache.get(nk), tier });
+            }
+          }
+          nodes.push({ rd, p, deg });
+        }
 
-          // Textura pixel-art en el nodo de la calle / escalones en pendientes de montaña
-          if (activeLod >= 1) {
-            ctx.fillStyle = edgeCol; ctx.fillRect(x - 3, y - 1, 6, 4);
-            ctx.fillStyle = mainCol; ctx.fillRect(x - 2, y - 1, 5, 3);
-            ctx.fillStyle = hiCol;
-            if (((rd.gx + rd.gy) & 1) === 0) ctx.fillRect(x - 1, y - 1, 2, 1);
-            else ctx.fillRect(x, y, 2, 1);
-          } else {
-            ctx.fillStyle = mainCol; ctx.fillRect(x - 1, y - 1, 3, 2);
+        const wOuter = (tier) => activeLod === 0
+          ? (tier === 'avenue' ? 6.4 : tier === 'street' ? 4.4 : 2.8)
+          : (tier === 'avenue' ? 15.2 : tier === 'street' ? 10.2 : 6.2);
+        const wInner = (tier) => activeLod === 0
+          ? (tier === 'avenue' ? 4.4 : tier === 'street' ? 2.8 : 1.8)
+          : (tier === 'avenue' ? 12.2 : tier === 'street' ? 7.8 : 4.2);
+
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        // PASADA 1: TODOS LOS BORDES SUAVES DE TIERRA/TINTA Y PLAZOLETAS (cero líneas cruzando intersecciones!)
+        ctx.strokeStyle = '#6b5e44';
+        ctx.fillStyle = '#6b5e44';
+        for (const e of edges) {
+          ctx.beginPath(); ctx.moveTo(e.p1.x, e.p1.y); ctx.lineTo(e.p2.x, e.p2.y);
+          ctx.lineWidth = wOuter(e.tier);
+          ctx.stroke();
+        }
+        for (const n of nodes) {
+          const isPlaza = n.deg >= 3 || n.rd.kind === 'avenue';
+          const rx = activeLod === 0 ? (n.deg >= 3 ? 5.2 : 3.2) : (isPlaza ? (n.deg >= 3 ? 13.4 : 8.6) : 5.4);
+          const ry = rx * 0.56;
+          ctx.beginPath(); ctx.ellipse(n.p.x, n.p.y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+        }
+
+        // PASADA 2: RELLENO CONTINUO COLOR ARENA-CREMA CÁLIDO (estilo ilustración medieval europea)
+        for (const e of edges) {
+          ctx.beginPath(); ctx.moveTo(e.p1.x, e.p1.y); ctx.lineTo(e.p2.x, e.p2.y);
+          ctx.strokeStyle = e.tier === 'avenue' ? '#e1d5ac' : e.tier === 'street' ? '#d8ca9e' : '#cab98a';
+          ctx.lineWidth = wInner(e.tier);
+          ctx.stroke();
+        }
+        for (const n of nodes) {
+          const isPlaza = n.deg >= 3 || n.rd.kind === 'avenue';
+          const rx = activeLod === 0 ? (n.deg >= 3 ? 4.0 : 2.2) : (isPlaza ? (n.deg >= 3 ? 11.4 : 7.0) : 4.0);
+          const ry = rx * 0.56;
+          ctx.fillStyle = n.deg >= 3 ? '#e8ddb8' : n.rd.kind === 'avenue' ? '#e1d5ac' : '#d8ca9e';
+          ctx.beginPath(); ctx.ellipse(n.p.x, n.p.y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+        }
+
+        // PASADA 3: MICRO-TEXTURA PIXEL-ART DE ARENA Y ADOQUINES SUAVES EN ZOOM CERCANO
+        if (activeLod >= 1) {
+          for (const n of nodes) {
+            const x = Math.round(n.p.x), y = Math.round(n.p.y);
+            const h = hash2D(n.rd.gx, n.rd.gy, 409);
+            ctx.fillStyle = h > 0.55 ? '#f2e8ca' : '#c4b484';
+            ctx.fillRect(x - 1, y - 1, 2, 1);
+            if (n.deg >= 3) {
+              ctx.fillStyle = '#c4b484';
+              ctx.fillRect(x + 3, y + 1, 2, 1);
+              ctx.fillRect(x - 4, y, 2, 1);
+              ctx.fillStyle = '#f2e8ca';
+              ctx.fillRect(x, y - 2, 2, 1);
+            }
           }
         }
+        ctx.restore();
 
         // Vista previa viva mientras el jugador dibuja un camino
         if (state.roadDraft.length > 0) {
@@ -4443,7 +4577,7 @@
               ctx.strokeStyle = (pt.isWater || prev.isWater)
                 ? `rgba(128, 218, 240, ${pulse.toFixed(2)})`
                 : `rgba(247, 220, 126, ${pulse.toFixed(2)})`;
-              ctx.lineWidth = 4.6;
+              ctx.lineWidth = 6.5;
               ctx.stroke();
             }
             ctx.fillStyle = pt.isWater ? '#9cecff' : '#fff0a8';
