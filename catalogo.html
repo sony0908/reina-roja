@@ -265,6 +265,8 @@
   <nav class="tabs" id="tabs">
     <button class="tab-btn active" data-cat="all">Todo el Catálogo</button>
     <button class="tab-btn" data-cat="castillos">Castillos (6 Estilos)</button>
+    <button class="tab-btn" data-cat="casas">Casas (6 Estilos)</button>
+    <button class="tab-btn" data-cat="guerra">Guerra y Fortificación</button>
     <button class="tab-btn" data-cat="reino">Edificios del Reino</button>
     <button class="tab-btn" data-cat="rebeldes">Facciones Rebeldes</button>
     <button class="tab-btn" data-cat="unidades">Aldeanos y Espías</button>
@@ -1662,6 +1664,270 @@
       }
 
       // =========================================================================
+      // NUEVO: 6 DISEÑOS DE CASAS MEDIEVALES TEXTURIZADAS
+      // =========================================================================
+      function drawHousePeasant(ctx, cx, cy, t, fac) {
+        drawStageBase(ctx, cx, cy + 7, 36, 17, 'olive');
+        drawAutumnTree(ctx, cx - 22, cy + 5, 'gold', 1);
+        // Sombra suave bajo la cabaña
+        ctx.fillStyle = 'rgba(18, 25, 20, 0.30)';
+        ctx.fillRect(cx - 13, cy + 4, 29, 6);
+        // Chimenea de piedra trasera
+        fillStoneWall(ctx, cx + 6, cy - 17, 4, 14, fac, true);
+        drawSmoke(ctx, cx + 7, cy - 18, t, 0.2);
+        // Cuerpo rústico de madera y techo de paja dorada
+        drawTexturedBuilding(ctx, cx - 12, cy + 7, 17, 9, 7, fac, {
+          style: 'wood', windows: true, warmWindows: true, door: true, sideW: 7,
+          roofLight: '#dfc26e', roofMid: '#b89644', roofDark: '#7d6127',
+        });
+        // Pila de leña y cerca de madera
+        for (let k = 0; k < 3; k++) {
+          px(ctx, cx + 12 + k * 2, cy + 6 - (k === 1 ? 1 : 0), 3, 2, '#6b492c');
+          px(ctx, cx + 12 + k * 2, cy + 6 - (k === 1 ? 1 : 0), 1, 1, '#dfc08a');
+        }
+        for (let fx = -20; fx <= -13; fx += 3) px(ctx, cx + fx, cy + 8, 1, 4, '#5c4129');
+        px(ctx, cx - 21, cy + 9, 9, 1, '#785636');
+        // Maceta/arbusto junto a la puerta
+        px(ctx, cx - 10, cy + 6, 3, 2, '#496637');
+        px(ctx, cx - 9, cy + 5, 1, 1, '#d97652');
+      }
+
+      function drawHouseTudor(ctx, cx, cy, t, fac) {
+        drawStageBase(ctx, cx, cy + 8, 38, 18, 'olive');
+        drawAutumnTree(ctx, cx + 22, cy + 4, 'olive', 1);
+        ctx.fillStyle = 'rgba(18, 25, 20, 0.32)';
+        ctx.fillRect(cx - 15, cy + 5, 32, 6);
+        // Chimenea con humo
+        fillStoneWall(ctx, cx - 11, cy - 22, 4, 15, fac, false);
+        drawSmoke(ctx, cx - 10, cy - 23, t, 0.9);
+        // Planta baja en piedra
+        drawTexturedBuilding(ctx, cx - 13, cy + 8, 18, 8, 0, fac, { style: 'stone', door: true, windows: true, warmWindows: true, sideW: 7 });
+        // Segunda planta voladiza con entramado Tudor y tejado de tejas de facción
+        drawTexturedBuilding(ctx, cx - 15, cy, 20, 9, 8, fac, { style: 'timber', windows: true, windowRows: 1, warmWindows: true, sideW: 8 });
+        // Buhardilla frontal
+        px(ctx, cx - 6, cy - 13, 6, 5, fac.stoneHi);
+        px(ctx, cx - 7, cy - 14, 8, 2, fac.roofDark);
+        px(ctx, cx - 4, cy - 12, 2, 3, '#1e2226');
+        px(ctx, cx - 4, cy - 11, 1, 2, '#e8b354');
+        // Farol cálido junto a la puerta
+        px(ctx, cx - 1, cy + 3, 1, 2, '#2d2824');
+        px(ctx, cx - 1, cy + 4, 1, 1, '#ffe07d');
+      }
+
+      function drawHouseStone(ctx, cx, cy, t, fac) {
+        drawStageBase(ctx, cx, cy + 8, 38, 18, 'rock');
+        drawAutumnTree(ctx, cx - 22, cy + 6, 'red', 1);
+        ctx.fillStyle = 'rgba(18, 25, 20, 0.32)';
+        ctx.fillRect(cx - 14, cy + 6, 30, 6);
+        // Chimenea robusta
+        fillStoneWall(ctx, cx + 8, cy - 18, 4, 16, fac, true);
+        drawSmoke(ctx, cx + 9, cy - 19, t, 1.5);
+        // Cuerpo principal de mampostería de piedra con hastial
+        drawGableWing(ctx, cx - 13, cy + 8, 17, 12, 8, 9, fac, {
+          windowRows: 2, warm: true, door: true,
+          roofLight: fac.spireLight, roofMid: fac.spireMid, roofDark: fac.spireDark,
+        });
+        // Contrafuerte lateral y jardineras floridas
+        fillStoneWall(ctx, cx - 15, cy + 1, 3, 7, fac, false);
+        px(ctx, cx - 10, cy + 2, 4, 2, '#5a3d27');
+        px(ctx, cx - 9, cy + 1, 2, 1, '#d96c52');
+        px(ctx, cx - 3, cy + 2, 4, 2, '#5a3d27');
+        px(ctx, cx - 2, cy + 1, 2, 1, '#e8c45a');
+      }
+
+      function drawHouseMerchant(ctx, cx, cy, t, fac) {
+        drawStageBase(ctx, cx, cy + 9, 42, 19, 'ochre');
+        ctx.fillStyle = 'rgba(18, 25, 20, 0.32)';
+        ctx.fillRect(cx - 21, cy + 6, 44, 7);
+        // Chimenea trasera
+        fillStoneWall(ctx, cx + 10, cy - 23, 4, 16, fac, true);
+        drawSmoke(ctx, cx + 11, cy - 24, t, 0.5);
+        // Ala lateral de almacén / entramado
+        drawTexturedBuilding(ctx, cx - 21, cy + 9, 15, 11, 6, fac, { style: 'timber', windows: true, warmWindows: true, sideW: 5 });
+        // Cuerpo principal alto con hastial escalonado
+        drawGableWing(ctx, cx - 5, cy + 10, 18, 15, 10, 8, fac, { windowRows: 2, warm: true, door: true });
+        // Toldo rayado con colores de facción sobre la entrada comercial
+        for (let dx = -3; dx <= 8; dx += 2) {
+          px(ctx, cx + dx, cy + 3, 2, 3, ((dx + 3) / 2) % 2 === 0 ? fac.banner1 : '#ece4d0');
+        }
+        // Cajas y barriles de mercancía
+        px(ctx, cx - 17, cy + 8, 4, 3, '#8c6239');
+        px(ctx, cx - 16, cy + 7, 2, 1, '#b88854');
+        px(ctx, cx + 14, cy + 8, 3, 4, '#6e4928');
+      }
+
+      function drawHouseTavern(ctx, cx, cy, t, fac) {
+        drawStageBase(ctx, cx, cy + 9, 42, 19, 'olive');
+        drawAutumnTree(ctx, cx - 25, cy + 4, 'gold', 1);
+        ctx.fillStyle = 'rgba(18, 25, 20, 0.34)';
+        ctx.fillRect(cx - 19, cy + 6, 40, 7);
+        // Doble chimenea con humo abundante de cocina
+        fillStoneWall(ctx, cx - 14, cy - 21, 4, 15, fac, false);
+        fillStoneWall(ctx, cx + 9, cy - 20, 4, 14, fac, true);
+        drawSmoke(ctx, cx - 13, cy - 22, t, 0.1);
+        drawSmoke(ctx, cx + 10, cy - 21, t, 0.6);
+        // Planta baja amplia en piedra + planta alta de madera entramada
+        drawTexturedBuilding(ctx, cx - 16, cy + 9, 24, 9, 0, fac, { style: 'stone', windows: true, warmWindows: true, door: true, sideW: 8 });
+        drawTexturedBuilding(ctx, cx - 18, cy, 26, 9, 8, fac, { style: 'timber', windows: true, warmWindows: true, sideW: 9 });
+        // Letrero colgante de posada balanceándose
+        const sway = Math.round(Math.sin(t * 3.2) * 0.8);
+        px(ctx, cx + 10, cy + 1, 5, 1, '#2b241f');
+        px(ctx, cx + 13 + sway, cy + 2, 4, 4, '#d9b35b');
+        px(ctx, cx + 14 + sway, cy + 3, 2, 2, fac.banner1);
+        // Barriles de cerveza junto a la entrada
+        px(ctx, cx - 12, cy + 8, 3, 3, '#6e4a2b');
+        px(ctx, cx - 9, cy + 8, 3, 3, '#825834');
+      }
+
+      function drawHouseBlacksmith(ctx, cx, cy, t, fac) {
+        drawStageBase(ctx, cx, cy + 8, 40, 18, 'dark');
+        ctx.fillStyle = 'rgba(14, 18, 18, 0.36)';
+        ctx.fillRect(cx - 18, cy + 6, 36, 7);
+        // Gran chimenea de fragua con humo oscuro
+        fillStoneWall(ctx, cx - 13, cy - 22, 6, 22, fac, false);
+        drawSmoke(ctx, cx - 11, cy - 23, t, 0.3, true);
+        // Taller de piedra con tejado oscuro
+        drawTexturedBuilding(ctx, cx - 11, cy + 8, 18, 11, 7, fac, {
+          style: 'stone', windows: true, warmWindows: true, door: true, sideW: 7,
+          roofLight: '#6b6762', roofMid: '#4f4c48', roofDark: '#2f2d2b',
+        });
+        // Cobertizo abierto de la fragua a la derecha
+        px(ctx, cx + 10, cy - 2, 11, 2, '#593d28');
+        px(ctx, cx + 19, cy, 1, 8, '#4a3322');
+        // Horno ardiente con brasas animadas
+        const glow = Math.sin(t * 9) > 0 ? '#ff9d3b' : '#e05b2b';
+        px(ctx, cx + 11, cy + 3, 5, 5, '#2b2624');
+        px(ctx, cx + 12, cy + 5, 3, 3, glow);
+        px(ctx, cx + 13, cy + 6, 1, 2, '#fff099');
+        // Yunque y barril de temple
+        px(ctx, cx + 16, cy + 6, 4, 2, '#7d878f');
+        px(ctx, cx + 17, cy + 8, 2, 1, '#4b5257');
+        px(ctx, cx - 15, cy + 7, 4, 4, '#5e432b');
+        px(ctx, cx - 14, cy + 7, 2, 1, '#6ba4bd');
+      }
+
+      // =========================================================================
+      // NUEVO: MURALLAS, CATAPULTA DE ASEDIO Y CARPA DE CAMPAÑA (GUERRA)
+      // =========================================================================
+      function drawFortWallCatalog(ctx, cx, cy, t, fac) {
+        drawStageBase(ctx, cx, cy + 9, 44, 20, 'olive');
+        // Tramo muralla eje NO-SE (\)
+        for (let s = -18; s <= 0; s++) {
+          const wx = cx + s, wy = cy + 6 + Math.round(s * 0.48);
+          for (let h = 0; h < 12; h++) {
+            const n = hash2(wx, wy - h, 501);
+            const col = h === 11 ? (s % 4 < 2 ? fac.stoneHi : 'rgba(0,0,0,0)')
+              : h === 10 ? (s % 4 < 2 ? fac.stoneMid : fac.stoneShade)
+              : h === 8 ? fac.banner1
+              : (h % 3 === 0 && n > 0.4) ? fac.mortar : n > 0.65 ? fac.stoneHi : fac.stoneMid;
+            if (col !== 'rgba(0,0,0,0)') px(ctx, wx, wy - h, 1, 1, col);
+          }
+          px(ctx, wx, wy + 1, 1, 1, 'rgba(18,24,20,0.34)');
+        }
+        // Tramo muralla eje NE-SO (/) formando esquina defensiva
+        for (let s = 0; s <= 18; s++) {
+          const wx = cx + s, wy = cy + 6 - Math.round(s * 0.48);
+          for (let h = 0; h < 12; h++) {
+            const n = hash2(wx, wy - h, 509);
+            const col = h === 11 ? (s % 4 < 2 ? fac.stoneShade : 'rgba(0,0,0,0)')
+              : h === 10 ? fac.stoneDark
+              : h === 8 ? fac.banner2
+              : (h % 3 === 0 && n > 0.4) ? fac.stoneDark : n > 0.65 ? fac.stoneMid : fac.stoneShade;
+            if (col !== 'rgba(0,0,0,0)') px(ctx, wx, wy - h, 1, 1, col);
+          }
+          px(ctx, wx, wy + 1, 1, 1, 'rgba(18,24,20,0.34)');
+        }
+        // Torreón esquinero central con almenas y estandarte
+        drawTexturedBuilding(ctx, cx - 5, cy + 8, 8, 14, 0, fac, { battlements: true, sideW: 4 });
+        px(ctx, cx - 1, cy + 1, 1, 3, '#1c2026');
+        drawBanner(ctx, cx - 2, cy - 9, 7, fac.banner1, fac.banner2, t, 0.4);
+      }
+
+      function drawCatapultCatalog(ctx, cx, cy, t, fac) {
+        drawStageBase(ctx, cx, cy + 8, 40, 18, 'ochre');
+        ctx.fillStyle = 'rgba(18, 24, 20, 0.34)';
+        ctx.fillRect(cx - 15, cy + 4, 30, 6);
+        // Chasis pesado de roble
+        px(ctx, cx - 13, cy + 2, 24, 3, '#5c3f26');
+        px(ctx, cx - 12, cy + 1, 22, 1, '#825c39');
+        // Soportes verticales en A + barra transversal
+        px(ctx, cx - 4, cy - 9, 2, 11, '#6e4c2e');
+        px(ctx, cx + 3, cy - 9, 2, 11, '#543822');
+        px(ctx, cx - 5, cy - 9, 11, 2, '#8c643f');
+        // Cuerda de torsión
+        px(ctx, cx - 3, cy, 7, 2, '#c7b58b');
+        // Brazo lanzador animado (cargando y disparando)
+        const phase = (t * 0.9) % 1;
+        const swing = phase < 0.72 ? -0.35 + phase * 0.15 : -0.35 + Math.sin(((phase - 0.72) / 0.28) * Math.PI) * 1.45;
+        const armLen = 15;
+        for (let k = 0; k <= armLen; k++) {
+          const ax = Math.round(cx + Math.cos(Math.PI + swing) * k);
+          const ay = Math.round(cy - 1 + Math.sin(Math.PI + swing) * k * 0.85);
+          px(ctx, ax, ay, 2, 2, k > armLen - 3 ? '#4a3420' : '#7d5736');
+        }
+        // Cuchara y proyectil de piedra
+        const cupX = Math.round(cx + Math.cos(Math.PI + swing) * armLen);
+        const cupY = Math.round(cy - 1 + Math.sin(Math.PI + swing) * armLen * 0.85);
+        px(ctx, cupX - 1, cupY - 2, 4, 3, '#3b291a');
+        if (phase < 0.82) {
+          px(ctx, cupX, cupY - 3, 3, 3, '#9c968b');
+          px(ctx, cupX, cupY - 3, 1, 1, '#d6d0c4');
+        } else {
+          const ft = (phase - 0.82) / 0.18;
+          px(ctx, Math.round(cx + 4 + ft * 22), Math.round(cy - 15 - Math.sin(ft * Math.PI) * 10), 3, 3, '#c9c2b4');
+        }
+        // Ruedas con radios y aros de hierro
+        for (const wx of [cx - 9, cx + 6]) {
+          px(ctx, wx - 2, cy + 2, 5, 5, '#3b2c20');
+          px(ctx, wx - 1, cy + 3, 3, 3, '#735032');
+          px(ctx, wx, cy + 4, 1, 1, '#cfd6db');
+        }
+        // Pila de munición de rocas + banderín de facción
+        px(ctx, cx - 19, cy + 5, 3, 3, '#969086');
+        px(ctx, cx - 16, cy + 6, 3, 2, '#7a756c');
+        px(ctx, cx - 17, cy + 3, 2, 2, '#bdb7ab');
+        drawBanner(ctx, cx + 10, cy + 2, 10, fac.banner1, fac.banner2, t, 1.2);
+      }
+
+      function drawWarCampCatalog(ctx, cx, cy, t, fac) {
+        drawStageBase(ctx, cx, cy + 8, 42, 19, 'olive');
+        drawAutumnTree(ctx, cx - 23, cy + 4, 'pine', 1);
+        drawAutumnTree(ctx, cx + 24, cy + 5, 'olive', 1);
+        ctx.fillStyle = 'rgba(16, 24, 18, 0.34)';
+        ctx.fillRect(cx - 15, cy + 4, 30, 7);
+        // Carpa de campaña militar con rayas de facción (oculta tropas de emboscada)
+        for (let ry = 0; ry < 14; ry++) {
+          const half = Math.round(2 + (ry / 13) * 13);
+          const py = cy - 10 + ry;
+          for (let dx = -half; dx <= half; dx++) {
+            const stripe = Math.floor((dx + 16) / 3) % 2 === 0;
+            const shade = dx > 2;
+            const col = Math.abs(dx) === half ? '#25211e'
+              : stripe ? (shade ? fac.banner2 : fac.banner1)
+              : (shade ? '#b8ae96' : '#e0d6be');
+            px(ctx, cx + dx, py, 1, 1, col);
+          }
+        }
+        // Entrada abierta oscura con soldado oculto asomándose
+        px(ctx, cx - 3, cy - 2, 6, 7, '#1b1d20');
+        const peek = Math.sin(t * 2.4) > 0 ? 0 : 1;
+        px(ctx, cx - 1, cy + 1 + peek, 2, 3, fac.surcoat);
+        px(ctx, cx - 1, cy - 1 + peek, 2, 2, '#cbd4db'); // yelmo
+        // Cuerdas tensoras y estacas
+        px(ctx, cx - 17, cy + 5, 2, 1, '#b5a788');
+        px(ctx, cx + 15, cy + 5, 2, 1, '#b5a788');
+        // Mástil y banderín
+        drawBanner(ctx, cx, cy - 10, 6, fac.banner1, fac.banner2, t, 2.0);
+        // Fogata de campamento animada + armero de lanzas
+        const fl = Math.sin(t * 10) > 0 ? '#ffd366' : '#e86f33';
+        px(ctx, cx + 12, cy + 6, 4, 2, '#4a3423');
+        px(ctx, cx + 13, cy + 4, 2, 2, fl);
+        px(ctx, cx - 14, cy + 2, 1, 5, '#cfd6db');
+        px(ctx, cx - 12, cy + 2, 1, 5, '#cfd6db');
+        px(ctx, cx - 15, cy + 5, 5, 1, '#6b4c30');
+      }
+
+      // =========================================================================
       // TARJETAS DEL CATÁLOGO
       // =========================================================================
       const ITEMS = [
@@ -1701,6 +1967,62 @@
           title: 'Castillo 6 · Fortaleza de Cumbre Nórdica', axis: 'Exp + Def', axisClass: 'def',
           desc: 'Conjunto asimétrico y austero de 4 torreones escalonados con tejados inclinados y muralla de cresta rodeada de pinos.',
           draw: (ctx, cx, cy, t, fac) => drawCastleHighland(ctx, cx, cy + 6, t, fac),
+        },
+        // 6 DISEÑOS DE CASAS MEDIEVALES
+        {
+          id: 'house-peasant', cat: 'casas', catLabel: 'Casa 1 · Aldea', minLw: 102, minLh: 66,
+          title: 'Casa 1 · Cabaña Campesina', axis: 'Vivienda · +Pob', axisClass: 'eco',
+          desc: 'Vivienda rústica de madera con techo de paja dorada, chimenea humeante, pila de leña y cercado de jardín.',
+          draw: (ctx, cx, cy, t, fac) => drawHousePeasant(ctx, cx, cy + 3, t, fac),
+        },
+        {
+          id: 'house-tudor', cat: 'casas', catLabel: 'Casa 2 · Tudor', minLw: 104, minLh: 68,
+          title: 'Casa 2 · Casa de Entramado (Tudor)', axis: 'Vivienda · +Pob', axisClass: 'eco',
+          desc: 'Dos plantas con base de piedra, segundo piso voladizo de vigas de roble, buhardilla iluminada y tejas con color de facción.',
+          draw: (ctx, cx, cy, t, fac) => drawHouseTudor(ctx, cx, cy + 4, t, fac),
+        },
+        {
+          id: 'house-stone', cat: 'casas', catLabel: 'Casa 3 · Piedra', minLw: 104, minLh: 68,
+          title: 'Casa 3 · Casa de Piedra del Valle', axis: 'Vivienda · +Def', axisClass: 'def',
+          desc: 'Construcción sólida de mampostería con hastial alto, contrafuertes, jardineras floridas y chimenea de piedra.',
+          draw: (ctx, cx, cy, t, fac) => drawHouseStone(ctx, cx, cy + 4, t, fac),
+        },
+        {
+          id: 'house-merchant', cat: 'casas', catLabel: 'Casa 4 · Mercader', minLw: 112, minLh: 70,
+          title: 'Casa 4 · Mansión de Mercader', axis: 'Vivienda · +Oro', axisClass: 'eco',
+          desc: 'Residencia próspera en L con hastial escalonado, anexo de almacén, toldo rayado de facción y cajas de comercio.',
+          draw: (ctx, cx, cy, t, fac) => drawHouseMerchant(ctx, cx, cy + 4, t, fac),
+        },
+        {
+          id: 'house-tavern', cat: 'casas', catLabel: 'Casa 5 · Posada', minLw: 112, minLh: 70,
+          title: 'Casa 5 · Posada del Camino', axis: 'Vivienda · +Felic.', axisClass: 'eco',
+          desc: 'Taberna medieval de doble chimenea, barriles de madera, ventanas cálidas y letrero colgante mecido por el viento.',
+          draw: (ctx, cx, cy, t, fac) => drawHouseTavern(ctx, cx, cy + 4, t, fac),
+        },
+        {
+          id: 'house-blacksmith', cat: 'casas', catLabel: 'Casa 6 · Herrería', minLw: 108, minLh: 68,
+          title: 'Casa 6 · Casa del Herrero', axis: 'Taller · +Mil', axisClass: '',
+          desc: 'Taller de piedra con gran chimenea de humo oscuro, cobertizo de fragua con brasas vivas, yunque y barril de temple.',
+          draw: (ctx, cx, cy, t, fac) => drawHouseBlacksmith(ctx, cx, cy + 4, t, fac),
+        },
+        // GUERRA Y FORTIFICACIÓN (MURALLAS, CATAPULTAS, CARPAS DE CAMPAÑA)
+        {
+          id: 'fort-wall', cat: 'guerra', catLabel: 'Fortificación · Rotable', minLw: 114, minLh: 68,
+          title: 'Muralla de Piedra y Torreón Esquinero', axis: '+Def · Fuerte', axisClass: 'def',
+          desc: 'Segmentos de muralla almenada rotables en ejes NO-SE, NE-SO y esquina defensiva para cerrar fuertes continuos (también usados por Rebeldes).',
+          draw: (ctx, cx, cy, t, fac) => drawFortWallCatalog(ctx, cx, cy + 3, t, fac),
+        },
+        {
+          id: 'siege-catapult', cat: 'guerra', catLabel: 'Asedio · Rotable', minLw: 112, minLh: 68,
+          title: 'Catapulta de Asedio', axis: '+Mil · Asedio', axisClass: '',
+          desc: 'Arma de asedio con bastidor de roble, ruedas con radios, cuerda de torsión y brazo lanzador de rocas. Potencia masiva contra fortalezas.',
+          draw: (ctx, cx, cy, t, fac) => drawCatapultCatalog(ctx, cx, cy + 3, t, fac),
+        },
+        {
+          id: 'war-camp', cat: 'guerra', catLabel: 'Sigilo · Emboscada', minLw: 114, minLh: 68,
+          title: 'Carpa de Campaña (Ejército Oculto)', axis: '+Sigilo · Emboscada', axisClass: 'spy',
+          desc: 'Pabellón militar de campaña que oculta tropas listas para emboscar sin alertar tanto a la Reina Roja. Los rebeldes también esconden fuerzas aquí hasta que los espíes.',
+          draw: (ctx, cx, cy, t, fac) => drawWarCampCatalog(ctx, cx, cy + 3, t, fac),
         },
         {
           id: 'farm', cat: 'reino', catLabel: 'Edificio · Comida', wide: true, minLw: 146, minLh: 74,

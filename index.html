@@ -220,8 +220,17 @@
       image-rendering: pixelated; image-rendering: crisp-edges;
     }
     .castle-opt .c-lbl { padding: 7px 9px; font-size: 11.5px; font-weight: 800; color: var(--text); text-align: center; }
+    .start-actions {
+      display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap;
+    }
+    .start-secondary {
+      padding: 10px 16px; border-radius: 9px; border: 1px solid var(--border);
+      background: rgba(255,255,255,0.06); color: var(--text);
+      font-size: 13px; font-weight: 700; cursor: pointer; transition: all 0.14s ease;
+    }
+    .start-secondary:hover { background: rgba(216,181,98,0.16); border-color: var(--accent); }
     .start-cta {
-      align-self: flex-end; padding: 10px 22px; border-radius: 9px; border: none;
+      padding: 10px 22px; border-radius: 9px; border: none;
       background: linear-gradient(180deg, #e0bd68, #b8913a); color: #161d22;
       font-size: 14px; font-weight: 900; letter-spacing: 0.04em; cursor: pointer;
       box-shadow: 0 6px 20px rgba(216,181,98,0.35);
@@ -245,7 +254,10 @@
         Elige la arquitectura de tu Castillo Real para comenzar:
       </p>
       <div class="castle-grid" id="castle-picker"></div>
-      <button class="start-cta" id="btn-start-game">Fundar Reino en el Valle</button>
+      <div class="start-actions">
+        <button class="start-secondary" id="btn-start-auto">Fundar automáticamente</button>
+        <button class="start-cta" id="btn-start-game">Elegir ubicación en el mapa</button>
+      </div>
     </div>
   </div>
 
@@ -301,6 +313,36 @@
         <rect x="11" y="3" width="3" height="4" fill="#99a8b3"/>
         <rect x="12" y="2" width="2" height="2" fill="#eef4f7"/>
       </g>
+      <!-- Muralla -->
+      <g id="ico-wall">
+        <rect x="1" y="4" width="3" height="3" fill="#e6dfd0"/>
+        <rect x="6" y="4" width="4" height="3" fill="#e6dfd0"/>
+        <rect x="12" y="4" width="3" height="3" fill="#e6dfd0"/>
+        <rect x="1" y="7" width="14" height="7" fill="#bfb8a8"/>
+        <rect x="1" y="8" width="14" height="1" fill="#b83732"/>
+        <rect x="4" y="10" width="4" height="2" fill="#9c9586"/>
+        <rect x="10" y="11" width="4" height="2" fill="#857f72"/>
+      </g>
+      <!-- Catapulta -->
+      <g id="ico-catapult">
+        <rect x="2" y="10" width="11" height="2" fill="#7d5432"/>
+        <rect x="4" y="11" width="3" height="3" fill="#4a3320"/>
+        <rect x="10" y="11" width="3" height="3" fill="#4a3320"/>
+        <rect x="7" y="5" width="2" height="6" fill="#614025"/>
+        <rect x="4" y="4" width="6" height="2" fill="#96683f"/>
+        <rect x="2" y="2" width="3" height="3" fill="#c4bdb0"/>
+        <rect x="11" y="3" width="2" height="2" fill="#c9473e"/>
+      </g>
+      <!-- Carpa de Campaña -->
+      <g id="ico-camp">
+        <rect x="7" y="2" width="2" height="2" fill="#c9473e"/>
+        <rect x="6" y="4" width="4" height="2" fill="#e3dac2"/>
+        <rect x="4" y="6" width="8" height="3" fill="#c9473e"/>
+        <rect x="2" y="9" width="12" height="5" fill="#e3dac2"/>
+        <rect x="4" y="9" width="2" height="5" fill="#c9473e"/>
+        <rect x="10" y="9" width="2" height="5" fill="#9c2c27"/>
+        <rect x="6" y="9" width="4" height="5" fill="#1d2226"/>
+      </g>
     </defs>
   </svg>
 
@@ -331,9 +373,11 @@
     <div class="res hide-sm" title="Coordenadas del cursor en el mapa"><strong id="hud-coords">0,0</strong></div>
   </header>
 
-  <!-- AVISO MODO CONSTRUCCIÓN -->
+  <!-- AVISO MODO CONSTRUCCIÓN / FUNDACIÓN DE CASTILLO -->
   <div id="build-hint">
     <span id="build-hint-text">Haz clic en el mapa para construir</span>
+    <button class="mini-btn" id="btn-rotate-build" style="display:none" title="Rotar dirección (Tecla R o clic derecho)">🔄 Rotar (R)</button>
+    <button class="mini-btn" id="btn-auto-castle" style="display:none" title="Fundar automáticamente en el valle">⚡ Auto</button>
     <button class="mini-btn" id="btn-cancel-build">Cancelar (Esc)</button>
   </div>
 
@@ -349,7 +393,10 @@
     <button class="build-btn" data-build="sawmill"><span class="b-name"><svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-axe"/></svg> Aserradero</span><span class="b-cost"><span class="cost-part" data-cw="15">15<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-wood"/></svg></span><span class="cost-part gold" data-cg="10">10<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-gold"/></svg></span></span></button>
     <button class="build-btn" data-build="market"><span class="b-name">⚖️ Mercado</span><span class="b-cost"><span class="cost-part" data-cw="25">25<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-wood"/></svg></span><span class="cost-part gold" data-cg="25">25<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-gold"/></svg></span></span></button>
     <button class="build-btn" data-build="barracks"><span class="b-name">⚔️ Cuartel</span><span class="b-cost"><span class="cost-part" data-cw="30">30<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-wood"/></svg></span><span class="cost-part gold" data-cg="35">35<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-gold"/></svg></span></span></button>
+    <button class="build-btn" data-build="wall"><span class="b-name"><svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-wall"/></svg> Muralla</span><span class="b-cost"><span class="cost-part" data-cw="8">8<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-wood"/></svg></span></span></button>
     <button class="build-btn" data-build="watchtower"><span class="b-name">🗼 Torre</span><span class="b-cost"><span class="cost-part" data-cw="25">25<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-wood"/></svg></span><span class="cost-part gold" data-cg="20">20<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-gold"/></svg></span></span></button>
+    <button class="build-btn" data-build="catapult"><span class="b-name"><svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-catapult"/></svg> Catapulta</span><span class="b-cost"><span class="cost-part" data-cw="25">25<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-wood"/></svg></span><span class="cost-part gold" data-cg="20">20<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-gold"/></svg></span></span></button>
+    <button class="build-btn" data-build="war_camp"><span class="b-name"><svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-camp"/></svg> Carpa</span><span class="b-cost"><span class="cost-part" data-cw="15">15<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-wood"/></svg></span><span class="cost-part gold" data-cg="20">20<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-gold"/></svg></span></span></button>
     <button class="build-btn" data-build="bridge"><span class="b-name">🌉 Puente</span><span class="b-cost"><span class="cost-part" data-cw="20">20<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-wood"/></svg></span><span class="cost-part gold" data-cg="15">15<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-gold"/></svg></span></span></button>
     <span class="sep"></span>
     <button class="build-btn panel-toggle" data-panel="eco"><span class="b-name"><svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-gold"/></svg> Tesoro</span><span class="b-cost">Oro e Imp.</span></button>
@@ -450,12 +497,15 @@
       ];
 
       const BUILDINGS_CATALOG = {
-        farm:       { name: 'Granja',      wood: 20, gold: 0,  waterOnly: false, maxH: 7.5,  axis: { eco: 12, mil: 0,  def: 0,  exp: 6 },  slots: 2, prod: { food: 4.5 } },
-        sawmill:    { name: 'Aserradero',  wood: 15, gold: 10, waterOnly: false, maxH: 13.0, axis: { eco: 10, mil: 0,  def: 0,  exp: 6 },  slots: 2, prod: { wood: 4.0 } },
-        market:     { name: 'Mercado',     wood: 25, gold: 25, waterOnly: false, maxH: 9.0,  axis: { eco: 14, mil: 0,  def: 0,  exp: 8 },  slots: 2, prod: { gold: 5.0 } },
-        barracks:   { name: 'Cuartel',     wood: 30, gold: 35, waterOnly: false, maxH: 12.0, axis: { eco: 0,  mil: 18, def: 4,  exp: 8 },  slots: 0, prod: {} },
-        watchtower: { name: 'Torre Vigía', wood: 25, gold: 20, waterOnly: false, maxH: 18.0, axis: { eco: 0,  mil: 4,  def: 18, exp: 5 },  slots: 0, prod: {} },
-        bridge:     { name: 'Puente',      wood: 20, gold: 15, waterOnly: true,  maxH: 1.0,  axis: { eco: 2,  mil: 0,  def: 2,  exp: 6 },  slots: 0, prod: {} },
+        farm:       { name: 'Granja',       wood: 20, gold: 0,  waterOnly: false, maxH: 15.0, minDist: 1.35, dirs: 1, axis: { eco: 12, mil: 0,  def: 0,  exp: 6 },  slots: 2, prod: { food: 4.5 } },
+        sawmill:    { name: 'Aserradero',   wood: 15, gold: 10, waterOnly: false, maxH: 17.5, minDist: 1.35, dirs: 1, axis: { eco: 10, mil: 0,  def: 0,  exp: 6 },  slots: 2, prod: { wood: 4.0 } },
+        market:     { name: 'Mercado',      wood: 25, gold: 25, waterOnly: false, maxH: 16.0, minDist: 1.40, dirs: 1, axis: { eco: 14, mil: 0,  def: 0,  exp: 8 },  slots: 2, prod: { gold: 5.0 } },
+        barracks:   { name: 'Cuartel',      wood: 30, gold: 35, waterOnly: false, maxH: 19.5, minDist: 1.40, dirs: 1, axis: { eco: 0,  mil: 18, def: 4,  exp: 8 },  slots: 0, prod: {} },
+        watchtower: { name: 'Torre Vigía',  wood: 25, gold: 20, waterOnly: false, maxH: 21.0, minDist: 1.05, dirs: 1, axis: { eco: 0,  mil: 4,  def: 18, exp: 5 },  slots: 0, prod: {} },
+        wall:       { name: 'Muralla',      wood: 8,  gold: 0,  waterOnly: false, maxH: 21.0, minDist: 0.78, dirs: 3, axis: { eco: 0,  mil: 0,  def: 8,  exp: 2 },  slots: 0, prod: {} },
+        catapult:   { name: 'Catapulta',    wood: 25, gold: 20, waterOnly: false, maxH: 19.5, minDist: 1.10, dirs: 2, axis: { eco: 0,  mil: 15, def: 8,  exp: 5 },  slots: 0, prod: {} },
+        war_camp:   { name: 'Carpa Guerra', wood: 15, gold: 20, waterOnly: false, maxH: 19.5, minDist: 1.15, dirs: 1, axis: { eco: 0,  mil: 4,  def: 4,  exp: 4 },  slots: 0, prod: {} },
+        bridge:     { name: 'Puente',       wood: 20, gold: 15, waterOnly: true,  maxH: 3.5,  minDist: 0.78, dirs: 2, axis: { eco: 2,  mil: 0,  def: 2,  exp: 6 },  slots: 0, prod: {} },
       };
 
       const RAMPS = {
@@ -1160,9 +1210,9 @@
         }
       }
 
-      // Devuelve el sprite pre-horneado para cualquier edificio/castillo y facción (0 costo por frame!)
-      function getBuildingSprite(type, facId, styleId = 'bastion') {
-        const key = `${type}:${facId}:${styleId}`;
+      // Devuelve el sprite pre-horneado para cualquier edificio/castillo, facción y rotación (0 costo por frame!)
+      function getBuildingSprite(type, facId, styleId = 'bastion', dir = 0) {
+        const key = `${type}:${facId}:${styleId}:${dir}`;
         if (spriteCache.has(key)) return spriteCache.get(key);
         const fac = FACTIONS[facId] || FACTIONS.royal;
         const isCastle = type === 'castle';
@@ -1235,10 +1285,99 @@
           drawTexturedBlock(sctx, anchorX - 7, anchorY + 4, 11, 7, 0, fac, { door: true, sideW: 4 });
           drawRoundTower(sctx, anchorX, anchorY - 1, 5, 20, 0, fac, { slits: 3, warm: true });
           spx(sctx, anchorX - 1, anchorY - 24, 3, 2, '#e07a32');
+        } else if (type === 'wall') {
+          // Muralla defensiva rotable: dir 0 = NO-SE (\), dir 1 = NE-SO (/), dir 2 = Torreón Esquinero
+          if (dir === 2) {
+            drawNaturalBase(sctx, anchorX, anchorY + 4, 11, 5, 'shadow', 79);
+            drawTexturedBlock(sctx, anchorX - 5, anchorY + 4, 8, 13, 0, fac, { battlements: true, sideW: 4 });
+            spx(sctx, anchorX - 1, anchorY - 3, 1, 3, '#1c2026');
+          } else {
+            const slope = dir === 1 ? -0.5 : 0.5;
+            const shaded = dir === 1;
+            for (let s = -13; s <= 13; s++) {
+              const wx = anchorX + s, wy = anchorY + 2 + Math.round(s * slope);
+              spx(sctx, wx, wy + 1, 1, 2, 'rgba(18, 25, 20, 0.34)');
+              for (let h = 0; h < 12; h++) {
+                const n = hash2D(wx, wy - h, shaded ? 509 : 501);
+                if (h === 11 && ((s + 20) % 4 >= 2)) continue; // almenas
+                let col;
+                if (h === 11) col = shaded ? fac.stoneMid : fac.stoneHi;
+                else if (h === 10) col = shaded ? fac.stoneShade : fac.stoneMid;
+                else if (h === 8) col = shaded ? fac.banner2 : fac.banner1;
+                else if (h === 0) col = fac.stoneDark;
+                else if ((h % 3 === 0) && n > 0.35) col = shaded ? fac.stoneDark : fac.mortar;
+                else col = shaded ? (n > 0.65 ? fac.stoneMid : fac.stoneShade) : (n > 0.68 ? fac.stoneHi : fac.stoneMid);
+                spx(sctx, wx, wy - h, 1, 1, col);
+              }
+              // Remate superior del adarve detrás de las almenas
+              spx(sctx, wx, wy - 10, 1, 1, shaded ? '#5b564e' : '#b8b1a2');
+            }
+          }
+        } else if (type === 'catapult') {
+          // Catapulta de asedio rotable (dir 0 = mirando SE/derecha, dir 1 = mirando SO/izquierda)
+          drawNaturalBase(sctx, anchorX, anchorY + 4, 17, 7, 'shadow', 83);
+          const f = dir === 1 ? -1 : 1;
+          const fx = (ox, w = 1) => anchorX + (f === 1 ? ox : -ox - w);
+          // Chasis pesado de roble
+          spx(sctx, fx(-11, 22), anchorY, 22, 3, '#5c3f26');
+          spx(sctx, fx(-10, 20), anchorY - 1, 20, 1, '#875f3b');
+          // Marco vertical en A
+          spx(sctx, fx(-3, 2), anchorY - 10, 2, 10, '#6e4c2e');
+          spx(sctx, fx(3, 2), anchorY - 10, 2, 10, '#543822');
+          spx(sctx, fx(-4, 10), anchorY - 10, 10, 2, '#8c643f');
+          // Cuerda de torsión
+          spx(sctx, fx(-2, 6), anchorY - 1, 6, 2, '#c7b58b');
+          // Brazo lanzador cargado con proyectil de piedra
+          for (let k = 0; k <= 12; k++) {
+            const ax = fx(-1 - k, 2), ay = anchorY - 2 - Math.round(k * 0.65);
+            spx(sctx, ax, ay, 2, 2, k > 9 ? '#47311e' : '#7d5736');
+          }
+          spx(sctx, fx(-15, 4), anchorY - 11, 4, 3, '#3b291a');
+          spx(sctx, fx(-14, 3), anchorY - 13, 3, 3, '#9c968b');
+          spx(sctx, fx(-14, 1), anchorY - 13, 1, 1, '#ded8cc');
+          // Ruedas con radios
+          for (const rx of [-8, 5]) {
+            spx(sctx, fx(rx, 5), anchorY + 1, 5, 5, '#3b2c20');
+            spx(sctx, fx(rx + 1, 3), anchorY + 2, 3, 3, '#735032');
+            spx(sctx, fx(rx + 2, 1), anchorY + 3, 1, 1, '#cfd6db');
+          }
+          // Pila de rocas + banderín de facción
+          spx(sctx, fx(-15, 3), anchorY + 3, 3, 2, '#8f897f');
+          spx(sctx, fx(-13, 2), anchorY + 1, 2, 2, '#c4beb2');
+          spx(sctx, fx(9, 1), anchorY - 9, 1, 9, '#2e2722');
+          spx(sctx, fx(10, 4), anchorY - 9, 4, 3, fac.banner1);
+        } else if (type === 'war_camp') {
+          // Carpa de campaña militar (oculta ejércitos y permite emboscadas)
+          drawNaturalBase(sctx, anchorX, anchorY + 4, 19, 8, 'shadow', 89);
+          for (let ry = 0; ry < 14; ry++) {
+            const half = Math.round(2 + (ry / 13) * 13);
+            const py = anchorY - 11 + ry;
+            for (let dx = -half; dx <= half; dx++) {
+              const stripe = Math.floor((dx + 16) / 3) % 2 === 0;
+              const shade = dx > 2;
+              const col = Math.abs(dx) === half ? '#25211e'
+                : stripe ? (shade ? fac.banner2 : fac.banner1)
+                : (shade ? '#b8ae96' : '#e0d6be');
+              spx(sctx, anchorX + dx, py, 1, 1, col);
+            }
+          }
+          // Entrada oscura con soldado oculto dentro
+          spx(sctx, anchorX - 3, anchorY - 3, 6, 7, '#1b1d20');
+          spx(sctx, anchorX - 1, anchorY, 2, 3, fac.surcoat);
+          spx(sctx, anchorX - 1, anchorY - 2, 2, 2, '#cbd4db');
+          // Estacas, armero de lanzas y fogata cálida
+          spx(sctx, anchorX - 16, anchorY + 3, 2, 1, '#b5a788');
+          spx(sctx, anchorX + 14, anchorY + 3, 2, 1, '#b5a788');
+          spx(sctx, anchorX - 13, anchorY, 1, 5, '#cfd6db');
+          spx(sctx, anchorX - 11, anchorY, 1, 5, '#cfd6db');
+          spx(sctx, anchorX - 14, anchorY + 3, 5, 1, '#6b4c30');
+          spx(sctx, anchorX + 11, anchorY + 4, 4, 2, '#4a3423');
+          spx(sctx, anchorX + 12, anchorY + 2, 2, 2, '#f5a93b');
         } else if (type === 'bridge') {
-          // Puente de piedra arqueado con tajamares y faroles
+          // Puente de piedra arqueado rotable en 2 ejes isométricos: dir 0 = NO-SE (\), dir 1 = NE-SO (/)
+          const slope = dir === 1 ? -0.48 : 0.48;
           for (let s = -16; s <= 16; s++) {
-            const bx = anchorX + s, by = anchorY + Math.round(s * 0.48);
+            const bx = anchorX + s, by = anchorY + Math.round(s * slope);
             const arch = Math.abs(s) < 7 ? Math.round(Math.sqrt(49 - s * s) * 0.75) : 0;
             const wb = 8 - arch;
             for (let wy = 0; wy < wb; wy++) spx(sctx, bx, by + wy, 1, 1, wy === wb - 1 && arch > 0 ? fac.stoneHi : fac.stoneShade);
@@ -1248,7 +1387,7 @@
           }
           // Tajamares y faroles
           for (const p of [-11, 11]) {
-            const pxC = anchorX + p, pyC = anchorY + Math.round(p * 0.48);
+            const pxC = anchorX + p, pyC = anchorY + Math.round(p * slope);
             spx(sctx, pxC - 2, pyC + 1, 5, 8, fac.stoneMid);
             spx(sctx, pxC - 3, pyC + 8, 7, 1, '#dae6e4');
             spx(sctx, pxC, pyC - 11, 1, 4, '#2c2927');
@@ -1288,6 +1427,7 @@
 
       const state = {
         started: false,
+        placingCastle: false,
         castleStyle: 'bastion',
         turn: 1,
         speed: 1,
@@ -1299,14 +1439,15 @@
         spiesReady: 0,
         spiesTraining: [],   // { ticksLeft }
         playerCastle: null,  // { gx, gy, h, styleId }
-        buildings: [],       // { id, owner:'player'|rebelId, type, gx, gy, h, facId, styleId?, anim }
+        buildings: [],       // { id, owner:'player'|rebelId, type, gx, gy, h, facId, styleId?, dir?, anim }
         citizens: [],        // { id, name, job, happiness, gx, gy, targetGx, targetGy, workBuildingId }
-        rebels: [],          // { id, name, facId, castleStyle, gx, gy, h, relation, martyr, allied, profile, pressure, countermeasures[], strength, spied, buildings[] }
+        rebels: [],          // { id, name, facId, castleStyle, gx, gy, h, relation, martyr, allied, profile, pressure, countermeasures[], strength, hiddenStrength, spied }
         agents: [],          // Unidades visibles viajando: fleeing_rebel | spy | army | counter_patrol
         playerProfile: { eco: 10, mil: 5, def: 5, exp: 10 },
         spyActions: 0,
         activeBuild: null,   // null | 'farm' | 'sawmill' | ...
-        activePanel: null,   // null | 'pop' | 'spy' | 'rebels'
+        buildDir: 0,         // Orientación activa (para puentes, murallas y catapultas)
+        activePanel: null,   // null | 'eco' | 'pop' | 'spy' | 'rebels'
         selectedRebelId: null,
         nextId: 1,
       };
@@ -1336,9 +1477,17 @@
         return { gx: 0, gy: 0, h: 2.5 };
       }
 
-      function isCellOccupied(gx, gy, minDist = 1.6) {
+      function getBuildingFootprint(type) {
+        if (type === 'castle') return 1.65;
+        return BUILDINGS_CATALOG[type]?.minDist ?? 1.35;
+      }
+
+      function isCellOccupied(gx, gy, minDistOrType = 1.35) {
+        const isType = typeof minDistOrType === 'string';
+        const reqDist = isType ? getBuildingFootprint(minDistOrType) : minDistOrType;
         for (const b of state.buildings) {
-          if (Math.hypot(b.gx - gx, b.gy - gy) < minDist) return true;
+          const bDist = isType ? Math.max(0.76, Math.min(reqDist, getBuildingFootprint(b.type))) : reqDist;
+          if (Math.hypot(b.gx - gx, b.gy - gy) < bDist) return true;
         }
         return false;
       }
@@ -1349,14 +1498,15 @@
         if (state.wood < cfg.wood || state.gold < cfg.gold) return { ok: false, reason: 'Recursos insuficientes' };
         const s = sampleTerrain(gx + 0.5, gy + 0.5);
         if (cfg.waterOnly) {
-          if (!s.isWater) return { ok: false, reason: 'Solo sobre ríos o costas' };
-          if (s.shoreDist > 4.5) return { ok: false, reason: 'Demasiado profundo' };
+          // Puentes permitidos sobre agua y en orillas bajas para conectar ambos lados sin bloqueos
+          if (!s.isWater && !(s.shoreDist <= 1.8 && s.h <= 3.5)) return { ok: false, reason: 'Coloca puentes sobre agua u orillas' };
+          if (s.isWater && s.shoreDist > 14.0) return { ok: false, reason: 'Aguas demasiado abiertas' };
         } else {
           if (s.isWater) return { ok: false, reason: 'No construible en agua' };
-          if (s.h > cfg.maxH) return { ok: false, reason: 'Terreno demasiado escarpado' };
+          if (s.h > cfg.maxH) return { ok: false, reason: 'Cumbre demasiado escarpada' };
         }
-        if (isCellOccupied(gx, gy, type === 'bridge' ? 1.1 : 2.1)) return { ok: false, reason: 'Espacio ocupado' };
-        return { ok: true, h: s.h };
+        if (isCellOccupied(gx, gy, type)) return { ok: false, reason: 'Espacio ocupado' };
+        return { ok: true, h: s.isWater ? 0.12 : s.h };
       }
 
       function spawnCitizen(job = 'idle') {
@@ -1397,7 +1547,7 @@
         state.gold -= cfg.gold;
         const b = {
           id: state.nextId++, owner: 'player', type, gx, gy, h: check.h,
-          facId: 'royal', anim: 1.0,
+          facId: 'royal', dir: cfg.dirs > 1 ? state.buildDir : 0, anim: 1.0,
         };
         state.buildings.push(b);
 
@@ -1408,8 +1558,10 @@
         state.playerProfile.exp += cfg.axis.exp;
 
         // La expansión rápida genera ligera fricción en los ciudadanos (Hipótesis Reina Roja)
-        for (const cit of state.citizens) {
-          cit.happiness = clamp(cit.happiness - (type === 'barracks' ? 5 : 2), 0, 100);
+        if (type !== 'wall') {
+          for (const cit of state.citizens) {
+            cit.happiness = clamp(cit.happiness - (type === 'barracks' || type === 'catapult' ? 4 : 2), 0, 100);
+          }
         }
 
         autoAssignJobs();
@@ -1456,6 +1608,7 @@
           spied: false,
           pressure: 12,
           strength: 18 + Math.round(state.playerProfile.mil * 0.35),
+          hiddenStrength: 0,
           profile: {
             eco: distort(state.playerProfile.eco),
             mil: distort(state.playerProfile.mil),
@@ -1487,19 +1640,28 @@
         logEvent(`⚠️ ${citizen.name} llegó a 0% felicidad y huyó para fundar un Reino Rebelde.`, 'alert');
       }
 
-      // Expansión orgánica de edificios rebeldes alrededor de su castillo (mismos edificios, otros colores!)
+      // Expansión orgánica de edificios rebeldes alrededor de su castillo (incluye murallas, catapultas y carpas de guerra!)
       function rebelBuildNearby(rebel) {
         const existing = state.buildings.filter(b => b.owner === rebel.id);
-        if (existing.length >= 6) return;
-        const pref = rebel.profile.mil >= rebel.profile.eco ? ['barracks', 'watchtower', 'farm', 'sawmill'] : ['farm', 'sawmill', 'market', 'watchtower'];
+        if (existing.length >= 10) return;
+        const pref = rebel.profile.mil >= rebel.profile.eco
+          ? ['wall', 'barracks', 'war_camp', 'wall', 'catapult', 'watchtower', 'farm', 'wall', 'war_camp']
+          : ['farm', 'wall', 'sawmill', 'war_camp', 'market', 'watchtower', 'wall', 'catapult', 'barracks'];
         const type = pref[existing.length % pref.length];
-        for (let k = 0; k < 18; k++) {
-          const ang = Math.random() * Math.PI * 2, dist = 3.5 + Math.random() * 4.5;
+        for (let k = 0; k < 20; k++) {
+          const ang = Math.random() * Math.PI * 2;
+          const dist = type === 'wall' ? (2.6 + Math.random() * 1.4) : (3.4 + Math.random() * 5.0);
           const gx = Math.round(rebel.gx + Math.cos(ang) * dist), gy = Math.round(rebel.gy + Math.sin(ang) * dist);
           const s = sampleTerrain(gx + 0.5, gy + 0.5);
-          if (!s.isWater && s.h < 10 && !isCellOccupied(gx, gy, 2.2)) {
-            state.buildings.push({ id: state.nextId++, owner: rebel.id, type, gx, gy, h: s.h, facId: rebel.facId, anim: 1.0 });
-            rebel.strength += (type === 'barracks' ? 10 : type === 'watchtower' ? 6 : 3);
+          if (!s.isWater && s.h < 16 && !isCellOccupied(gx, gy, type)) {
+            const dx = gx - rebel.gx, dy = gy - rebel.gy;
+            const dir = type === 'wall' ? (Math.abs(dx) > Math.abs(dy) ? 1 : 0) : type === 'catapult' ? (dx < 0 ? 1 : 0) : 0;
+            state.buildings.push({ id: state.nextId++, owner: rebel.id, type, gx, gy, h: s.h, facId: rebel.facId, dir, anim: 1.0 });
+            if (type === 'war_camp') {
+              rebel.hiddenStrength = (rebel.hiddenStrength || 0) + 12;
+            } else {
+              rebel.strength += (type === 'catapult' ? 11 : type === 'barracks' ? 10 : type === 'watchtower' ? 6 : type === 'wall' ? 4 : 3);
+            }
             return;
           }
         }
@@ -1716,37 +1878,57 @@
         const r = state.rebels.find(x => x.id === rebelId);
         if (!r) return;
         const barracksCount = state.buildings.filter(b => b.owner === 'player' && b.type === 'barracks').length;
-        if (barracksCount === 0) { logEvent('Construye al menos un Cuartel para enviar tropas.', 'alert'); return; }
+        const catapultCount = state.buildings.filter(b => b.owner === 'player' && b.type === 'catapult').length;
+        const camps = state.buildings.filter(b => b.owner === 'player' && b.type === 'war_camp');
+        if (barracksCount + catapultCount + camps.length === 0) {
+          logEvent('Construye un Cuartel, Catapulta o Carpa de Guerra para atacar.', 'alert'); return;
+        }
         if (state.gold < 20) { logEvent('Necesitas 20 de oro para movilizar tropas.', 'alert'); return; }
         state.gold -= 20;
         r.allied = false;
         if (!r.martyr) r.relation = Math.max(-100, r.relation - 25);
 
-        const c = state.playerCastle;
+        // Si tienes Carpas de Guerra, el ejército embosca desde la carpa más cercana al objetivo!
+        let origin = state.playerCastle;
+        let fromAmbush = false;
+        if (camps.length > 0) {
+          let bestDist = Math.hypot(origin.gx - r.gx, origin.gy - r.gy);
+          for (const cp of camps) {
+            const d = Math.hypot(cp.gx - r.gx, cp.gy - r.gy);
+            if (d < bestDist) { bestDist = d; origin = cp; fromAmbush = true; }
+          }
+        }
+
         state.agents.push({
           id: state.nextId++, kind: 'army',
-          gx: c.gx, gy: c.gy, targetGx: r.gx, targetGy: r.gy,
-          speed: 7.5, facId: 'royal',
+          gx: origin.gx, gy: origin.gy, targetGx: r.gx, targetGy: r.gy,
+          speed: fromAmbush ? 9.2 : 7.5, facId: 'royal',
           onArrive: () => {
             const alliesPower = state.rebels.filter(x => x.allied && x.id !== r.id).reduce((acc, x) => acc + x.strength * 0.5, 0);
             const towerBonus = state.buildings.filter(b => b.owner === 'player' && b.type === 'watchtower').length * 3;
-            let attackPower = barracksCount * 16 + state.playerProfile.mil * 0.45 + alliesPower + (r.countermeasures.includes('sappers') ? 0 : towerBonus);
-            if (r.countermeasures.includes('lancers')) attackPower *= 0.65;
+            const siegePower = catapultCount * 14;
+            const ambushPower = camps.length * 12;
+            let attackPower = barracksCount * 16 + siegePower + ambushPower + state.playerProfile.mil * 0.45 + alliesPower + (r.countermeasures.includes('sappers') ? 0 : towerBonus);
+            if (r.countermeasures.includes('lancers')) attackPower *= (camps.length > 0 ? 0.82 : 0.65);
 
-            if (attackPower >= r.strength) {
+            const totalDef = r.strength + (r.hiddenStrength || 0);
+            if (attackPower >= totalDef) {
               // Victoria: reino rebelde derrotado!
               state.buildings = state.buildings.filter(b => b.owner !== r.id);
               state.rebels = state.rebels.filter(x => x.id !== r.id);
               state.gold += 45; state.wood += 30;
-              logEvent(`⚔️ ¡Victoria! Sometiste a "${r.name}" (+45 oro, +30 madera).`, 'good');
+              logEvent(`⚔️ ¡Victoria${fromAmbush ? ' por emboscada' : ''}! Sometiste a "${r.name}" (+45 oro, +30 madera).`, 'good');
             } else {
-              r.strength = Math.max(8, Math.round(r.strength - attackPower * 0.55));
-              logEvent(`🛡️ Asalto rechazado en "${r.name}" (Fuerza restante: ${Math.round(r.strength)}). Cambia de táctica o busca aliados.`, 'alert');
+              const hadHidden = (r.hiddenStrength || 0) > 0;
+              r.strength = Math.max(8, Math.round(r.strength - attackPower * 0.52));
+              r.hiddenStrength = Math.max(0, Math.round((r.hiddenStrength || 0) - attackPower * 0.35));
+              r.spied = true; // El combate revela las tropas ocultas!
+              logEvent(`🛡️ Asalto rechazado en "${r.name}"${hadHidden ? ' (¡salieron tropas ocultas de sus carpas!)' : ''} — Fuerza restante: ${Math.round(r.strength + r.hiddenStrength)}.`, 'alert');
             }
             updateHud(); renderSideDrawer();
           },
         });
-        logEvent(`⚔️ Tropas reales marchando hacia "${r.name}"...`, 'alert');
+        logEvent(`⚔️ Tropas reales ${fromAmbush ? 'emboscando desde Carpa de Guerra' : 'marchando'} hacia "${r.name}"...`, 'alert');
         updateHud(); renderSideDrawer();
       }
 
@@ -1799,20 +1981,60 @@
         });
       }
 
-      function setBuildMode(type) {
-        state.activeBuild = (state.activeBuild === type) ? null : type;
-        document.querySelectorAll('[data-build]').forEach(b => b.classList.toggle('active', b.dataset.build === state.activeBuild));
+      function getDirLabel(type, dir) {
+        if (type === 'bridge') return dir === 0 ? 'NO-SE (\\)' : 'NE-SO (/)';
+        if (type === 'wall') return dir === 0 ? 'NO-SE (\\)' : dir === 1 ? 'NE-SO (/)' : 'Esquina';
+        if (type === 'catapult') return dir === 0 ? 'Hacia Este' : 'Hacia Oeste';
+        return '';
+      }
+
+      function refreshBuildHint() {
         const hint = document.getElementById('build-hint');
-        if (state.activeBuild) {
+        const txt = document.getElementById('build-hint-text');
+        const btnRot = document.getElementById('btn-rotate-build');
+        const btnAuto = document.getElementById('btn-auto-castle');
+        const btnCancel = document.getElementById('btn-cancel-build');
+
+        if (state.placingCastle) {
+          txt.innerHTML = `👑 Explora el mapa y haz clic en tierra firme para fundar tu <strong>Castillo Real</strong>`;
+          btnRot.style.display = 'none';
+          btnAuto.style.display = '';
+          btnCancel.style.display = 'none';
+          hint.classList.add('show');
+          viewport.classList.add('building');
+        } else if (state.activeBuild) {
           const cfg = BUILDINGS_CATALOG[state.activeBuild];
           const costHtml = `${cfg.wood} ${svgIco('wood')}${cfg.gold ? ` · ${cfg.gold} ${svgIco('gold')}` : ''}`;
-          document.getElementById('build-hint-text').innerHTML = `Construyendo <strong>${cfg.name}</strong> (${costHtml}) — Clic en el mapa`;
+          const dirTxt = cfg.dirs > 1 ? ` · Dir: <strong>${getDirLabel(state.activeBuild, state.buildDir)}</strong>` : '';
+          txt.innerHTML = `Construyendo <strong>${cfg.name}</strong> (${costHtml})${dirTxt} — Clic en el mapa`;
+          btnRot.style.display = cfg.dirs > 1 ? '' : 'none';
+          btnAuto.style.display = 'none';
+          btnCancel.style.display = '';
           hint.classList.add('show');
           viewport.classList.add('building');
         } else {
           hint.classList.remove('show');
           viewport.classList.remove('building');
         }
+      }
+
+      function rotateBuild() {
+        if (!state.activeBuild) return;
+        const cfg = BUILDINGS_CATALOG[state.activeBuild];
+        if (!cfg || cfg.dirs <= 1) return;
+        state.buildDir = (state.buildDir + 1) % cfg.dirs;
+        refreshBuildHint();
+      }
+
+      function setBuildMode(type) {
+        if (state.placingCastle) {
+          logEvent('Primero elige dónde construir tu Castillo Real en el mapa.', 'alert');
+          return;
+        }
+        if (state.activeBuild !== type) state.buildDir = 0;
+        state.activeBuild = (state.activeBuild === type) ? null : type;
+        document.querySelectorAll('[data-build]').forEach(b => b.classList.toggle('active', b.dataset.build === state.activeBuild));
+        refreshBuildHint();
       }
 
       function openPanel(name) {
@@ -1860,7 +2082,7 @@
             </div>
             <div class="box">
               <div class="row"><strong>¿En qué se gasta el Oro?</strong></div>
-              <div class="sub">• <strong>Edificios:</strong> Aserradero (10), Puente (15), Torre (20), Mercado (25), Cuartel (35).</div>
+              <div class="sub">• <strong>Edificios:</strong> Aserradero (10), Puente (15), Torre / Catapulta / Carpa (20), Mercado (25), Cuartel (35).</div>
               <div class="sub">• <strong>Reino y Guerra:</strong> Reclutar ciudadano (25), Entrenar espía (35), Movilizar tropas (20).</div>
               <div class="row" style="margin-top:3px">
                 <button class="mini-btn" id="dr-eco-recruit">+ Ciudadano (25 ${svgIco('gold')})</button>
@@ -1956,7 +2178,7 @@
                     : r.allied ? '<span class="tag ally">🛡️ ALIADO</span>'
                     : `<span class="tag">Relación: ${r.relation > 0 ? '+' : ''}${r.relation}</span>`}
                 </div>
-                <div class="sub">Líder: ${r.leader} · Fuerza: ${Math.round(r.strength)} · (${r.gx}, ${r.gy})</div>
+                <div class="sub">Líder: ${r.leader} · Fuerza: ${Math.round(r.strength)}${(r.hiddenStrength || 0) > 0 ? (r.spied ? ` + ${Math.round(r.hiddenStrength)} en carpas` : ' (+? ocultos en carpas)') : ''} · (${r.gx}, ${r.gy})</div>
                 <div class="row"><span class="sub">Presión Evolutiva</span><span class="sub">${Math.round(r.pressure)}%</span></div>
                 <div class="bar-track"><div class="bar-fill red" style="width:${Math.round(r.pressure)}%"></div></div>
                 ${r.spied ? `<div class="sub">Perfil IA: Eco ${r.profile.eco} · Mil ${r.profile.mil} · Def ${r.profile.def} · Exp ${r.profile.exp}</div>` : `<div class="sub">Perfil IA: Desconocido (envía un espía)</div>`}
@@ -2015,23 +2237,40 @@
         }
       }
 
-      function startKingdom() {
+      function foundPlayerCastleAt(gx, gy, h) {
         if (state.started) return;
         state.started = true;
+        state.placingCastle = false;
         document.getElementById('start-modal').classList.add('hidden');
-        const sp = findScenicSpawn();
-        state.playerCastle = { gx: sp.gx, gy: sp.gy, h: sp.h, styleId: state.castleStyle };
+        state.playerCastle = { gx, gy, h, styleId: state.castleStyle };
         state.buildings.push({
           id: state.nextId++, owner: 'player', type: 'castle',
-          gx: sp.gx, gy: sp.gy, h: sp.h, facId: 'royal', styleId: state.castleStyle, anim: 1.0,
+          gx, gy, h, facId: 'royal', styleId: state.castleStyle, dir: 0, anim: 1.0,
         });
         for (let i = 0; i < 6; i++) spawnCitizen('idle');
-        const wp = isoToWorld(sp.gx, sp.gy, sp.h);
-        cam.x = cam.targetX = wp.x;
-        cam.y = cam.targetY = wp.y - 12;
-        cam.zoom = cam.targetZoom = 1.45;
-        logEvent('👑 Reino de la Reina Roja fundado. Construye Granjas, Aserraderos y Mercados.', 'good');
+        const wp = isoToWorld(gx, gy, h);
+        cam.targetX = wp.x;
+        cam.targetY = wp.y - 12;
+        cam.targetZoom = Math.max(cam.targetZoom, 1.45);
+        refreshBuildHint();
+        logEvent(`👑 Castillo Real fundado en (${gx}, ${gy}). Construye tu fuerte, granjas y defensas.`, 'good');
         updateHud();
+      }
+
+      function beginCastlePlacement() {
+        if (state.started) return;
+        document.getElementById('start-modal').classList.add('hidden');
+        state.placingCastle = true;
+        refreshBuildHint();
+        logEvent('👑 Explora el mapa libremente (arrastra o WASD) y haz clic en tierra firme para fundar tu Castillo Real.', 'good');
+      }
+
+      function startKingdom() {
+        if (state.started) return;
+        const sp = findScenicSpawn();
+        const wp = isoToWorld(sp.gx, sp.gy, sp.h);
+        cam.x = wp.x; cam.y = wp.y - 12; cam.zoom = 1.45;
+        foundPlayerCastleAt(sp.gx, sp.gy, sp.h);
       }
 
       // =========================================================================
@@ -2138,10 +2377,19 @@
       });
 
       function onTap(clientX, clientY) {
-        if (!state.started) return;
         const { wx, wy } = screenToWorld(clientX, clientY);
         const tile = pickTileAtWorld(wx, wy);
         if (!tile) return;
+
+        if (state.placingCastle) {
+          if (tile.isWater || tile.h > 20.5) {
+            logEvent('El Castillo Real debe construirse sobre tierra firme.', 'alert');
+            return;
+          }
+          foundPlayerCastleAt(tile.gx, tile.gy, tile.h);
+          return;
+        }
+        if (!state.started) return;
 
         if (state.activeBuild) {
           placeBuilding(state.activeBuild, tile.gx, tile.gy);
@@ -2177,17 +2425,30 @@
         updateHoverAt(e.clientX, e.clientY);
       }, { passive: false });
 
+      viewport.addEventListener('contextmenu', (e) => {
+        if (state.activeBuild) {
+          e.preventDefault();
+          const cfg = BUILDINGS_CATALOG[state.activeBuild];
+          if (cfg && cfg.dirs > 1) rotateBuild();
+          else setBuildMode(null);
+        }
+      });
+
       const keysDown = new Set();
       window.addEventListener('keydown', (e) => {
         const k = e.key.toLowerCase();
         if (k === 'escape') setBuildMode(null);
+        else if (k === 'r' && state.activeBuild) rotateBuild();
         keysDown.add(k);
       });
       window.addEventListener('keyup', (e) => keysDown.delete(e.key.toLowerCase()));
       window.addEventListener('resize', resize);
 
       // Botones UI
-      document.getElementById('btn-start-game').onclick = startKingdom;
+      document.getElementById('btn-start-game').onclick = beginCastlePlacement;
+      document.getElementById('btn-start-auto').onclick = startKingdom;
+      document.getElementById('btn-auto-castle').onclick = startKingdom;
+      document.getElementById('btn-rotate-build').onclick = rotateBuild;
       document.getElementById('btn-cancel-build').onclick = () => setBuildMode(null);
       document.getElementById('btn-center').onclick = () => {
         if (!state.playerCastle) return;
@@ -2314,15 +2575,16 @@
               ctx.fillStyle = fac.banner1; ctx.fillRect(Math.round(p.x) - 3, Math.round(p.y) - 3, 6, 6);
               continue;
             }
-            const spr = getBuildingSprite(b.type, b.facId, b.styleId || 'bastion');
+            const spr = getBuildingSprite(b.type, b.facId, b.styleId || 'bastion', b.dir || 0);
             const pop = b.anim > 0 ? 1 + Math.sin(b.anim * Math.PI) * 0.18 : 1;
             ctx.save();
             ctx.translate(Math.round(p.x), Math.round(p.y));
             if (pop !== 1) ctx.scale(pop, pop);
             ctx.drawImage(spr.canvas, -spr.anchorX, -spr.anchorY);
-            if (b.type === 'castle' || b.type === 'barracks' || b.type === 'watchtower') {
-              const bh = b.type === 'castle' ? -44 : b.type === 'watchtower' ? -24 : -22;
-              drawLiveBanner(ctx, b.type === 'castle' ? -2 : 6, bh, fac, t, b.id);
+            if (b.type === 'castle' || b.type === 'barracks' || b.type === 'watchtower' || b.type === 'war_camp') {
+              const bh = b.type === 'castle' ? -44 : b.type === 'watchtower' ? -24 : b.type === 'war_camp' ? -13 : -22;
+              const bx = b.type === 'castle' ? -2 : b.type === 'war_camp' ? 0 : 6;
+              drawLiveBanner(ctx, bx, bh, fac, t, b.id);
             }
             ctx.restore();
           } else if (d.kind === 'citizen') {
@@ -2383,27 +2645,36 @@
         const pL = isoToWorld(gx, gy + 1, sampleTerrain(gx, gy + 1).h);
 
         let valid = true;
-        if (state.activeBuild) valid = canPlaceBuilding(state.activeBuild, gx, gy).ok;
+        if (state.placingCastle) valid = (!hoveredTile.isWater && hoveredTile.h <= 20.5);
+        else if (state.activeBuild) valid = canPlaceBuilding(state.activeBuild, gx, gy).ok;
         const pulse = 0.70 + Math.sin(t * 5) * 0.22;
+        const isPlacing = state.placingCastle || Boolean(state.activeBuild);
 
         ctx.beginPath();
         ctx.moveTo(pT.x, pT.y); ctx.lineTo(pR.x, pR.y); ctx.lineTo(pB.x, pB.y); ctx.lineTo(pL.x, pL.y);
         ctx.closePath();
 
-        ctx.fillStyle = state.activeBuild
+        ctx.fillStyle = isPlacing
           ? (valid ? `rgba(148, 206, 108, ${(0.32 * pulse).toFixed(2)})` : `rgba(224, 82, 72, ${(0.34 * pulse).toFixed(2)})`)
           : hoveredTile.isWater ? `rgba(176, 214, 228, ${(0.18 * pulse).toFixed(2)})` : `rgba(244, 214, 128, ${(0.22 * pulse).toFixed(2)})`;
         ctx.fill();
         ctx.lineWidth = Math.max(0.8, 1.4 / cam.zoom);
-        ctx.strokeStyle = state.activeBuild ? (valid ? '#c3f09c' : '#ff948a') : '#ffeaa6';
+        ctx.strokeStyle = isPlacing ? (valid ? '#c3f09c' : '#ff948a') : '#ffeaa6';
         ctx.stroke();
 
-        // Fantasma translúcido del edificio que vas a construir
-        if (state.activeBuild) {
+        // Fantasma translúcido del castillo o edificio que vas a construir (con su rotación actual!)
+        if (state.placingCastle) {
           const p = isoToWorld(gx + 0.5, gy + 0.5, hoveredTile.h);
-          const spr = getBuildingSprite(state.activeBuild, 'royal');
+          const spr = getBuildingSprite('castle', 'royal', state.castleStyle, 0);
           ctx.save();
-          ctx.globalAlpha = valid ? 0.76 : 0.38;
+          ctx.globalAlpha = valid ? 0.80 : 0.35;
+          ctx.drawImage(spr.canvas, Math.round(p.x) - spr.anchorX, Math.round(p.y) - spr.anchorY);
+          ctx.restore();
+        } else if (state.activeBuild) {
+          const p = isoToWorld(gx + 0.5, gy + 0.5, hoveredTile.isWater ? 0.12 : hoveredTile.h);
+          const spr = getBuildingSprite(state.activeBuild, 'royal', 'bastion', state.buildDir);
+          ctx.save();
+          ctx.globalAlpha = valid ? 0.78 : 0.38;
           ctx.drawImage(spr.canvas, Math.round(p.x) - spr.anchorX, Math.round(p.y) - spr.anchorY);
           ctx.restore();
         }
