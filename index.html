@@ -288,17 +288,55 @@
     .army-card:hover { border-color: rgba(216,181,98,0.45); }
     .army-card.selected { border-color: var(--accent); background: rgba(34, 45, 52, 0.85); }
 
-    /* ===== INDICADOR DE MODO CONSTRUCCIÓN ===== */
+    /* ===== INDICADOR SUPERIOR Y CONTROLADOR DE AJUSTE FINO AL CONSTRUIR ===== */
     #build-hint {
       position: fixed; top: 84px; left: 50%; transform: translateX(-50%);
-      z-index: 21; padding: 6px 12px; border-radius: 9px; max-width: calc(100vw - 24px);
+      z-index: 21; padding: 5px 11px; border-radius: 9px; max-width: calc(100vw - 24px);
       background: rgba(22, 32, 39, 0.94); border: 1px solid var(--accent);
       font-size: 11.5px; color: #f7e4ad; display: none; align-items: center; gap: 7px; flex-wrap: wrap; justify-content: center;
       box-shadow: 0 6px 20px rgba(0,0,0,0.38);
     }
     #build-hint.show { display: flex; }
-    .mini-btn.confirm { background: #7aa84c; color: #101812; border-color: #a6d474; font-weight: 900; }
-    .mini-btn.confirm:hover { filter: brightness(1.1); }
+
+    #place-ctrl {
+      position: fixed; bottom: 72px; left: 50%; transform: translateX(-50%);
+      z-index: 23; display: none; align-items: center; gap: 8px;
+      padding: 7px 10px; max-width: calc(100vw - 16px);
+      background: rgba(18, 27, 34, 0.96); border: 1px solid rgba(216, 181, 98, 0.62);
+      border-radius: 13px; backdrop-filter: blur(10px);
+      box-shadow: 0 12px 32px rgba(0,0,0,0.55);
+    }
+    #place-ctrl.show { display: flex; }
+    .nudge-pad {
+      display: grid; grid-template-columns: repeat(2, 34px); grid-template-rows: repeat(2, 30px);
+      gap: 4px; flex-shrink: 0;
+    }
+    .nudge-btn {
+      background: rgba(255,255,255,0.08); color: var(--text);
+      border: 1px solid rgba(216, 181, 98, 0.38); border-radius: 7px;
+      font-size: 14px; font-weight: 900; line-height: 1; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: all 0.12s ease;
+    }
+    .nudge-btn:hover, .nudge-btn:active { background: var(--accent); color: #141c21; }
+    .place-actions { display: flex; flex-direction: column; gap: 5px; }
+    .place-top-row { display: flex; align-items: center; gap: 5px; justify-content: space-between; font-size: 11.5px; }
+    .confirm-cta {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 8px 13px; border-radius: 9px; border: 1px solid #a6d474;
+      background: linear-gradient(180deg, #8ec45a, #69993c); color: #0f1711;
+      font-size: 12px; font-weight: 900; cursor: pointer; white-space: nowrap;
+      box-shadow: 0 4px 14px rgba(122, 168, 76, 0.35); transition: all 0.14s ease;
+    }
+    .confirm-cta:hover { filter: brightness(1.08); }
+    .confirm-cta.invalid {
+      background: rgba(186, 62, 54, 0.28); border-color: rgba(224, 96, 86, 0.65);
+      color: #ffb6ae; box-shadow: none; cursor: not-allowed;
+    }
+    .confirm-cta .cta-cost {
+      display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px;
+      border-radius: 5px; background: rgba(14, 22, 16, 0.24); font-family: var(--mono); font-size: 11px;
+    }
 
     /* ===== MODAL DE SELECCIÓN DE CASTILLO AL INICIAR ===== */
     #start-modal {
@@ -367,6 +405,9 @@
       #hud-bottom { bottom: 6px; padding: 5px 6px; gap: 5px; }
       .build-btn { min-width: 64px; padding: 5px 7px; }
       #army-bar { bottom: 64px; padding: 5px 8px; }
+      #place-ctrl { bottom: 64px; padding: 6px 8px; gap: 6px; }
+      .nudge-pad { grid-template-columns: repeat(2, 38px); grid-template-rows: repeat(2, 34px); }
+      .confirm-cta { padding: 8px 10px; font-size: 11.5px; }
     }
   </style>
 </head>
@@ -512,11 +553,29 @@
 
   <!-- AVISO MODO CONSTRUCCIÓN / FUNDACIÓN DE CASTILLO -->
   <div id="build-hint">
-    <span id="build-hint-text">Toca el mapa para construir</span>
-    <button class="mini-btn confirm" id="btn-confirm-build" style="display:none">✅ Construir</button>
-    <button class="mini-btn" id="btn-rotate-build" style="display:none" title="Rotar dirección (Tecla R o clic derecho)">🔄 Rotar</button>
+    <span id="build-hint-text">Toca un lugar en el mapa</span>
     <button class="mini-btn" id="btn-auto-castle" style="display:none" title="Fundar automáticamente en el valle">⚡ Auto</button>
     <button class="mini-btn" id="btn-cancel-build">✕</button>
+  </div>
+
+  <!-- CONTROLADOR DE AJUSTE FINO CON FLECHAS + CONFIRMAR CONSTRUCCIÓN Y COSTO -->
+  <div id="place-ctrl">
+    <div class="nudge-pad" aria-label="Mover construcción casilla por casilla">
+      <button class="nudge-btn" data-nudge="-1,0" title="Mover arriba-izquierda (↖)">↖</button>
+      <button class="nudge-btn" data-nudge="0,-1" title="Mover arriba-derecha (↗)">↗</button>
+      <button class="nudge-btn" data-nudge="0,1" title="Mover abajo-izquierda (↙)">↙</button>
+      <button class="nudge-btn" data-nudge="1,0" title="Mover abajo-derecha (↘)">↘</button>
+    </div>
+    <div class="place-actions">
+      <div class="place-top-row">
+        <strong id="pc-title" style="color:var(--accent)">Edificio</strong>
+        <div style="display:flex;gap:4px">
+          <button class="mini-btn" id="btn-rotate-build" style="display:none" title="Rotar (R)">🔄 Rotar</button>
+          <button class="mini-btn" id="btn-cancel-place" title="Cancelar (Esc)">✕</button>
+        </div>
+      </div>
+      <button class="confirm-cta" id="btn-confirm-build">✅ Confirmar construcción</button>
+    </div>
   </div>
 
   <!-- DOCK LATERAL DERECHO: PUEBLO Y GUERRA SEPARADOS DEL RESTO -->
@@ -2780,9 +2839,32 @@
         return '';
       }
 
+      function setPendingBuildAt(gx, gy) {
+        const s = sampleTerrain(gx + 0.5, gy + 0.5);
+        state.pendingBuildTile = { gx, gy, h: s.h, isWater: s.isWater, tier: elevToTier(s.h, s.isWater), biome: s.biome };
+        hoveredTile = state.pendingBuildTile;
+        elCoords.textContent = `${gx},${gy}`;
+        const bi = BIOMES[s.biome] || BIOMES[0];
+        if (elBiome) elBiome.textContent = `${bi.icon} ${bi.name}`;
+        refreshBuildHint();
+      }
+
+      function nudgePendingBuild(dgx, dgy) {
+        if (!state.pendingBuildTile) return;
+        const nx = state.pendingBuildTile.gx + dgx;
+        const ny = state.pendingBuildTile.gy + dgy;
+        setPendingBuildAt(nx, ny);
+        const wp = isoToWorld(nx + 0.5, ny + 0.5, state.pendingBuildTile.isWater ? 0.12 : state.pendingBuildTile.h);
+        if (Math.hypot(wp.x - cam.targetX, wp.y - cam.targetY) > 140 / Math.max(0.4, cam.zoom)) {
+          cam.targetX = wp.x; cam.targetY = wp.y;
+        }
+      }
+
       function refreshBuildHint() {
         const hint = document.getElementById('build-hint');
         const txt = document.getElementById('build-hint-text');
+        const placeCtrl = document.getElementById('place-ctrl');
+        const pcTitle = document.getElementById('pc-title');
         const btnConfirm = document.getElementById('btn-confirm-build');
         const btnRot = document.getElementById('btn-rotate-build');
         const btnAuto = document.getElementById('btn-auto-castle');
@@ -2792,32 +2874,55 @@
           const pend = state.pendingBuildTile;
           const valid = pend ? (!pend.isWater && pend.h <= 20.5) : false;
           txt.innerHTML = pend
-            ? (valid ? `👑 Fundar Castillo en <strong>(${pend.gx}, ${pend.gy})</strong>` : `⚠️ Elige tierra firme`)
-            : `👑 Toca tierra firme para fundar tu <strong>Castillo</strong>`;
-          if (btnConfirm) btnConfirm.style.display = (pend && valid) ? '' : 'none';
-          btnRot.style.display = 'none';
+            ? `👑 Ajusta con las flechas o toca otro lugar`
+            : `👑 Toca un lugar en tierra firme para ubicar tu <strong>Castillo</strong>`;
           btnAuto.style.display = '';
           btnCancel.style.display = 'none';
           hint.classList.add('show');
           viewport.classList.add('building');
+          if (placeCtrl) {
+            placeCtrl.classList.toggle('show', Boolean(pend));
+            if (pend) {
+              if (pcTitle) pcTitle.textContent = `👑 Castillo (${pend.gx}, ${pend.gy})`;
+              btnRot.style.display = 'none';
+              if (btnConfirm) {
+                btnConfirm.classList.toggle('invalid', !valid);
+                btnConfirm.innerHTML = valid
+                  ? `✅ Confirmar Castillo <span class="cta-cost">Gratis</span>`
+                  : `⚠️ Elige tierra firme`;
+              }
+            }
+          }
         } else if (state.activeBuild) {
           const cfg = BUILDINGS_CATALOG[state.activeBuild];
           const costHtml = `${cfg.wood}${svgIco('wood')}${cfg.gold ? ` ${cfg.gold}${svgIco('gold')}` : ''}`;
-          const dirTxt = cfg.dirs > 1 ? ` · <strong>${getDirLabel(state.activeBuild, state.buildDir)}</strong>` : '';
+          const dirTxt = cfg.dirs > 1 ? ` · ${getDirLabel(state.activeBuild, state.buildDir)}` : '';
           const pend = state.pendingBuildTile;
           const check = pend ? canPlaceBuilding(state.activeBuild, pend.gx, pend.gy) : null;
           txt.innerHTML = pend
-            ? (check.ok ? `<strong>${cfg.name}</strong> (${costHtml})${dirTxt}` : `⚠️ ${check.reason}`)
-            : `<strong>${cfg.name}</strong> (${costHtml})${dirTxt}`;
-          if (btnConfirm) btnConfirm.style.display = (pend && check && check.ok) ? '' : 'none';
-          btnRot.style.display = cfg.dirs > 1 ? '' : 'none';
+            ? `Mueve con las flechas y confirma <strong>${cfg.name}</strong>`
+            : `Toca un lugar en el mapa para ubicar <strong>${cfg.name}</strong>`;
           btnAuto.style.display = 'none';
           btnCancel.style.display = '';
           hint.classList.add('show');
           viewport.classList.add('building');
+          if (placeCtrl) {
+            placeCtrl.classList.toggle('show', Boolean(pend));
+            if (pend) {
+              if (pcTitle) pcTitle.textContent = `${cfg.name}${dirTxt}`;
+              btnRot.style.display = cfg.dirs > 1 ? '' : 'none';
+              if (btnConfirm) {
+                btnConfirm.classList.toggle('invalid', !(check && check.ok));
+                btnConfirm.innerHTML = (check && check.ok)
+                  ? `✅ Confirmar construcción <span class="cta-cost">${costHtml}</span>`
+                  : `⚠️ ${check ? check.reason : 'No válido'}`;
+              }
+            }
+          }
         } else {
           state.pendingBuildTile = null;
           hint.classList.remove('show');
+          if (placeCtrl) placeCtrl.classList.remove('show');
           viewport.classList.remove('building');
         }
       }
@@ -2833,9 +2938,18 @@
             logEvent('El Castillo Real debe construirse sobre tierra firme.', 'alert');
           }
         } else if (state.activeBuild) {
-          if (placeBuilding(state.activeBuild, t.gx, t.gy)) {
-            state.pendingBuildTile = null;
-            refreshBuildHint();
+          const builtType = state.activeBuild;
+          const curDir = state.buildDir;
+          if (placeBuilding(builtType, t.gx, t.gy)) {
+            if (builtType === 'wall' || builtType === 'bridge') {
+              // Avanza 1 casilla automáticamente para encadenar murallas y puentes con un toque!
+              const stepX = curDir === 1 ? 0 : 1;
+              const stepY = curDir === 1 ? 1 : 0;
+              setPendingBuildAt(t.gx + stepX, t.gy + stepY);
+            } else {
+              state.pendingBuildTile = null;
+              refreshBuildHint();
+            }
           }
         }
       }
@@ -3366,35 +3480,13 @@
         if (elBiome) elBiome.textContent = `${bi.icon} ${bi.name}`;
 
         if (state.placingCastle) {
-          if (pointerType === 'touch') {
-            if (state.pendingBuildTile && state.pendingBuildTile.gx === tile.gx && state.pendingBuildTile.gy === tile.gy) {
-              confirmPendingBuild();
-            } else {
-              state.pendingBuildTile = tile;
-              refreshBuildHint();
-            }
-            return;
-          }
-          if (tile.isWater || tile.h > 20.5) {
-            logEvent('El Castillo Real debe construirse sobre tierra firme.', 'alert');
-            return;
-          }
-          foundPlayerCastleAt(tile.gx, tile.gy, tile.h);
+          setPendingBuildAt(tile.gx, tile.gy);
           return;
         }
         if (!state.started) return;
 
         if (state.activeBuild) {
-          if (pointerType === 'touch') {
-            if (state.pendingBuildTile && state.pendingBuildTile.gx === tile.gx && state.pendingBuildTile.gy === tile.gy) {
-              confirmPendingBuild();
-            } else {
-              state.pendingBuildTile = tile;
-              refreshBuildHint();
-            }
-            return;
-          }
-          placeBuilding(state.activeBuild, tile.gx, tile.gy);
+          setPendingBuildAt(tile.gx, tile.gy);
           return;
         }
         // Si está en modo Trazar Ruta con un ejército seleccionado, añade el punto a la ruta
@@ -3464,6 +3556,8 @@
           if (state.activeBuild) setBuildMode(null);
           else if (state.routingArmy) { state.routingArmy = false; renderArmyBar(); }
           else if (state.selectedArmyId) selectArmy(null);
+        } else if (k === 'enter' && state.pendingBuildTile) {
+          confirmPendingBuild();
         } else if (k === 'r' && state.activeBuild) {
           rotateBuild();
         } else if (state.selectedArmyId && ['1','2','3','4'].includes(k)) {
@@ -3483,6 +3577,14 @@
       document.getElementById('btn-confirm-build').onclick = confirmPendingBuild;
       document.getElementById('btn-rotate-build').onclick = rotateBuild;
       document.getElementById('btn-cancel-build').onclick = () => setBuildMode(null);
+      document.getElementById('btn-cancel-place').onclick = () => {
+        if (state.placingCastle) { state.pendingBuildTile = null; refreshBuildHint(); }
+        else setBuildMode(null);
+      };
+      document.querySelectorAll('[data-nudge]').forEach(b => {
+        const [dgx, dgy] = b.dataset.nudge.split(',').map(Number);
+        b.onclick = () => nudgePendingBuild(dgx, dgy);
+      });
       document.getElementById('news-ticker').onclick = () => { state.newsOpen = !state.newsOpen; renderNewsLog(); };
       document.getElementById('btn-center').onclick = () => {
         if (!state.playerCastle) return;
@@ -3917,6 +4019,17 @@
         ctx.lineWidth = Math.max(0.8, 1.4 / cam.zoom);
         ctx.strokeStyle = isPlacing ? (valid ? '#c3f09c' : '#ff948a') : '#ffeaa6';
         ctx.stroke();
+
+        // Guías visuales sutiles en los 4 lados cuando la casilla está fijada para ajuste con flechas
+        if (state.pendingBuildTile && isPlacing) {
+          const off = 4 + Math.sin(t * 7) * 1.4;
+          const mTL = { x: (pT.x + pL.x) * 0.5 - off, y: (pT.y + pL.y) * 0.5 - off * 0.5 };
+          const mTR = { x: (pT.x + pR.x) * 0.5 + off, y: (pT.y + pR.y) * 0.5 - off * 0.5 };
+          const mBL = { x: (pB.x + pL.x) * 0.5 - off, y: (pB.y + pL.y) * 0.5 + off * 0.5 };
+          const mBR = { x: (pB.x + pR.x) * 0.5 + off, y: (pB.y + pR.y) * 0.5 + off * 0.5 };
+          ctx.fillStyle = valid ? '#d8f79e' : '#ff948a';
+          for (const m of [mTL, mTR, mBL, mBR]) ctx.fillRect(Math.round(m.x) - 1, Math.round(m.y) - 1, 3, 3);
+        }
 
         // Fantasma translúcido del castillo o edificio que vas a construir (con su rotación actual!)
         if (state.placingCastle) {
