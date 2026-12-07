@@ -1,0 +1,9 @@
+# Rust build artifacts
+engine-wasm/target/
+target/
+
+# OS & editor clutter
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log

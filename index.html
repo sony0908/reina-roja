@@ -1,0 +1,2304 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Reina Roja — Estrategia Isométrica en Mundo Infinito</title>
+  <style>
+    :root {
+      --bg: #283a46;
+      --ui-bg: rgba(18, 26, 32, 0.92);
+      --ui-panel: rgba(23, 33, 41, 0.96);
+      --border: rgba(206, 190, 148, 0.28);
+      --text: #ece5d5;
+      --muted: #9eb0b8;
+      --accent: #d8b562;
+      --crimson: #c9473e;
+      --olive: #98b569;
+      --sky: #88c2db;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: var(--bg); color: var(--text); font-family: var(--sans);
+      touch-action: none; user-select: none; -webkit-user-select: none;
+    }
+
+    #viewport {
+      display: block; width: 100vw; height: 100vh;
+      cursor: grab; image-rendering: pixelated; image-rendering: crisp-edges;
+    }
+    #viewport.dragging { cursor: grabbing; }
+    #viewport.building { cursor: crosshair; }
+
+    /* ===== BARRA SUPERIOR DE RECURSOS Y ESTADO DEL REINO ===== */
+    #hud-top {
+      position: fixed; top: 10px; left: 50%; transform: translateX(-50%);
+      z-index: 20; display: flex; flex-wrap: nowrap; align-items: center; gap: 10px;
+      padding: 7px 14px; max-width: calc(100vw - 20px); overflow-x: auto;
+      background: var(--ui-bg); border: 1px solid var(--border); border-radius: 11px;
+      backdrop-filter: blur(8px); box-shadow: 0 10px 28px rgba(0,0,0,0.42);
+      white-space: nowrap;
+    }
+    .brand {
+      font-weight: 900; font-size: 13px; letter-spacing: 0.08em;
+      text-transform: uppercase; color: var(--crimson);
+      display: flex; align-items: center; gap: 6px;
+    }
+    .brand span { color: var(--accent); }
+    .sep { width: 1px; height: 18px; background: var(--border); flex-shrink: 0; }
+    .res {
+      display: flex; align-items: baseline; gap: 5px; font-size: 12px; color: var(--muted);
+    }
+    .res strong { font-family: var(--mono); font-size: 13px; color: var(--text); }
+    .res .delta { font-family: var(--mono); font-size: 10.5px; color: var(--olive); }
+    .res .delta.neg { color: #e86b5e; }
+    .pill {
+      padding: 2px 7px; border-radius: 5px; font-family: var(--mono); font-size: 11px; font-weight: 700;
+      background: rgba(216,181,98,0.14); border: 1px solid rgba(216,181,98,0.32); color: #f2da99;
+    }
+    .pill.bad { background: rgba(201,71,62,0.22); border-color: rgba(201,71,62,0.5); color: #ffaba3; }
+    .pill.lod { background: rgba(136,194,219,0.14); border-color: rgba(136,194,219,0.32); color: var(--sky); }
+
+    .mini-btn {
+      background: rgba(255,255,255,0.06); color: var(--text);
+      border: 1px solid var(--border); border-radius: 7px;
+      padding: 4px 9px; font-size: 11.5px; font-weight: 700; cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .mini-btn:hover { background: rgba(216,181,98,0.22); border-color: var(--accent); }
+    .mini-btn.active { background: var(--accent); color: #161d22; border-color: var(--accent); }
+    .mini-btn.danger { border-color: rgba(201,71,62,0.55); color: #ffaca3; }
+    .mini-btn.danger:hover { background: rgba(201,71,62,0.3); }
+
+    /* ===== BARRA INFERIOR DE CONSTRUCCIÓN Y PANELES ===== */
+    #hud-bottom {
+      position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
+      z-index: 20; display: flex; align-items: center; gap: 7px;
+      padding: 7px 10px; max-width: calc(100vw - 20px); overflow-x: auto;
+      background: var(--ui-bg); border: 1px solid var(--border); border-radius: 12px;
+      backdrop-filter: blur(8px); box-shadow: 0 10px 28px rgba(0,0,0,0.45);
+    }
+    .build-btn {
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+      padding: 6px 10px; min-width: 78px;
+      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.10);
+      border-radius: 8px; color: var(--text); cursor: pointer; transition: all 0.14s ease;
+    }
+    .build-btn:hover { background: rgba(216,181,98,0.15); border-color: rgba(216,181,98,0.45); }
+    .build-btn.active {
+      background: rgba(216,181,98,0.26); border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+    .build-btn .b-name { font-size: 11.5px; font-weight: 800; }
+    .build-btn .b-cost { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+    .build-btn.panel-toggle { min-width: 74px; border-color: rgba(136,194,219,0.28); }
+    .build-btn.panel-toggle.active { background: rgba(136,194,219,0.22); border-color: var(--sky); box-shadow: none; }
+
+    /* ===== PANELES LATERALES FLOTANTES (POBLACIÓN, ESPIONAJE, REINOS REBELDES) ===== */
+    #side-drawer {
+      position: fixed; top: 62px; right: 14px; z-index: 25;
+      width: 340px; max-width: calc(100vw - 28px); max-height: calc(100vh - 152px);
+      overflow-y: auto; padding: 14px 16px;
+      background: var(--ui-panel); border: 1px solid var(--border); border-radius: 13px;
+      box-shadow: 0 14px 36px rgba(0,0,0,0.52); backdrop-filter: blur(10px);
+      display: none; flex-direction: column; gap: 12px;
+    }
+    #side-drawer.open { display: flex; }
+    .drawer-head {
+      display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 1px solid var(--border); padding-bottom: 8px;
+    }
+    .drawer-head h2 { font-size: 14px; font-weight: 800; color: var(--accent); letter-spacing: 0.04em; text-transform: uppercase; }
+    .close-x {
+      background: transparent; border: none; color: var(--muted); font-size: 18px;
+      cursor: pointer; line-height: 1; padding: 2px 6px;
+    }
+    .close-x:hover { color: #fff; }
+    .box {
+      background: rgba(14, 20, 25, 0.56); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 9px; padding: 10px 11px; display: flex; flex-direction: column; gap: 7px;
+    }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
+    .sub { font-size: 11px; color: var(--muted); line-height: 1.4; }
+    .bar-track {
+      width: 100%; height: 6px; border-radius: 4px; background: rgba(255,255,255,0.09); overflow: hidden;
+    }
+    .bar-fill { height: 100%; background: var(--accent); transition: width 0.25s ease; }
+    .bar-fill.red { background: var(--crimson); }
+    .bar-fill.green { background: var(--olive); }
+    .bar-fill.sky { background: var(--sky); }
+
+    .rebel-card {
+      background: rgba(15, 22, 27, 0.72); border: 1px solid rgba(255,255,255,0.10);
+      border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 7px;
+    }
+    .rebel-card.martyr { border-color: rgba(201,71,62,0.65); background: rgba(42, 18, 20, 0.72); }
+    .rebel-card.ally { border-color: rgba(152,181,105,0.6); }
+    .tag {
+      display: inline-block; padding: 2px 6px; border-radius: 4px;
+      font-family: var(--mono); font-size: 10px; font-weight: 700;
+      background: rgba(255,255,255,0.08); color: #dce3e6;
+    }
+    .tag.counter { background: rgba(201,71,62,0.22); color: #ffb2aa; border: 1px solid rgba(201,71,62,0.4); }
+    .tag.martyr { background: #7d1d1a; color: #ffe5e3; }
+    .tag.ally { background: rgba(152,181,105,0.24); color: #d7eba8; }
+
+    /* ===== CRÓNICA DE EVENTOS (TOASTS IZQUIERDA) ===== */
+    #chronicle {
+      position: fixed; left: 14px; bottom: 86px; z-index: 18;
+      width: 310px; max-width: calc(100vw - 28px);
+      display: flex; flex-direction: column; gap: 6px; pointer-events: none;
+    }
+    .event-toast {
+      padding: 7px 11px; border-radius: 8px; font-size: 11.5px; line-height: 1.35;
+      background: rgba(18, 26, 32, 0.88); border-left: 3px solid var(--accent);
+      color: var(--text); box-shadow: 0 6px 18px rgba(0,0,0,0.34);
+    }
+    .event-toast.alert { border-left-color: var(--crimson); }
+    .event-toast.good { border-left-color: var(--olive); }
+    .event-toast.spy { border-left-color: #b78ad6; }
+
+    /* ===== INDICADOR DE MODO CONSTRUCCIÓN ===== */
+    #build-hint {
+      position: fixed; top: 60px; left: 50%; transform: translateX(-50%);
+      z-index: 19; padding: 6px 14px; border-radius: 8px;
+      background: rgba(22, 32, 39, 0.92); border: 1px solid var(--accent);
+      font-size: 12px; color: #f7e4ad; display: none; align-items: center; gap: 10px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.35);
+    }
+    #build-hint.show { display: flex; }
+
+    /* ===== MODAL DE SELECCIÓN DE CASTILLO AL INICIAR ===== */
+    #start-modal {
+      position: fixed; inset: 0; z-index: 40;
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+      background: rgba(12, 18, 23, 0.72); backdrop-filter: blur(5px);
+    }
+    #start-modal.hidden { display: none; }
+    .modal-card {
+      width: 780px; max-width: 100%; max-height: 92vh; overflow-y: auto;
+      background: linear-gradient(180deg, rgba(28, 40, 48, 0.98), rgba(18, 26, 32, 0.99));
+      border: 1px solid rgba(216, 181, 98, 0.42); border-radius: 16px;
+      padding: 20px 22px; box-shadow: 0 22px 60px rgba(0,0,0,0.65);
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .modal-card h1 { font-size: 22px; font-weight: 900; color: var(--accent); letter-spacing: 0.05em; }
+    .modal-card p { font-size: 13px; color: var(--muted); line-height: 1.5; }
+    .castle-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+    }
+    @media (max-width: 680px) { .castle-grid { grid-template-columns: repeat(2, 1fr); } }
+    .castle-opt {
+      background: rgba(15, 22, 28, 0.8); border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 10px; overflow: hidden; cursor: pointer; transition: all 0.14s ease;
+      display: flex; flex-direction: column;
+    }
+    .castle-opt:hover { border-color: rgba(216,181,98,0.55); transform: translateY(-2px); }
+    .castle-opt.selected { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(216,181,98,0.35); }
+    .castle-opt canvas {
+      width: 100%; height: 112px; display: block; background: #2d3f4a;
+      image-rendering: pixelated; image-rendering: crisp-edges;
+    }
+    .castle-opt .c-lbl { padding: 7px 9px; font-size: 11.5px; font-weight: 800; color: var(--text); text-align: center; }
+    .start-cta {
+      align-self: flex-end; padding: 10px 22px; border-radius: 9px; border: none;
+      background: linear-gradient(180deg, #e0bd68, #b8913a); color: #161d22;
+      font-size: 14px; font-weight: 900; letter-spacing: 0.04em; cursor: pointer;
+      box-shadow: 0 6px 20px rgba(216,181,98,0.35);
+    }
+    .start-cta:hover { filter: brightness(1.08); }
+
+    @media (max-width: 720px) {
+      .hide-sm { display: none; }
+      #chronicle { bottom: 78px; width: 250px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- MODAL DE FUNDACIÓN: ELIGE TU CASTILLO ENTRE LOS 6 ESTILOS -->
+  <div id="start-modal">
+    <div class="modal-card">
+      <h1>👑 REINA ROJA — Funda tu Reino</h1>
+      <p>
+        Expande tu reino sobre un mundo infinito de tierras vírgenes. Cada decisión (impuestos, expansión, escasez) alimenta el descontento:
+        los ciudadanos rebeldes fundarán <strong>Reinos Rebeldes</strong> que heredan tu perfil táctico, espían tus estrategias y evolucionan contramedidas.
+        Elige la arquitectura de tu Castillo Real para comenzar:
+      </p>
+      <div class="castle-grid" id="castle-picker"></div>
+      <button class="start-cta" id="btn-start-game">Fundar Reino en el Valle</button>
+    </div>
+  </div>
+
+  <!-- BARRA SUPERIOR -->
+  <header id="hud-top">
+    <div class="brand">👑 <span>Reina Roja</span></div>
+    <span class="sep"></span>
+    <div class="res">🌾 <strong id="res-food">60</strong> <span class="delta" id="delta-food">+0</span></div>
+    <div class="res">🪵 <strong id="res-wood">80</strong> <span class="delta" id="delta-wood">+0</span></div>
+    <div class="res">🪙 <strong id="res-gold">90</strong> <span class="delta" id="delta-gold">+0</span></div>
+    <span class="sep"></span>
+    <div class="res">👥 <strong id="res-pop">6</strong></div>
+    <div class="res">😊 <span class="pill" id="res-happy">78%</span></div>
+    <span class="sep hide-sm"></span>
+    <div class="res hide-sm">Año <strong id="res-turn">1</strong></div>
+    <button class="mini-btn" id="btn-speed">1×</button>
+    <button class="mini-btn" id="btn-center" title="Centrar en tu Castillo">🏰</button>
+    <span class="sep hide-sm"></span>
+    <div class="res hide-sm"><strong id="hud-coords">0,0</strong> · <span id="hud-height">Nv.1</span> <span class="pill lod" id="hud-lod">LOD Ultra</span></div>
+  </header>
+
+  <!-- AVISO MODO CONSTRUCCIÓN -->
+  <div id="build-hint">
+    <span id="build-hint-text">Haz clic en el mapa para construir</span>
+    <button class="mini-btn" id="btn-cancel-build">Cancelar (Esc)</button>
+  </div>
+
+  <!-- PANEL LATERAL DINÁMICO -->
+  <aside id="side-drawer"></aside>
+
+  <!-- CRÓNICA DE EVENTOS -->
+  <div id="chronicle"></div>
+
+  <!-- BARRA INFERIOR DE CONSTRUCCIÓN Y SISTEMAS -->
+  <nav id="hud-bottom">
+    <button class="build-btn" data-build="farm"><span class="b-name">🌾 Granja</span><span class="b-cost">20🪵</span></button>
+    <button class="build-btn" data-build="sawmill"><span class="b-name">🪓 Aserradero</span><span class="b-cost">15🪵 10🪙</span></button>
+    <button class="build-btn" data-build="market"><span class="b-name">⚖️ Mercado</span><span class="b-cost">25🪵 25🪙</span></button>
+    <button class="build-btn" data-build="barracks"><span class="b-name">⚔️ Cuartel</span><span class="b-cost">30🪵 35🪙</span></button>
+    <button class="build-btn" data-build="watchtower"><span class="b-name">🗼 Torre</span><span class="b-cost">25🪵 20🪙</span></button>
+    <button class="build-btn" data-build="bridge"><span class="b-name">🌉 Puente</span><span class="b-cost">20🪵 15🪙</span></button>
+    <span class="sep"></span>
+    <button class="build-btn panel-toggle" data-panel="pop"><span class="b-name">👥 Pueblo</span><span class="b-cost">Trabajos</span></button>
+    <button class="build-btn panel-toggle" data-panel="spy"><span class="b-name">🕵️ Espías</span><span class="b-cost" id="badge-spies">0 listos</span></button>
+    <button class="build-btn panel-toggle" data-panel="rebels"><span class="b-name">🏴 Rebeldes</span><span class="b-cost" id="badge-rebels">0 reinos</span></button>
+  </nav>
+
+  <canvas id="viewport"></canvas>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // =========================================================================
+      // 1. CONSTANTES DEL MUNDO INFINITO MULTI-LOD + PALETAS DE FACCIÓN
+      // =========================================================================
+      const TILE_W = 24;
+      const TILE_H = 12;
+      const HALF_W = TILE_W / 2;
+      const HALF_H = TILE_H / 2;
+      const ELEV_H = 7.4;
+      const MAX_ELEV = 22.0;
+      const WORLD_SEED = 7391;
+
+      const LOD_CONFIGS = [
+        { id: 0, label: 'LOD Macro',   chunkCells: 64, sub: 1, resScale: 0.25, trees: false, micro: false, maxCache: 44 },
+        { id: 1, label: 'LOD Medio',   chunkCells: 32, sub: 2, resScale: 0.50, trees: true,  micro: false, maxCache: 52 },
+        { id: 2, label: 'LOD Ultra',   chunkCells: 16, sub: 4, resScale: 1.00, trees: true,  micro: true,  maxCache: 60 },
+        { id: 3, label: 'LOD Detalle', chunkCells: 8,  sub: 8, resScale: 2.00, trees: true,  micro: true,  maxCache: 80 },
+      ];
+      // Umbrales de zoom entre niveles con banda de fundido suave logarítmica
+      const LOD_T = [0.42, 1.15, 2.4];
+
+      const BAYER4 = [
+        [ 0,  8,  2, 10],
+        [12,  4, 14,  6],
+        [ 3, 11,  1,  9],
+        [15,  7, 13,  5],
+      ];
+
+      const FACTIONS = {
+        royal: {
+          id: 'royal', name: 'Reina Roja',
+          banner1: '#b83732', banner2: '#7d201d', trim: '#d8b562',
+          roofLight: '#b3664c', roofMid: '#8c4936', roofDark: '#592c21',
+          spireLight: '#a6413b', spireMid: '#7d2c28', spireDark: '#4d1a18',
+          stoneHi: '#ebe5d8', stoneMid: '#d4cdc0', stoneShade: '#aca598', stoneDark: '#7c766c', mortar: '#8f887d',
+          stall1: '#a83c36', stall2: '#c79a40', stall3: '#4c6d7d',
+          surcoat: '#b83732', surcoatDark: '#7d201d',
+        },
+        rebel_ochre: {
+          id: 'rebel_ochre', name: 'Facción Ocre',
+          banner1: '#cc9a39', banner2: '#8c641f', trim: '#e6d39c',
+          roofLight: '#a68c4c', roofMid: '#7d6734', roofDark: '#4f401f',
+          spireLight: '#738252', spireMid: '#515e38', spireDark: '#333b23',
+          stoneHi: '#e3dac8', stoneMid: '#c7bda8', stoneShade: '#9e9582', stoneDark: '#70695b', mortar: '#857d6e',
+          stall1: '#bf8f34', stall2: '#627847', stall3: '#8f6b47',
+          surcoat: '#c49438', surcoatDark: '#85601e',
+        },
+        rebel_slate: {
+          id: 'rebel_slate', name: 'Facción Pizarra',
+          banner1: '#497894', banner2: '#2d4e63', trim: '#c7d8e0',
+          roofLight: '#5c7c8f', roofMid: '#415c6e', roofDark: '#273a47',
+          spireLight: '#4d6f85', spireMid: '#355063', spireDark: '#1f3240',
+          stoneHi: '#dde2e3', stoneMid: '#c2c8ca', stoneShade: '#989fa3', stoneDark: '#6c7378', mortar: '#82898e',
+          stall1: '#45718c', stall2: '#7a8f7b', stall3: '#9e8859',
+          surcoat: '#46748f', surcoatDark: '#2a4a5e',
+        },
+        rebel_moss: {
+          id: 'rebel_moss', name: 'Facción Musgo',
+          banner1: '#5d824b', banner2: '#39522d', trim: '#d4c98e',
+          roofLight: '#6b8252', roofMid: '#4e613a', roofDark: '#313d24',
+          spireLight: '#8c6e46', spireMid: '#664f31', spireDark: '#40311d',
+          stoneHi: '#e0dcd0', stoneMid: '#c4bfb2', stoneShade: '#999488', stoneDark: '#6b675f', mortar: '#807c72',
+          stall1: '#5b7d48', stall2: '#b38d42', stall3: '#5c6e73',
+          surcoat: '#5d824b', surcoatDark: '#37522b',
+        },
+        martyr: {
+          id: 'martyr', name: 'Mártires',
+          banner1: '#232022', banner2: '#9c2320', trim: '#c45b3e',
+          roofLight: '#594240', roofMid: '#3d2c2b', roofDark: '#241919',
+          spireLight: '#6b2826', spireMid: '#471918', spireDark: '#290d0d',
+          stoneHi: '#9e9691', stoneMid: '#78716d', stoneShade: '#544f4c', stoneDark: '#363230', mortar: '#443f3d',
+          stall1: '#3b2424', stall2: '#7a2c26', stall3: '#4a4644',
+          surcoat: '#362324', surcoatDark: '#8c221e',
+        },
+      };
+
+      const REBEL_PALETTE_KEYS = ['rebel_ochre', 'rebel_slate', 'rebel_moss'];
+      const CASTLE_STYLES = [
+        { id: 'bastion',        name: 'Bastión Amurallado' },
+        { id: 'alpine',         name: 'Alcázar Alpino' },
+        { id: 'neuschwanstein', name: 'Ciudadela del Arco' },
+        { id: 'crown',          name: 'Palacio de la Corona' },
+        { id: 'fairytale',      name: 'Palacio de Cuento' },
+        { id: 'highland',       name: 'Fortaleza de Sierra' },
+      ];
+
+      const BUILDINGS_CATALOG = {
+        farm:       { name: 'Granja',      wood: 20, gold: 0,  waterOnly: false, maxH: 7.5,  axis: { eco: 12, mil: 0,  def: 0,  exp: 6 },  slots: 2, prod: { food: 4.5 } },
+        sawmill:    { name: 'Aserradero',  wood: 15, gold: 10, waterOnly: false, maxH: 13.0, axis: { eco: 10, mil: 0,  def: 0,  exp: 6 },  slots: 2, prod: { wood: 4.0 } },
+        market:     { name: 'Mercado',     wood: 25, gold: 25, waterOnly: false, maxH: 9.0,  axis: { eco: 14, mil: 0,  def: 0,  exp: 8 },  slots: 2, prod: { gold: 5.0 } },
+        barracks:   { name: 'Cuartel',     wood: 30, gold: 35, waterOnly: false, maxH: 12.0, axis: { eco: 0,  mil: 18, def: 4,  exp: 8 },  slots: 0, prod: {} },
+        watchtower: { name: 'Torre Vigía', wood: 25, gold: 20, waterOnly: false, maxH: 18.0, axis: { eco: 0,  mil: 4,  def: 18, exp: 5 },  slots: 0, prod: {} },
+        bridge:     { name: 'Puente',      wood: 20, gold: 15, waterOnly: true,  maxH: 1.0,  axis: { eco: 2,  mil: 0,  def: 2,  exp: 6 },  slots: 0, prod: {} },
+      };
+
+      const RAMPS = {
+        ocean:      [[40,58,70],[51,73,87],[64,88,102],[80,105,118],[100,124,135],[124,146,154]],
+        wetCoast:   [[66,65,57],[84,82,71],[103,99,86],[122,117,101],[141,136,118]],
+        sand:       [[116,110,91],[139,132,109],[161,153,128],[181,173,146],[199,191,165]],
+        ochreField: [[121,104,56],[146,128,69],[173,154,84],[198,180,101],[217,200,122],[230,215,145]],
+        amberField: [[112,88,52],[136,109,63],[161,132,76],[185,156,92],[205,178,112]],
+        olive:      [[54,67,45],[69,85,55],[86,104,67],[107,124,81],[128,143,98],[148,161,115]],
+        highland:   [[38,49,36],[50,63,45],[64,78,55],[81,94,68],[99,110,82]],
+        cliff:      [[40,35,30],[54,47,40],[70,61,51],[88,77,65],[109,96,81],[129,115,98]],
+        peak:       [[64,62,57],[84,81,75],[107,103,95],[132,128,118],[158,154,143],[184,180,169]],
+      };
+
+      const TREE_PALETTES = [
+        { out: [24,31,25], dark: [36,48,35], mid: [52,69,47], hi: [75,94,62] },
+        { out: [31,38,28], dark: [52,65,43], mid: [76,92,59], hi: [108,124,79] },
+        { out: [54,44,24], dark: [122,95,42], mid: [176,141,56], hi: [216,184,86] },
+        { out: [56,32,24], dark: [116,59,41], mid: [158,86,52], hi: [194,120,70] },
+      ];
+
+      // =========================================================================
+      // 2. RUIDO PROCEDURAL INFINITO (TIERRAS VÍRGENES)
+      // =========================================================================
+      function hash2D(ix, iy, seed = WORLD_SEED) {
+        let n = Math.imul(ix | 0, 374761393) + Math.imul(iy | 0, 668265263) + Math.imul(seed | 0, 1442695041);
+        n = Math.imul(n ^ (n >>> 13), 1274126177);
+        return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+      }
+
+      function smoothNoise(x, y, seed = WORLD_SEED) {
+        const ix = Math.floor(x), iy = Math.floor(y);
+        const fx = x - ix, fy = y - iy;
+        const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+        const a = hash2D(ix, iy, seed), b = hash2D(ix + 1, iy, seed);
+        const c = hash2D(ix, iy + 1, seed), d = hash2D(ix + 1, iy + 1, seed);
+        return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+      }
+
+      function fbm(x, y, seed = WORLD_SEED, octaves = 4) {
+        let val = 0, amp = 0.5, freq = 1, norm = 0;
+        for (let i = 0; i < octaves; i++) {
+          val += smoothNoise(x * freq, y * freq, seed + i * 97) * amp;
+          norm += amp; amp *= 0.5; freq *= 2.03;
+        }
+        return val / norm;
+      }
+
+      function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+      function smoothstep(a, b, x) { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
+
+      function pickRamp(ramp, v, px, py) {
+        const clamped = clamp(v, 0, 0.999);
+        const scaled = clamped * (ramp.length - 1);
+        const lo = Math.floor(scaled), frac = scaled - lo;
+        const bx = ((px & 3) + 4) & 3, by = ((py & 3) + 4) & 3;
+        return ramp[frac > (BAYER4[by][bx] + 0.5) / 16 ? Math.min(ramp.length - 1, lo + 1) : lo];
+      }
+
+      function elevToTier(h, isWater) {
+        if (isWater || h <= 0.05) return 0;
+        if (h < 3.8) return 1;
+        if (h < 8.6) return 2;
+        if (h < 14.0) return 3;
+        return 4;
+      }
+
+      function sampleTerrain(gx, gy) {
+        const wx = gx + (fbm(gx * 0.016, gy * 0.016, WORLD_SEED + 31, 3) - 0.5) * 32.0;
+        const wy = gy + (fbm(gx * 0.016, gy * 0.016, WORLD_SEED + 73, 3) - 0.5) * 32.0;
+        const contMacro = fbm(wx * 0.0082, wy * 0.0082, WORLD_SEED + 101, 4);
+        const contMid = fbm(wx * 0.022, wy * 0.022, WORLD_SEED + 157, 3);
+        const contFine = smoothNoise(gx * 0.065, gy * 0.065, WORLD_SEED + 193);
+        const landRaw = contMacro * 0.68 + contMid * 0.24 + contFine * 0.08;
+
+        const rwx = gx + (fbm(gx * 0.024, gy * 0.024, WORLD_SEED + 349, 2) - 0.5) * 20.0;
+        const rwy = gy + (fbm(gx * 0.024, gy * 0.024, WORLD_SEED + 389, 2) - 0.5) * 20.0;
+        const riverField = Math.abs(fbm(rwx * 0.0125, rwy * 0.0125, WORLD_SEED + 431, 3) - 0.5);
+        const riverWidth = 0.026 + smoothstep(0.46, 0.34, landRaw) * 0.024;
+        const riverCarve = smoothstep(riverWidth * 2.4, 0.0, riverField) * smoothstep(0.68, 0.44, landRaw);
+
+        const landMask = (landRaw - 0.425) - riverCarve * 0.24;
+        if (landMask <= 0) {
+          return {
+            isWater: true, h: 0, depth: clamp(-landMask * 4.2, 0.05, 1.0),
+            shoreDist: -landMask * 22, moisture: fbm(gx * 0.028, gy * 0.028, WORLD_SEED + 409, 3),
+            meadowNoise: 0.5, forestMask: 0,
+          };
+        }
+
+        const inland = landMask * 28.0;
+        const mtnMask = smoothstep(0.44, 0.75, fbm(wx * 0.0105, wy * 0.0105, WORLD_SEED + 521, 3));
+        const r1 = Math.pow(clamp(1 - Math.abs(fbm(wx * 0.036, wy * 0.036, WORLD_SEED + 211, 3) * 2 - 1), 0, 1), 1.65);
+        const r2 = Math.pow(clamp(1 - Math.abs(fbm(gx * 0.088, gy * 0.088, WORLD_SEED + 263, 2) * 2 - 1), 0, 1), 1.55);
+        const hills = fbm(wx * 0.026, wy * 0.026, WORLD_SEED + 283, 3);
+        const canyon = Math.pow(Math.abs(fbm(wx * 0.038, wy * 0.038, WORLD_SEED + 317, 3) * 2 - 1), 0.72);
+
+        let elev = 0.55 + hills * 3.8 + smoothstep(0.0, 4.5, inland) * 1.4;
+        elev += mtnMask * (5.8 + r1 * 12.6 + r2 * 3.2 - (1 - canyon) * 3.4);
+        elev += (1 - mtnMask) * (r1 * 2.4 + r2 * 0.9);
+
+        const inlandFactor = smoothstep(0.6, 2.8, inland);
+        if (elev > 1.3) elev += Math.sin(elev * 1.12) * 0.34 * inlandFactor;
+
+        const cliffFactor = smoothstep(0.45, 0.66, smoothNoise(gx * 0.045, gy * 0.045, WORLD_SEED + 503));
+        const shoreRamp = smoothstep(0.0, 2.4, inland);
+        elev *= (0.28 + 0.72 * (shoreRamp * (1 - cliffFactor) + (0.48 + 0.52 * shoreRamp) * cliffFactor));
+
+        return {
+          isWater: false, h: clamp(elev, 0.25, MAX_ELEV), depth: 0, shoreDist: inland,
+          moisture: fbm(gx * 0.028, gy * 0.028, WORLD_SEED + 409, 3),
+          meadowNoise: fbm(wx * 0.042, wy * 0.042, WORLD_SEED + 601, 3),
+          forestMask: fbm(gx * 0.052, gy * 0.052, WORLD_SEED + 1511, 3),
+        };
+      }
+
+      function isoToWorld(gx, gy, h = 0) {
+        return { x: (gx - gy) * HALF_W, y: (gx + gy) * HALF_H - h * ELEV_H };
+      }
+
+      // =========================================================================
+      // 3. MOTOR DE CHUNKS MULTI-LOD + ESPUMA COSTERA ENMASCARADA
+      // =========================================================================
+      const lodCaches = LOD_CONFIGS.map(() => new Map());
+      let frameTick = 0;
+
+      function chunkKey(cx, cy) { return `${cx},${cy}`; }
+      // Plan continuo de LOD: 'base' se dibuja opaco y 'base+1' se funde encima con 'alpha'.
+      // 'prefetch' pre-hornea niveles vecinos justo antes de entrar en la banda de transición.
+      function lodPlan(z) {
+        const last = LOD_CONFIGS.length - 1, lnLo = Math.log(0.78), lnHi = Math.log(1.28);
+        let f = 0;
+        for (let i = 0; i < LOD_T.length; i++) {
+          const t = clamp((Math.log(z / LOD_T[i]) - lnLo) / (lnHi - lnLo), 0, 1);
+          f += t * t * (3 - 2 * t);
+        }
+        let base = Math.min(last, Math.floor(f + 1e-6)), alpha = base >= last ? 0 : f - base;
+        if (alpha < 0.01) alpha = 0;
+        else if (alpha > 0.99) { base = Math.min(last, base + 1); alpha = 0; }
+        const want = new Set();
+        for (let i = 0; i < LOD_T.length; i++) if (z >= LOD_T[i] * 0.7 && z <= LOD_T[i] * 1.45) { want.add(i); want.add(i + 1); }
+        const prefetch = [...want].filter(l => l !== base && !(alpha > 0 && l === base + 1));
+        return { base, alpha, prefetch };
+      }
+
+      function bakeChunk(lodId, cx, cy) {
+        const cfg = LOD_CONFIGS[lodId];
+        const S = cfg.chunkCells, SUB = cfg.sub, res = cfg.resScale, N = S * SUB;
+        const gx0 = cx * S, gy0 = cy * S;
+        const topWX = (gx0 - gy0) * HALF_W, topWY = (gx0 + gy0) * HALF_H;
+
+        const padX = Math.ceil(10 / res);
+        const padTop = Math.ceil(MAX_ELEV * ELEV_H + 22 / res);
+        const padBot = Math.ceil(48 / res);
+        const minWX = topWX - S * HALF_W - padX, minWY = topWY - padTop;
+        const worldW = 2 * S * HALF_W + padX * 2, worldH = 2 * S * HALF_H + padTop + padBot;
+        const bufW = Math.round(worldW * res), bufH = Math.round(worldH * res);
+
+        const canvas = document.createElement('canvas');
+        canvas.width = bufW; canvas.height = bufH;
+        const cctx = canvas.getContext('2d');
+        const img = cctx.createImageData(bufW, bufH);
+        const data = img.data;
+
+        const stride = N + 2;
+        const hArr = new Float32Array(stride * stride), wArr = new Uint8Array(stride * stride);
+        const dArr = new Float32Array(stride * stride), inArr = new Float32Array(stride * stride);
+        const mArr = new Float32Array(stride * stride), mdwArr = new Float32Array(stride * stride);
+        const forArr = new Float32Array(stride * stride);
+
+        for (let ly = -1; ly <= N; ly++) {
+          const gy = gy0 + (ly + 0.5) / SUB, rowOff = (ly + 1) * stride;
+          for (let lx = -1; lx <= N; lx++) {
+            const gx = gx0 + (lx + 0.5) / SUB, s = sampleTerrain(gx, gy), i = rowOff + (lx + 1);
+            hArr[i] = s.h; wArr[i] = s.isWater ? 1 : 0; dArr[i] = s.depth;
+            inArr[i] = s.shoreDist; mArr[i] = s.moisture; mdwArr[i] = s.meadowNoise; forArr[i] = s.forestMask;
+          }
+        }
+
+        const foamTag = new Int32Array(bufW * bufH);
+        foamTag.fill(-1);
+        const foamMeta = [];
+
+        function setPx(px, py, r, g, b, alpha = 1, tag = -1) {
+          px |= 0; py |= 0;
+          if (px < 0 || py < 0 || px >= bufW || py >= bufH) return;
+          const idxPx = py * bufW + px, o = idxPx << 2;
+          if (alpha >= 0.999) {
+            data[o] = r; data[o+1] = g; data[o+2] = b; data[o+3] = 255;
+            foamTag[idxPx] = tag;
+          } else if (alpha > 0) {
+            if (data[o+3] === 0) {
+              data[o] = r; data[o+1] = g; data[o+2] = b; data[o+3] = (alpha * 255) | 0;
+            } else {
+              const inv = 1 - alpha;
+              data[o] = (r * alpha + data[o] * inv) | 0;
+              data[o+1] = (g * alpha + data[o+1] * inv) | 0;
+              data[o+2] = (b * alpha + data[o+2] * inv) | 0;
+              data[o+3] = 255;
+            }
+            if (alpha >= 0.5 && tag < 0) foamTag[idxPx] = -1;
+          }
+        }
+
+        function stampTree(pxC, pyC, palIdx, size, seed) {
+          const pal = TREE_PALETTES[palIdx], rad = (size === 2 ? 4 : size === 1 ? 3 : 2) * (res >= 2 ? 2 : 1);
+          for (let dy = -1; dy <= 2; dy++) for (let dx = 0; dx <= rad + 2; dx++)
+            if (Math.hypot((dx - 1.2) / (rad + 1), dy / 1.7) <= 1) setPx(pxC + dx, pyC + dy, 22, 29, 26, 0.30);
+          setPx(pxC, pyC, 48, 37, 29);
+          if (rad >= 3) setPx(pxC, pyC - 1, 64, 50, 38);
+          const topCy = pyC - rad - 1;
+          for (let dy = -rad - 1; dy <= rad; dy++) for (let dx = -rad - 1; dx <= rad + 1; dx++) {
+            const d = Math.hypot(dx / (rad + 0.35), (dy * 1.15) / (rad + 0.2)) + (hash2D(pxC + dx, pyC + dy, seed) - 0.5) * 0.34;
+            if (d <= 1.02) {
+              const c = d > 0.80 ? pal.out : (-dx * 0.55 - dy * 0.72) > 1.25 ? pal.hi : (-dx * 0.55 - dy * 0.72) > -0.35 ? pal.mid : pal.dark;
+              setPx(pxC + dx, topCy + dy, c[0], c[1], c[2]);
+            }
+          }
+        }
+
+        function stampBoulder(pxC, pyC, big) {
+          setPx(pxC-1, pyC+1, 30,32,30, 0.36); setPx(pxC, pyC+1, 30,32,30, 0.40); setPx(pxC+1, pyC+1, 30,32,30, 0.36);
+          setPx(pxC-1, pyC, 114,110,100); setPx(pxC, pyC, 94,90,82); setPx(pxC+1, pyC, 68,65,60);
+          setPx(pxC-1, pyC-1, 148,144,132); setPx(pxC, pyC-1, 126,122,112);
+          if (big) { setPx(pxC, pyC-2, 158,154,142); setPx(pxC+1, pyC-1, 98,94,86); }
+        }
+
+        const stampHalfW = 3, stampRows = 4, elevPxScale = ELEV_H * res, foliage = [], treeStep = Math.max(1, SUB >> 1);
+
+        for (let d = 0; d <= (N - 1) * 2; d++) {
+          const lxMin = Math.max(0, d - (N - 1)), lxMax = Math.min(N - 1, d);
+          for (let lx = lxMin; lx <= lxMax; lx++) {
+            const ly = d - lx, i = (ly + 1) * stride + (lx + 1);
+            const gx = gx0 + (lx + 0.5) / SUB, gy = gy0 + (ly + 0.5) / SUB;
+            const h = hArr[i], wx = (gx - gy) * HALF_W, wy = (gx + gy) * HALF_H - h * ELEV_H;
+            const bx = Math.round((wx - minWX) * res), by = Math.round((wy - minWY) * res);
+            const gpx = Math.round(wx * res), gpy = Math.round(wy * res);
+            const vSeedX = gx0 * SUB + lx, vSeedY = gy0 * SUB + ly;
+
+            if (wArr[i]) {
+              const depth = dArr[i], shoreDist = inArr[i];
+              const cloud = fbm(gx * 0.045, gy * 0.045, WORLD_SEED + 811, 2);
+              const cloudBoost = cloud > 0.56 ? (cloud - 0.56) * 0.48 : 0;
+              const wave = (smoothNoise(gx * 0.65, gy * 0.65, WORLD_SEED + 211) - 0.5) * 0.07;
+              const maxBack = Math.max(hArr[i - 1], hArr[i - stride]);
+              const coastShadow = maxBack > 0 ? Math.min(0.32, maxBack * 0.06) : 0;
+              const foamThresh = lodId === 0 ? 0.38 : 0.34;
+              const foamRand = hash2D(vSeedX, vSeedY, WORLD_SEED + 909);
+              const waterCol = pickRamp(RAMPS.ocean, clamp((1 - depth) * 0.72 + wave + cloudBoost - coastShadow, 0.03, 0.98), gpx, gpy);
+              let tagId = -1;
+              if (shoreDist < foamThresh || (shoreDist < foamThresh * 1.9 && foamRand > 0.66)) {
+                tagId = (foamMeta.length / 3) | 0;
+                foamMeta.push(clamp(shoreDist / (foamThresh * 1.9), 0, 1), smoothNoise(gx * 0.16, gy * 0.16, WORLD_SEED + 1013) * 6.283, foamRand);
+              }
+              for (let dy = 0; dy < stampRows; dy++) {
+                const span = (dy === 0 || dy === stampRows - 1) ? 1 : stampHalfW;
+                for (let rx = -span; rx <= span; rx++) setPx(bx + rx, by + dy, waterCol[0], waterCol[1], waterCol[2], 1, tagId);
+              }
+              continue;
+            }
+
+            const hL = hArr[i - 1], hR = hArr[i + 1], hU = hArr[i - stride], hD = hArr[i + stride];
+            const dhdx = (hR - hL) * (SUB * 0.5), dhdy = (hD - hU) * (SUB * 0.5);
+            const slope = Math.hypot(dhdx, dhdy), curv = (h - (hL + hR + hU + hD) * 0.25) * (SUB * 0.72);
+            const gxN = dhdx * 1.5, gyN = dhdy * 1.5, invLen = 1 / Math.hypot(gxN, gyN, 1);
+            const ndotl = (-gxN * -0.76 - gyN * 0.34 + 0.55) * invLen;
+            const valleyAO = clamp(Math.max(0, Math.max(hL, hU) - h) * 0.14, 0, 0.30);
+            const shade = clamp(0.14 + ndotl * 0.84 + curv * 0.28 + (hash2D(vSeedX, vSeedY, WORLD_SEED + 613) - 0.5) * 0.12 - valleyAO, 0.12, 0.99);
+
+            const inland = inArr[i], moist = mArr[i], meadow = mdwArr[i], fMask = forArr[i];
+            const bNoise = (smoothNoise(gx * 0.28, gy * 0.28, WORLD_SEED + 401) - 0.5) * 1.3;
+            const hEff = h + bNoise;
+
+            let ramp;
+            if (inland < 0.65 && h < 1.4) ramp = RAMPS.wetCoast;
+            else if (slope > 2.15 && h > 2.4) ramp = RAMPS.cliff;
+            else if (hEff < 2.0 && inland < 2.2) ramp = RAMPS.sand;
+            else if (hEff < 5.5 && slope < 1.35) {
+              const dm = meadow + (0.5 - moist) * 0.35 + bNoise * 0.08;
+              ramp = dm > 0.60 ? RAMPS.ochreField : dm > 0.50 ? RAMPS.amberField : RAMPS.olive;
+            } else if (hEff < 9.5) ramp = (moist < 0.35 && meadow > 0.56 && slope < 1.2) ? RAMPS.amberField : RAMPS.olive;
+            else if (hEff < 14.5) ramp = RAMPS.highland;
+            else ramp = RAMPS.peak;
+
+            let topCol;
+            if (lodId === 0 && h >= 3.2 && h <= 14.0 && fMask > 0.49 && slope < 1.55) {
+              const cn = fbm(gx * 0.18, gy * 0.18, WORLD_SEED + 1721, 2), cr = hash2D(vSeedX, vSeedY, WORLD_SEED + 1789);
+              topCol = (cn > 0.60 && cr > 0.52) ? (cr > 0.80 ? [154,84,52] : [178,144,60]) : pickRamp(RAMPS.highland, clamp(shade * 0.86, 0.08, 0.88), gpx, gpy);
+            } else {
+              topCol = pickRamp(ramp, clamp(shade, 0.04, 0.98), gpx, gpy);
+            }
+
+            for (let dy = 0; dy < stampRows; dy++) {
+              const span = (dy === 0 || dy === stampRows - 1) ? 1 : stampHalfW;
+              for (let rx = -span; rx <= span; rx++) setPx(bx + rx, by + dy, topCol[0], topCol[1], topCol[2]);
+            }
+
+            if (cfg.micro && slope < 1.25 && h >= 1.2 && h < 11.5) {
+              const dr = hash2D(vSeedX, vSeedY, WORLD_SEED + 1237);
+              if (dr > 0.935) { setPx(bx, by + 1, 44,56,36); setPx(bx + 1, by, 134,146,94); }
+              else if (dr < 0.022 && h < 6.5) {
+                const fl = dr < 0.008 ? [196,102,74] : dr < 0.015 ? [226,214,174] : [220,176,78];
+                setPx(bx, by + 1, fl[0], fl[1], fl[2]);
+              }
+            }
+
+            const minFrontH = Math.min(hR, hD);
+            const dropPx = clamp(Math.ceil((h - minFrontH) * elevPxScale) + 2, 2, Math.max(10, Math.round(42 * res)));
+            const isCliffWall = dropPx >= Math.max(3, Math.round(6 * res)) || slope > 1.48;
+            const wallRamp = isCliffWall ? RAMPS.cliff : ramp;
+            const overhangPx = (isCliffWall && h < 15.5 && lodId >= 1) ? (lodId >= 3 ? 3 : lodId === 2 ? 2 : 1) : 0;
+
+            for (let dy = stampRows - 1; dy < stampRows - 1 + dropPx; dy++) {
+              const py = by + dy, wallY = dy - (stampRows - 1), fracWall = wallY / Math.max(1, dropPx);
+              if (wallY < overhangPx) {
+                const lipL = pickRamp(ramp, clamp(shade * 0.72 - 0.08, 0.04, 0.85), gpx - 1, gpy + dy);
+                const lipR = pickRamp(ramp, clamp(shade * 0.44 - 0.10, 0.02, 0.72), gpx + 1, gpy + dy);
+                for (let rx = -stampHalfW; rx < 0; rx++) setPx(bx + rx, py, lipL[0], lipL[1], lipL[2]);
+                for (let rx = 0; rx <= stampHalfW; rx++) setPx(bx + rx, py, lipR[0], lipR[1], lipR[2]);
+                continue;
+              }
+              const band = Math.floor((h * elevPxScale - dy) * (0.42 / Math.max(0.5, res)));
+              const strata = (band & 3) === 0 ? -0.17 : (band & 3) === 2 ? 0.09 : -0.02;
+              const crevice = (lodId >= 2 && hash2D(vSeedX, band, WORLD_SEED + 777) > 0.83) ? -0.15 : 0;
+              const ao = (wallY < overhangPx + 2 ? 0.13 : 0) + (fracWall > 0.68 ? ((fracWall - 0.68) / 0.32) * 0.28 : 0);
+              const lCol = pickRamp(wallRamp, clamp(shade * 0.68 + strata + crevice - ao, 0.06, 0.94), gpx - 2, gpy + dy);
+              const rCol = pickRamp(wallRamp, clamp(shade * 0.39 + strata + crevice - ao, 0.03, 0.82), gpx + 2, gpy + dy);
+              for (let rx = -stampHalfW; rx < 0; rx++) setPx(bx + rx, py, lCol[0], lCol[1], lCol[2]);
+              for (let rx = 0; rx <= stampHalfW; rx++) setPx(bx + rx, py, rCol[0], rCol[1], rCol[2]);
+            }
+
+            // Coordenadas de malla fija de 0.5 celdas para que árboles/rocas NO salten durante el fundido entre LODs!
+            if (cfg.trees && slope < 1.50 && (vSeedX % treeStep === 0) && (vSeedY % treeStep === 0)) {
+              const tKeyX = Math.floor(gx * 2), tKeyY = Math.floor(gy * 2);
+              const tr = hash2D(tKeyX, tKeyY, WORLD_SEED + 1609);
+              const isFor = (h >= 3.2 && h <= 14.2 && fMask > 0.46) || (h >= 1.6 && h < 3.5 && fMask > 0.56);
+              const cut = lodId >= 2 ? (h > 6.5 ? 0.56 : 0.70) : (h > 6.5 ? 0.66 : 0.78);
+              if (isFor && tr > cut) {
+                const cn = fbm(gx * 0.22, gy * 0.22, WORLD_SEED + 1721, 2), cr = hash2D(tKeyX, tKeyY, WORLD_SEED + 1789);
+                const palIdx = h > 9.6 ? (cr > 0.82 ? 1 : 0) : (cn > 0.60 && cr > 0.32) ? (cr > 0.78 ? 3 : 2) : (cr > 0.42 ? 1 : 0);
+                const size = lodId === 1 ? (tr > 0.86 ? 1 : 0) : (h > 11.5 ? 0 : (tr > 0.84 ? 2 : 1));
+                foliage.push({ kind: 'tree', x: bx, y: by + 1, palIdx, size, seed: tKeyX * 31 + tKeyY * 17 });
+              } else if (lodId >= 2 && ((h >= 13.4 && tr > 0.86) || (inland < 1.3 && h > 0.6 && tr > 0.92))) {
+                foliage.push({ kind: 'rock', x: bx, y: by + 1, big: h >= 13.4 && tr > 0.94 });
+              }
+            }
+          }
+        }
+
+        for (let f = 0; f < foliage.length; f++) {
+          const it = foliage[f];
+          if (it.kind === 'tree') stampTree(it.x, it.y, it.palIdx, it.size, it.seed);
+          else stampBoulder(it.x, it.y, it.big);
+        }
+        cctx.putImageData(img, 0, 0);
+
+        const foamSpans = [];
+        const ps = 1 / res;
+        for (let py = 0; py < bufH; py++) {
+          const rowOff = py * bufW;
+          let px = 0;
+          while (px < bufW) {
+            const tag = foamTag[rowOff + px];
+            if (tag < 0) { px++; continue; }
+            const startX = px;
+            while (px < bufW && foamTag[rowOff + px] === tag) px++;
+            const mIdx = tag * 3;
+            foamSpans.push(minWX + startX * ps, minWY + py * ps, (px - startX) * ps, foamMeta[mIdx], foamMeta[mIdx + 1], foamMeta[mIdx + 2]);
+          }
+        }
+        return { lodId, cx, cy, canvas, minWX, minWY, worldW, worldH, foamSpans: new Float32Array(foamSpans), lastUsed: frameTick, born: simTime };
+      }
+
+      function pruneCache(lodId) {
+        const cache = lodCaches[lodId], limit = LOD_CONFIGS[lodId].maxCache;
+        if (cache.size <= limit) return;
+        const entries = [...cache.entries()].sort((a, b) => a[1].lastUsed - b[1].lastUsed);
+        for (let i = 0; i < cache.size - limit; i++) cache.delete(entries[i][0]);
+      }
+
+      function getVisibleChunkBounds(lodId, viewMinWX, viewMaxWX, viewMinWY, viewMaxWY) {
+        const S = LOD_CONFIGS[lodId].chunkCells, extraBot = MAX_ELEV * ELEV_H + 36;
+        const corners = [[viewMinWX, viewMinWY - 24], [viewMaxWX, viewMinWY - 24], [viewMinWX, viewMaxWY + extraBot], [viewMaxWX, viewMaxWY + extraBot]];
+        let minCx = Infinity, maxCx = -Infinity, minCy = Infinity, maxCy = -Infinity;
+        for (const [wx, wy] of corners) {
+          const gx = (wx / HALF_W + wy / HALF_H) * 0.5, gy = (wy / HALF_H - wx / HALF_W) * 0.5;
+          minCx = Math.min(minCx, Math.floor(gx / S)); maxCx = Math.max(maxCx, Math.floor(gx / S));
+          minCy = Math.min(minCy, Math.floor(gy / S)); maxCy = Math.max(maxCy, Math.floor(gy / S));
+        }
+        return { minCx, maxCx, minCy, maxCy };
+      }
+
+      // =========================================================================
+      // 4. SPRITES PIXEL ART TEXTURIZADOS (CASTILLOS, EDIFICIOS Y UNIDADES)
+      //    Pre-cacheados en offscreen canvases por (tipo, estilo, facción) -> 60 FPS!
+      // =========================================================================
+      const spriteCache = new Map();
+
+      function spx(ctx, x, y, w, h, col) {
+        ctx.fillStyle = col;
+        ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+      }
+
+      function fillIsoDiamond(ctx, cx, topY, hw, hh, col) {
+        ctx.fillStyle = col; cx = Math.round(cx); topY = Math.round(topY);
+        for (let dy = 0; dy < hh * 2; dy++) {
+          const half = dy < hh ? Math.round(((dy + 0.5) / hh) * hw) : Math.round(((hh * 2 - 0.5 - dy) / hh) * hw);
+          if (half > 0) ctx.fillRect(cx - half, topY + dy, half * 2, 1);
+        }
+      }
+
+      function fillStoneWall(ctx, x, y, w, h, fac, shaded = false) {
+        x |= 0; y |= 0; w |= 0; h |= 0;
+        const cHi = shaded ? fac.stoneMid : fac.stoneHi, cMid = shaded ? fac.stoneShade : fac.stoneMid;
+        const cLow = shaded ? fac.stoneDark : fac.stoneShade, cMort = shaded ? fac.stoneDark : fac.mortar;
+        for (let ry = 0; ry < h; ry++) {
+          const br = Math.floor(ry / 3), hj = (ry % 3 === 2), rs = (br & 1) ? 2 : 0, nb = ry >= h - 3;
+          for (let rx = 0; rx < w; rx++) {
+            const bx = rx + rs, hv = hash2D(x + rx, y + ry, 101), bh = hash2D(Math.floor(bx / 5) + x, br + y, 211);
+            let col = (hj && hv > 0.25) || ((bx % 5 === 4) && !hj && hv > 0.35) ? cMort : bh > 0.72 ? cHi : bh < 0.28 ? cLow : cMid;
+            if (nb) {
+              if (ry === h - 1 || hv > 0.45) col = shaded ? '#32302d' : fac.stoneDark;
+              if (ry >= h - 2 && hv > 0.76) col = shaded ? '#3c4a33' : '#566644';
+            }
+            if (!shaded && rx === 0 && !nb && hv > 0.3) col = cHi;
+            ctx.fillStyle = col; ctx.fillRect(x + rx, y + ry, 1, 1);
+          }
+        }
+      }
+
+      function fillTimberWall(ctx, x, y, w, h, fac, shaded = false, allWood = false) {
+        x |= 0; y |= 0; w |= 0; h |= 0;
+        const bCol = shaded ? '#3a2a1d' : '#573f2b', bHi = shaded ? '#4d3927' : '#735439';
+        const pHi = shaded ? fac.stoneShade : fac.stoneHi, pMid = shaded ? fac.stoneDark : fac.stoneMid;
+        for (let ry = 0; ry < h; ry++) for (let rx = 0; rx < w; rx++) {
+          const n = hash2D(x + rx, y + ry, 307);
+          if (allWood) {
+            ctx.fillStyle = (ry % 3 === 2) ? '#332418' : (ry >= h - 2 && n > 0.4) ? '#2e2016' : n > 0.6 ? bHi : bCol;
+          } else if (ry >= h - 3) {
+            ctx.fillStyle = n > 0.5 ? fac.stoneShade : fac.stoneDark;
+          } else if (ry === 0 || ry === h - 4 || rx === 0 || rx === w - 1 || rx % 6 === 0) {
+            ctx.fillStyle = n > 0.65 ? bHi : bCol;
+          } else {
+            ctx.fillStyle = n > 0.68 ? pHi : n < 0.25 ? fac.stoneShade : pMid;
+          }
+          ctx.fillRect(x + rx, y + ry, 1, 1);
+        }
+      }
+
+      function fillTiledRoof(ctx, x, baseY, w, sideW, roofH, cLight, cMid, cDark) {
+        x |= 0; baseY |= 0;
+        for (let ry = 0; ry < roofH; ry++) {
+          const inset = Math.round((ry / Math.max(1, roofH)) * Math.min(5, sideW * 0.6)), py = baseY - ry;
+          const fs = x - 1 + inset, fw = w - inset + 2, tr = ry % 2;
+          for (let rx = 0; rx < fw; rx++) {
+            const gx = fs + rx, n = hash2D(gx, py, 409), se = ((rx + tr * 2) % 3 === 0);
+            ctx.fillStyle = ry === roofH - 1 ? cLight : ry === 0 ? cDark : (se && tr === 1) ? cDark : n > 0.72 ? cLight : n < 0.22 ? cDark : cMid;
+            ctx.fillRect(gx, py, 1, 1);
+          }
+          const sl = Math.max(1, sideW - inset);
+          for (let rx = 0; rx < sl; rx++) {
+            const gx = x + w + 1 + rx, n = hash2D(gx, py, 433);
+            ctx.fillStyle = (ry % 2 === 1 && rx % 2 === 0) || n < 0.35 ? '#2b1e19' : cDark;
+            ctx.fillRect(gx, py, 1, 1);
+          }
+        }
+        spx(ctx, x + 2, baseY - roofH, Math.max(2, w + sideW - 5), 1, '#242222');
+      }
+
+      function drawRoundTower(ctx, cx, baseY, r, height, spireH, fac, opts = {}) {
+        cx |= 0; baseY |= 0; r = Math.max(2, r | 0);
+        ctx.fillStyle = 'rgba(18,24,26,0.28)'; ctx.fillRect(cx + r - 1, baseY - height + 4, 3, height - 2);
+        for (let dy = 0; dy < height; dy++) {
+          const py = baseY - dy, rs = ((Math.floor(dy / 3)) & 1) ? 2 : 0;
+          for (let dx = -r; dx <= r; dx++) {
+            const nx = dx / Math.max(1, r), n = hash2D(cx + dx, py, 521);
+            const j = (dy % 3 === 2 && n > 0.35) || (((dx + r + rs) % 4 === 3) && n > 0.5);
+            let col = (dx === -r || dx === r) ? '#232629' : nx < -0.28 ? (j ? fac.stoneMid : fac.stoneHi)
+              : nx < 0.25 ? (j ? fac.mortar : (n > 0.72 ? fac.stoneHi : fac.stoneMid))
+              : nx < 0.68 ? (j ? fac.stoneDark : fac.stoneShade) : fac.stoneDark;
+            if (dy < 2 && Math.abs(dx) < r && n > 0.5) col = fac.stoneDark;
+            ctx.fillStyle = col; ctx.fillRect(cx + dx, py, 1, 1);
+          }
+        }
+        const slits = opts.slits ?? 2;
+        for (let s = 0; s < slits; s++) {
+          const wy = baseY - Math.round(height * (0.30 + s * (0.50 / Math.max(1, slits))));
+          spx(ctx, cx - (r >= 4 ? 1 : 0), wy, 1, 3, '#1a1e24');
+          if (opts.warm && s === 0) spx(ctx, cx - (r >= 4 ? 1 : 0), wy + 1, 1, 1, '#e6b152');
+          if (r >= 4) spx(ctx, cx + 2, wy + 1, 1, 2, '#1a1e24');
+        }
+        const galY = baseY - height, gr = r + 1;
+        spx(ctx, cx - gr, galY - 3, gr * 2 + 1, 3, '#1f2329');
+        spx(ctx, cx - gr, galY - 4, gr * 2 + 1, 1, fac.banner1);
+        spx(ctx, cx - gr, galY, gr * 2 + 1, 1, fac.stoneShade);
+        for (let dx = -gr + 1; dx <= gr - 1; dx += 2) spx(ctx, cx + dx, galY - 3, 1, 2, dx <= 0 ? fac.stoneHi : fac.stoneShade);
+
+        if (spireH > 0) {
+          const spBase = galY - 4;
+          for (let sy = 0; sy < spireH; sy++) {
+            const t = sy / Math.max(1, spireH - 1);
+            const curR = sy >= spireH - 2 ? 0 : Math.max(0, Math.round((gr + 0.4) * Math.pow(1 - t, 0.92)));
+            const py = spBase - sy;
+            for (let dx = -curR; dx <= curR; dx++) {
+              const nx = curR > 0 ? dx / curR : 0, n = hash2D(cx + dx, py, 659);
+              const sh = (sy % 2 === 0 && ((dx + sy) & 1) === 0);
+              ctx.fillStyle = (curR > 1 && Math.abs(dx) === curR) ? '#1e1b20'
+                : nx < -0.22 ? (sh ? fac.spireMid : fac.spireLight)
+                : nx < 0.35 ? (sh ? fac.spireDark : (n > 0.68 ? fac.spireLight : fac.spireMid))
+                : (sh ? '#1e1a20' : fac.spireDark);
+              ctx.fillRect(cx + dx, py, 1, 1);
+            }
+          }
+          spx(ctx, cx, spBase - spireH - 1, 1, 3, fac.trim);
+        } else {
+          for (let dx = -gr + 1; dx <= gr - 1; dx += 2) spx(ctx, cx + dx, galY - 5, 1, 2, dx < 1 ? fac.stoneHi : fac.stoneShade);
+        }
+      }
+
+      function drawGableWing(ctx, x, baseY, w, h, gableH, sideW, fac, opts = {}) {
+        x |= 0; baseY |= 0;
+        const rL = opts.roofLight || fac.roofLight, rM = opts.roofMid || fac.roofMid, rD = opts.roofDark || fac.roofDark;
+        spx(ctx, x - 1, baseY - h, w + sideW + 2, h + 1, '#232629');
+        fillStoneWall(ctx, x, baseY - h, w, h, fac, false);
+        fillStoneWall(ctx, x + w, baseY - h, sideW, h, fac, true);
+        spx(ctx, x + w, baseY - h, 1, h, '#3a3835');
+        for (let gy = 0; gy < gableH; gy++) {
+          const inset = Math.floor((gy / Math.max(1, gableH)) * (w * 0.5));
+          const span = Math.max(2, w - inset * 2), py = baseY - h - gy;
+          for (let sx = 0; sx < sideW; sx++) {
+            const gx = x + w - inset + sx, n = hash2D(gx, py, 677);
+            spx(ctx, gx, py, 1, 1, gy === gableH - 1 ? rL : ((gx + gy) & 1) === 0 ? rM : n > 0.6 ? rL : rD);
+          }
+          const fx = x + inset;
+          spx(ctx, fx - 1, py, 1, 1, '#232629'); spx(ctx, fx + span, py, 1, 1, '#232629');
+          for (let rx = 0; rx < span; rx++) {
+            const n = hash2D(fx + rx, py, 683);
+            spx(ctx, fx + rx, py, 1, 1, n > 0.65 ? fac.stoneHi : n < 0.25 ? fac.stoneShade : fac.stoneMid);
+          }
+          spx(ctx, fx - 1, py - 1, 1, 1, rD); spx(ctx, fx + span, py - 1, 1, 1, rD);
+        }
+        spx(ctx, x + (w >> 1), baseY - h - gableH - 1, 1, 2, fac.trim);
+        for (let r = 0; r < (opts.windowRows ?? 2); r++) {
+          const wy = baseY - h + 2 + r * 4;
+          if (wy + 2 >= baseY - 2) continue;
+          for (let wx = x + 2; wx <= x + w - 3; wx += 3) {
+            spx(ctx, wx, wy, 1, 2, '#1c2026');
+            if (opts.warm && ((wx + r) % 2 === 0)) spx(ctx, wx, wy + 1, 1, 1, '#e6b152');
+          }
+        }
+        if (opts.door) {
+          const dx = x + (w >> 1) - 2;
+          spx(ctx, dx, baseY - 5, 4, 5, '#1e1b1a'); spx(ctx, dx + 1, baseY - 4, 2, 4, '#593d29');
+        }
+      }
+
+      function drawTexturedBlock(ctx, x, y, w, h, roofH, fac, opts = {}) {
+        x |= 0; y |= 0;
+        const sideW = opts.sideW ?? Math.max(4, Math.round(w * 0.34));
+        ctx.fillStyle = 'rgba(18,24,26,0.28)'; ctx.fillRect(x + 2, y + 1, w + sideW + 2, 3);
+        spx(ctx, x - 1, y - h - 1, w + sideW + 2, h + 2, '#242526');
+        if (opts.style === 'timber' || opts.style === 'wood') {
+          fillTimberWall(ctx, x, y - h, w, h, fac, false, opts.style === 'wood');
+          fillTimberWall(ctx, x + w, y - h, sideW, h, fac, true, opts.style === 'wood');
+        } else {
+          fillStoneWall(ctx, x, y - h, w, h, fac, false);
+          fillStoneWall(ctx, x + w, y - h, sideW, h, fac, true);
+        }
+        spx(ctx, x + w, y - h, 1, h, '#3a3835');
+        if (opts.battlements) {
+          const topY = y - h - 3;
+          spx(ctx, x - 1, topY + 2, w + sideW + 2, 2, '#242526');
+          spx(ctx, x, topY + 1, w, 2, fac.stoneMid); spx(ctx, x + w, topY + 1, sideW, 2, fac.stoneShade);
+          for (let bx = 0; bx < w; bx += 3) spx(ctx, x + bx, topY - 1, 2, 2, fac.stoneHi);
+        } else if (roofH > 0) {
+          fillTiledRoof(ctx, x, y - h, w, sideW, roofH, opts.roofLight || fac.roofLight, opts.roofMid || fac.roofMid, opts.roofDark || fac.roofDark);
+        }
+        if (opts.windows) {
+          for (let r = 0; r < (opts.windowRows || 1); r++) {
+            const wy = y - h + 3 + r * 5;
+            if (wy + 2 >= y - 3) continue;
+            for (let wx = x + 3; wx <= x + w - 4; wx += 4) {
+              spx(ctx, wx, wy, 2, 3, '#1f2326');
+              if (opts.warm) spx(ctx, wx, wy + 1, 1, 2, '#e3a646');
+            }
+          }
+        }
+        if (opts.door) {
+          const dx = x + (w >> 1) - 2;
+          spx(ctx, dx - 1, y - 6, 6, 6, fac.stoneDark);
+          spx(ctx, dx, y - 5, 4, 5, '#261e19'); spx(ctx, dx + 1, y - 4, 2, 4, '#4f3928');
+        }
+      }
+
+      // Renderiza cualquiera de los 6 castillos en un canvas cacheado (cx, cy = ancla de suelo)
+      function drawCastleOnCtx(ctx, cx, cy, styleId, fac) {
+        fillIsoDiamond(ctx, cx, cy - 16, 36, 17, 'rgba(20, 26, 26, 0.25)');
+        fillIsoDiamond(ctx, cx, cy - 15, 32, 15, '#999285');
+        if (styleId === 'bastion') {
+          drawRoundTower(ctx, cx - 2, cy - 8, 6, 22, 14, fac, { slits: 2, warm: true });
+          drawRoundTower(ctx, cx + 19, cy - 2, 4, 18, 11, fac, { slits: 2 });
+          drawTexturedBlock(ctx, cx - 16, cy + 7, 25, 14, 7, fac, { windows: true, windowRows: 2, warm: true, sideW: 8 });
+          drawRoundTower(ctx, cx - 28, cy + 7, 5, 18, 10, fac, { slits: 2, warm: true });
+          fillStoneWall(ctx, cx - 22, cy - 3, 10, 4, fac, false);
+          fillStoneWall(ctx, cx - 22, cy + 8, 44, 6, fac, false);
+          drawTexturedBlock(ctx, cx - 6, cy + 14, 12, 9, 0, fac, { battlements: true, sideW: 4 });
+          spx(ctx, cx - 3, cy + 8, 6, 6, '#1d1c1c');
+          drawRoundTower(ctx, cx - 8, cy + 14, 3, 12, 6, fac, { slits: 1, warm: true });
+          drawRoundTower(ctx, cx + 9, cy + 14, 3, 12, 6, fac, { slits: 1, warm: true });
+          drawRoundTower(ctx, cx + 25, cy + 10, 4, 14, 8, fac, { slits: 1 });
+        } else if (styleId === 'alpine') {
+          drawRoundTower(ctx, cx + 15, cy + 8, 5, 29, 15, fac, { slits: 3, warm: true });
+          drawRoundTower(ctx, cx - 2, cy - 11, 3, 9, 10, fac, { slits: 1 });
+          drawGableWing(ctx, cx - 22, cy + 8, 16, 14, 10, 11, fac, { windowRows: 2, warm: true });
+          drawGableWing(ctx, cx - 7, cy + 12, 14, 12, 8, 8, fac, { windowRows: 2, warm: true, door: true, roofLight: fac.spireLight, roofMid: fac.spireMid, roofDark: fac.spireDark });
+        } else if (styleId === 'neuschwanstein') {
+          drawRoundTower(ctx, cx - 5, cy - 6, 4, 22, 16, fac, { slits: 2 });
+          drawRoundTower(ctx, cx - 19, cy - 1, 3, 15, 10, fac, { slits: 1 });
+          drawRoundTower(ctx, cx + 16, cy + 4, 3, 19, 11, fac, { slits: 2, warm: true });
+          drawTexturedBlock(ctx, cx - 27, cy + 8, 19, 14, 6, fac, { windows: true, windowRows: 2, warm: true, sideW: 6, roofLight: fac.spireLight, roofMid: fac.spireMid, roofDark: fac.spireDark });
+          drawGableWing(ctx, cx - 4, cy + 6, 14, 17, 9, 6, fac, { windowRows: 3, warm: true, roofLight: fac.spireLight, roofMid: fac.spireMid, roofDark: fac.spireDark });
+          fillStoneWall(ctx, cx - 9, cy + 2, 22, 14, fac, false);
+          spx(ctx, cx - 3, cy + 6, 9, 10, '#171d26'); spx(ctx, cx - 2, cy + 4, 7, 2, '#171d26');
+          drawRoundTower(ctx, cx - 9, cy + 13, 3, 13, 9, fac, { slits: 1, warm: true });
+          drawRoundTower(ctx, cx + 13, cy + 15, 3, 11, 8, fac, { slits: 1 });
+        } else if (styleId === 'crown') {
+          drawRoundTower(ctx, cx + 3, cy - 8, 4, 24, 15, fac, { slits: 2, warm: true });
+          drawRoundTower(ctx, cx - 9, cy - 4, 3, 13, 9, fac, { slits: 1 });
+          drawRoundTower(ctx, cx + 16, cy + 6, 4, 22, 12, fac, { slits: 2, warm: true });
+          drawTexturedBlock(ctx, cx - 19, cy + 7, 23, 12, 7, fac, { windows: true, windowRows: 2, warm: true, sideW: 7 });
+          drawGableWing(ctx, cx + 5, cy + 10, 11, 13, 7, 6, fac, { windowRows: 2, warm: true, roofLight: fac.spireLight, roofMid: fac.spireMid, roofDark: fac.spireDark });
+          fillStoneWall(ctx, cx - 15, cy + 5, 16, 11, fac, false);
+          spx(ctx, cx - 15, cy + 4, 16, 1, fac.banner1);
+          spx(ctx, cx - 10, cy + 9, 7, 7, '#1e1917'); spx(ctx, cx - 9, cy + 10, 5, 6, '#69452e');
+          drawRoundTower(ctx, cx - 17, cy + 15, 4, 19, 11, fac, { slits: 2, warm: true });
+          drawRoundTower(ctx, cx + 1, cy + 16, 4, 18, 11, fac, { slits: 2, warm: true });
+        } else if (styleId === 'fairytale') {
+          drawRoundTower(ctx, cx - 4, cy - 8, 5, 23, 16, fac, { slits: 2, warm: true });
+          drawRoundTower(ctx, cx - 15, cy + 1, 3, 15, 10, fac, { slits: 1 });
+          drawRoundTower(ctx, cx - 25, cy + 10, 3, 15, 10, fac, { slits: 2, warm: true });
+          drawRoundTower(ctx, cx + 15, cy + 2, 4, 19, 12, fac, { slits: 2, warm: true });
+          drawTexturedBlock(ctx, cx - 23, cy + 12, 22, 11, 5, fac, { windows: true, warm: true, sideW: 5, roofLight: fac.spireLight, roofMid: fac.spireMid, roofDark: fac.spireDark });
+          drawGableWing(ctx, cx + 1, cy + 13, 13, 16, 8, 5, fac, { windowRows: 2, warm: true, door: true, roofLight: fac.spireLight, roofMid: fac.spireMid, roofDark: fac.spireDark });
+          drawTexturedBlock(ctx, cx + 13, cy + 16, 11, 8, 4, fac, { windows: true, warm: true, sideW: 4, roofLight: fac.spireLight, roofMid: fac.spireMid, roofDark: fac.spireDark });
+          drawRoundTower(ctx, cx + 13, cy + 17, 3, 11, 8, fac, { slits: 1, warm: true });
+          drawRoundTower(ctx, cx + 25, cy + 16, 3, 13, 9, fac, { slits: 1 });
+        } else {
+          // highland (Ref 1)
+          fillStoneWall(ctx, cx - 20, cy + 4, 40, 7, fac, false);
+          drawTexturedBlock(ctx, cx - 21, cy + 10, 13, 19, 6, fac, { windows: true, windowRows: 3, warm: true, sideW: 6 });
+          drawTexturedBlock(ctx, cx - 2, cy + 12, 14, 14, 5, fac, { windows: true, windowRows: 2, warm: true, door: true, sideW: 5 });
+          drawTexturedBlock(ctx, cx + 15, cy + 13, 9, 11, 4, fac, { windows: true, sideW: 4 });
+          drawTexturedBlock(ctx, cx - 27, cy + 12, 7, 8, 3, fac, { windows: true, sideW: 3 });
+        }
+      }
+
+      // Devuelve el sprite pre-horneado para cualquier edificio/castillo y facción (0 costo por frame!)
+      function getBuildingSprite(type, facId, styleId = 'bastion') {
+        const key = `${type}:${facId}:${styleId}`;
+        if (spriteCache.has(key)) return spriteCache.get(key);
+        const fac = FACTIONS[facId] || FACTIONS.royal;
+        const isCastle = type === 'castle';
+        const isFarm = type === 'farm';
+        const w = isCastle ? 96 : isFarm ? 84 : 68;
+        const h = isCastle ? 86 : isFarm ? 56 : 56;
+        const anchorX = w >> 1;
+        const anchorY = isCastle ? 62 : isFarm ? 32 : 38;
+
+        const cv = document.createElement('canvas');
+        cv.width = w; cv.height = h;
+        const sctx = cv.getContext('2d');
+
+        if (isCastle) {
+          drawCastleOnCtx(sctx, anchorX, anchorY, styleId, fac);
+        } else if (type === 'farm') {
+          // Cuadrículas de cultivo doradas + caminos de tierra + casa de campo con entramado
+          const drawCrop = (pxC, pyTop, hw, hh, kind, seed) => {
+            fillIsoDiamond(sctx, pxC, pyTop - 1, hw + 1, hh + 1, '#4b5c3a');
+            for (let dy = 0; dy < hh * 2; dy++) {
+              const half = dy < hh ? Math.round(((dy + 0.5) / hh) * hw) : Math.round(((hh * 2 - 0.5 - dy) / hh) * hw);
+              for (let rx = -half; rx < half; rx++) {
+                const x = pxC + rx, y = pyTop + dy;
+                const light = (-rx / Math.max(1, hw)) * 0.45 + ((hh - dy) / Math.max(1, hh)) * 0.35;
+                const fur = ((rx + dy * 2) & 3), n = hash2D(x, y, seed);
+                sctx.fillStyle = kind === 'wheat'
+                  ? (fur === 0 ? '#a88f3e' : light > 0.2 || n > 0.78 ? '#ebd788' : '#cfb863')
+                  : (fur === 0 ? '#8c6936' : light > 0.18 || n > 0.75 ? '#d4ad61' : '#b89048');
+                sctx.fillRect(x, y, 1, 1);
+              }
+            }
+          };
+          drawCrop(anchorX - 18, anchorY - 4, 13, 6, 'amber', 11);
+          drawCrop(anchorX - 2,  anchorY + 4, 13, 6, 'wheat', 23);
+          drawCrop(anchorX - 18, anchorY + 8, 12, 6, 'wheat', 37);
+          // Camino continuo de tierra hasta la casa
+          for (let s = 0; s <= 24; s++) {
+            const rx = Math.round(anchorX - 24 + s * 1.4), ry = Math.round(anchorY + 6 - s * 0.2);
+            spx(sctx, rx - 1, ry - 1, 3, 2, s % 2 === 0 ? '#d9d1bd' : '#bfb7a1');
+          }
+          drawTexturedBlock(sctx, anchorX + 4, anchorY + 2, 15, 9, 6, fac, { style: 'timber', windows: true, warm: true, door: true, sideW: 6 });
+          spx(sctx, anchorX + 23, anchorY, 4, 3, '#cfa953');
+        } else if (type === 'sawmill') {
+          fillIsoDiamond(sctx, anchorX, anchorY - 7, 22, 10, '#8f7d60');
+          drawTexturedBlock(sctx, anchorX - 10, anchorY + 2, 17, 10, 6, fac, { style: 'wood', windows: true, warm: true, door: true, sideW: 6 });
+          for (let k = 0; k < 3; k++) {
+            spx(sctx, anchorX + 12 + k * 3, anchorY + 3 - (k === 2 ? 2 : 0), 3, 2, '#694a2f');
+            spx(sctx, anchorX + 12 + k * 3, anchorY + 3 - (k === 2 ? 2 : 0), 1, 1, '#dfc08c');
+          }
+          spx(sctx, anchorX - 12, anchorY + 7, 10, 2, '#7d593a');
+          spx(sctx, anchorX - 8, anchorY + 4, 2, 5, '#cfd9de');
+        } else if (type === 'market') {
+          fillIsoDiamond(sctx, anchorX, anchorY - 10, 24, 11, '#968f80');
+          fillIsoDiamond(sctx, anchorX, anchorY - 9, 21, 9, '#b8b09e');
+          const stall = (sx, sy, c1, c2) => {
+            spx(sctx, sx - 5, sy - 5, 1, 7, '#4e3928'); spx(sctx, sx + 4, sy - 5, 1, 7, '#4e3928');
+            spx(sctx, sx - 5, sy - 1, 10, 3, '#7d5c3b');
+            for (let dx = -6; dx <= 4; dx += 2) spx(sctx, sx + dx, sy - 8, 2, 4, ((dx + 6) / 2) % 2 === 0 ? c1 : c2);
+          };
+          stall(anchorX - 9, anchorY - 1, fac.stall1, '#e3d8c1');
+          stall(anchorX + 9, anchorY - 1, fac.stall2, '#e6dec9');
+          stall(anchorX,     anchorY + 6, fac.stall3, '#dfe4e0');
+        } else if (type === 'barracks') {
+          fillIsoDiamond(sctx, anchorX, anchorY - 8, 23, 11, '#9c927d');
+          drawTexturedBlock(sctx, anchorX - 14, anchorY + 3, 19, 11, 6, fac, { windows: true, warm: true, door: true, sideW: 7 });
+          drawRoundTower(sctx, anchorX + 12, anchorY + 3, 4, 16, 8, fac, { slits: 2 });
+          spx(sctx, anchorX - 10, anchorY + 8, 2, 4, '#b59c62');
+          spx(sctx, anchorX + 2, anchorY + 8, 6, 1, '#4a3625');
+        } else if (type === 'watchtower') {
+          fillIsoDiamond(sctx, anchorX, anchorY - 6, 16, 8, '#8a857b');
+          drawTexturedBlock(sctx, anchorX - 7, anchorY + 4, 11, 7, 0, fac, { door: true, sideW: 4 });
+          drawRoundTower(sctx, anchorX, anchorY - 1, 5, 20, 0, fac, { slits: 3, warm: true });
+          spx(sctx, anchorX - 1, anchorY - 24, 3, 2, '#e07a32');
+        } else if (type === 'bridge') {
+          // Puente de piedra arqueado con tajamares y faroles
+          for (let s = -16; s <= 16; s++) {
+            const bx = anchorX + s, by = anchorY + Math.round(s * 0.48);
+            const arch = Math.abs(s) < 7 ? Math.round(Math.sqrt(49 - s * s) * 0.75) : 0;
+            const wb = 8 - arch;
+            for (let wy = 0; wy < wb; wy++) spx(sctx, bx, by + wy, 1, 1, wy === wb - 1 && arch > 0 ? fac.stoneHi : fac.stoneShade);
+            spx(sctx, bx, by - 5, 1, 5, (s & 1) ? '#d6cfc0' : '#bab2a2');
+            spx(sctx, bx, by - 7, 1, 2, fac.stoneHi);
+            spx(sctx, bx, by - 1, 1, 2, fac.stoneMid);
+          }
+          // Tajamares y faroles
+          for (const p of [-11, 11]) {
+            const pxC = anchorX + p, pyC = anchorY + Math.round(p * 0.48);
+            spx(sctx, pxC - 2, pyC + 1, 5, 8, fac.stoneMid);
+            spx(sctx, pxC - 3, pyC + 8, 7, 1, '#dae6e4');
+            spx(sctx, pxC, pyC - 11, 1, 4, '#2c2927');
+            spx(sctx, pxC, pyC - 12, 1, 2, '#f7d469');
+          }
+        }
+
+        const out = { canvas: cv, w, h, anchorX, anchorY };
+        spriteCache.set(key, out);
+        return out;
+      }
+
+      // Dibuja un banderín vivo ondeando sobre castillos / cuarteles / torres
+      function drawLiveBanner(ctx, x, y, fac, t, phase = 0) {
+        const w1 = Math.round(Math.sin(t * 5.2 + phase) * 0.9);
+        const w2 = Math.round(Math.sin(t * 5.2 + phase - 1.1) * 1.1);
+        ctx.fillStyle = '#2e2722'; ctx.fillRect(x, y - 7, 1, 7);
+        ctx.fillStyle = fac.banner1; ctx.fillRect(x + 1, y - 7, 2, 3);
+        ctx.fillStyle = fac.banner2; ctx.fillRect(x + 3, y - 7 + w1, 2, 3);
+        ctx.fillStyle = fac.banner1; ctx.fillRect(x + 5, y - 7 + w2, 2, 2);
+      }
+
+      // =========================================================================
+      // 5. ESTADO DE SIMULACIÓN DE REINA ROJA (TODAS LAS MECÁNICAS DEL GDD)
+      // =========================================================================
+      const REBEL_NAMES = [
+        'Ducado de Ceniza', 'Marca del Ocaso', 'Liga del Brezal', 'Condado de Espina',
+        'Hermandad del Roble', 'Bastión de Bruma', 'Señorío de Zarza', 'Orden del Hierro',
+      ];
+      const CITIZEN_NAMES = ['Aldo','Berta','Ciro','Dalia','Erico','Freya','Gael','Hilda','Ivar','Juno','Kael','Lina','Milo','Nora','Otto','Pía'];
+      const COUNTERMEASURES = {
+        mil: { id: 'lancers',     name: 'Lanceros Antimontados',  desc: 'Reduce -35% la eficacia de ataques militares directos.' },
+        eco: { id: 'guerrilla',   name: 'Emboscadas de Guerrilla', desc: 'Asaltan tus suministros y reducen tu comercio.' },
+        spy: { id: 'counterspy',  name: 'Red de Contraespías',     desc: 'Reduce a la mitad la probabilidad de infiltración.' },
+        def: { id: 'sappers',     name: 'Zapadores de Asedio',     desc: 'Anulan parte de tu bonificación defensiva.' },
+      };
+
+      const state = {
+        started: false,
+        castleStyle: 'bastion',
+        turn: 1,
+        speed: 1,
+        tickAccum: 0,
+        food: 60, wood: 85, gold: 95,
+        netFood: 0, netWood: 0, netGold: 0,
+        taxLevel: 1,         // 0=Bajos, 1=Medios, 2=Altos
+        spyBudgetPct: 10,    // 0..30% del oro dedicado a espionaje
+        spiesReady: 0,
+        spiesTraining: [],   // { ticksLeft }
+        playerCastle: null,  // { gx, gy, h, styleId }
+        buildings: [],       // { id, owner:'player'|rebelId, type, gx, gy, h, facId, styleId?, anim }
+        citizens: [],        // { id, name, job, happiness, gx, gy, targetGx, targetGy, workBuildingId }
+        rebels: [],          // { id, name, facId, castleStyle, gx, gy, h, relation, martyr, allied, profile, pressure, countermeasures[], strength, spied, buildings[] }
+        agents: [],          // Unidades visibles viajando: fleeing_rebel | spy | army | counter_patrol
+        playerProfile: { eco: 10, mil: 5, def: 5, exp: 10 },
+        spyActions: 0,
+        activeBuild: null,   // null | 'farm' | 'sawmill' | ...
+        activePanel: null,   // null | 'pop' | 'spy' | 'rebels'
+        selectedRebelId: null,
+        nextId: 1,
+      };
+
+      function logEvent(msg, tone = '') {
+        const el = document.getElementById('chronicle');
+        const div = document.createElement('div');
+        div.className = `event-toast ${tone}`;
+        div.textContent = msg;
+        el.prepend(div);
+        while (el.children.length > 5) el.lastChild.remove();
+        setTimeout(() => { if (div.parentNode) div.remove(); }, 9500);
+      }
+
+      // Buscar un valle bonito con agua cercana para el Castillo Inicial
+      function findScenicSpawn() {
+        for (let r = 0; r < 45; r++) {
+          for (let a = 0; a < 14; a++) {
+            const gx = Math.round(Math.cos(a * 0.45) * r * 3);
+            const gy = Math.round(Math.sin(a * 0.45) * r * 3);
+            const s = sampleTerrain(gx + 0.5, gy + 0.5);
+            if (!s.isWater && s.h > 2.0 && s.h < 5.5 && s.shoreDist > 2.2) {
+              return { gx, gy, h: s.h };
+            }
+          }
+        }
+        return { gx: 0, gy: 0, h: 2.5 };
+      }
+
+      function isCellOccupied(gx, gy, minDist = 1.6) {
+        for (const b of state.buildings) {
+          if (Math.hypot(b.gx - gx, b.gy - gy) < minDist) return true;
+        }
+        return false;
+      }
+
+      function canPlaceBuilding(type, gx, gy) {
+        const cfg = BUILDINGS_CATALOG[type];
+        if (!cfg) return { ok: false, reason: 'Inválido' };
+        if (state.wood < cfg.wood || state.gold < cfg.gold) return { ok: false, reason: 'Recursos insuficientes' };
+        const s = sampleTerrain(gx + 0.5, gy + 0.5);
+        if (cfg.waterOnly) {
+          if (!s.isWater) return { ok: false, reason: 'Solo sobre ríos o costas' };
+          if (s.shoreDist > 4.5) return { ok: false, reason: 'Demasiado profundo' };
+        } else {
+          if (s.isWater) return { ok: false, reason: 'No construible en agua' };
+          if (s.h > cfg.maxH) return { ok: false, reason: 'Terreno demasiado escarpado' };
+        }
+        if (isCellOccupied(gx, gy, type === 'bridge' ? 1.1 : 2.1)) return { ok: false, reason: 'Espacio ocupado' };
+        return { ok: true, h: s.h };
+      }
+
+      function spawnCitizen(job = 'idle') {
+        const c = state.playerCastle;
+        const cit = {
+          id: state.nextId++,
+          name: CITIZEN_NAMES[state.nextId % CITIZEN_NAMES.length],
+          job,
+          happiness: 76 + Math.floor(Math.random() * 14),
+          gx: c.gx + (Math.random() - 0.5) * 3,
+          gy: c.gy + (Math.random() - 0.5) * 3,
+          targetGx: c.gx,
+          targetGy: c.gy,
+          workBuildingId: null,
+        };
+        state.citizens.push(cit);
+        return cit;
+      }
+
+      function autoAssignJobs() {
+        const jobTypes = ['farm', 'sawmill', 'market'];
+        for (const jt of jobTypes) {
+          const cap = state.buildings.filter(b => b.owner === 'player' && b.type === jt).length * BUILDINGS_CATALOG[jt].slots;
+          let cur = state.citizens.filter(c => c.job === jt).length;
+          if (cur < cap) {
+            for (const c of state.citizens) {
+              if (c.job === 'idle' && cur < cap) { c.job = jt; cur++; }
+            }
+          }
+        }
+      }
+
+      function placeBuilding(type, gx, gy) {
+        const check = canPlaceBuilding(type, gx, gy);
+        if (!check.ok) { logEvent(check.reason, 'alert'); return false; }
+        const cfg = BUILDINGS_CATALOG[type];
+        state.wood -= cfg.wood;
+        state.gold -= cfg.gold;
+        const b = {
+          id: state.nextId++, owner: 'player', type, gx, gy, h: check.h,
+          facId: 'royal', anim: 1.0,
+        };
+        state.buildings.push(b);
+
+        // Registrar silenciosamente en el Perfil Oculto del Jugador (Sección 5)
+        state.playerProfile.eco += cfg.axis.eco;
+        state.playerProfile.mil += cfg.axis.mil;
+        state.playerProfile.def += cfg.axis.def;
+        state.playerProfile.exp += cfg.axis.exp;
+
+        // La expansión rápida genera ligera fricción en los ciudadanos (Hipótesis Reina Roja)
+        for (const cit of state.citizens) {
+          cit.happiness = clamp(cit.happiness - (type === 'barracks' ? 5 : 2), 0, 100);
+        }
+
+        autoAssignJobs();
+        logEvent(`Construiste ${cfg.name} en (${gx}, ${gy}).`, 'good');
+        updateHud();
+        renderSideDrawer();
+        return true;
+      }
+
+      // Encontrar un emplazamiento en el mundo infinito para fundar un nuevo Reino Rebelde
+      function findRebelSite() {
+        const c = state.playerCastle;
+        for (let attempt = 0; attempt < 90; attempt++) {
+          const ang = Math.random() * Math.PI * 2;
+          const dist = 16 + Math.random() * 20;
+          const gx = Math.round(c.gx + Math.cos(ang) * dist);
+          const gy = Math.round(c.gy + Math.sin(ang) * dist);
+          const s = sampleTerrain(gx + 0.5, gy + 0.5);
+          if (!s.isWater && s.h > 1.2 && s.h < 9.5 && !isCellOccupied(gx, gy, 7.5)) {
+            return { gx, gy, h: s.h };
+          }
+        }
+        return { gx: c.gx + 18, gy: c.gy + 8, h: 2.5 };
+      }
+
+      function triggerRebellion(citizen) {
+        const site = findRebelSite();
+        const palKey = REBEL_PALETTE_KEYS[state.rebels.length % REBEL_PALETTE_KEYS.length];
+        const stylePool = CASTLE_STYLES.filter(cs => cs.id !== state.castleStyle);
+        const cStyle = stylePool[state.rebels.length % stylePool.length].id;
+
+        // Perfil heredado con distorsión ±25% (Sección 4)
+        const distort = (v) => Math.max(4, Math.round(v * (0.75 + Math.random() * 0.5)));
+        const rebel = {
+          id: `reb_${state.nextId++}`,
+          name: REBEL_NAMES[state.rebels.length % REBEL_NAMES.length],
+          leader: citizen.name,
+          facId: palKey,
+          castleStyle: cStyle,
+          gx: site.gx, gy: site.gy, h: site.h,
+          relation: -30,
+          martyr: false,
+          allied: false,
+          spied: false,
+          pressure: 12,
+          strength: 18 + Math.round(state.playerProfile.mil * 0.35),
+          profile: {
+            eco: distort(state.playerProfile.eco),
+            mil: distort(state.playerProfile.mil),
+            def: distort(state.playerProfile.def),
+            exp: distort(state.playerProfile.exp),
+          },
+          countermeasures: [],
+        };
+
+        // Enviar agente visual del rebelde huyendo con antorcha hasta fundar el reino!
+        state.agents.push({
+          id: state.nextId++,
+          kind: 'fleeing_rebel',
+          gx: citizen.gx, gy: citizen.gy,
+          targetGx: site.gx, targetGy: site.gy,
+          speed: 6.5,
+          facId: palKey,
+          onArrive: () => {
+            state.rebels.push(rebel);
+            state.buildings.push({
+              id: state.nextId++, owner: rebel.id, type: 'castle',
+              gx: rebel.gx, gy: rebel.gy, h: rebel.h, facId: rebel.facId, styleId: rebel.castleStyle, anim: 1.0,
+            });
+            logEvent(`🔥 ¡${citizen.name} fundó el reino rebelde "${rebel.name}" en (${rebel.gx}, ${rebel.gy})!`, 'alert');
+            updateHud();
+            renderSideDrawer();
+          },
+        });
+        logEvent(`⚠️ ${citizen.name} llegó a 0% felicidad y huyó para fundar un Reino Rebelde.`, 'alert');
+      }
+
+      // Expansión orgánica de edificios rebeldes alrededor de su castillo (mismos edificios, otros colores!)
+      function rebelBuildNearby(rebel) {
+        const existing = state.buildings.filter(b => b.owner === rebel.id);
+        if (existing.length >= 6) return;
+        const pref = rebel.profile.mil >= rebel.profile.eco ? ['barracks', 'watchtower', 'farm', 'sawmill'] : ['farm', 'sawmill', 'market', 'watchtower'];
+        const type = pref[existing.length % pref.length];
+        for (let k = 0; k < 18; k++) {
+          const ang = Math.random() * Math.PI * 2, dist = 3.5 + Math.random() * 4.5;
+          const gx = Math.round(rebel.gx + Math.cos(ang) * dist), gy = Math.round(rebel.gy + Math.sin(ang) * dist);
+          const s = sampleTerrain(gx + 0.5, gy + 0.5);
+          if (!s.isWater && s.h < 10 && !isCellOccupied(gx, gy, 2.2)) {
+            state.buildings.push({ id: state.nextId++, owner: rebel.id, type, gx, gy, h: s.h, facId: rebel.facId, anim: 1.0 });
+            rebel.strength += (type === 'barracks' ? 10 : type === 'watchtower' ? 6 : 3);
+            return;
+          }
+        }
+      }
+
+      // =========================================================================
+      // 6. BUCLE DE SIMULACIÓN ECONÓMICA + EVOLUCIÓN REINA ROJA (CADA TICK)
+      // =========================================================================
+      function runSimulationTick() {
+        if (!state.started) return;
+        state.turn++;
+
+        // 1) Producción y consumo de recursos (Sección 3)
+        let foodProd = 3; // base del Castillo Real
+        let woodProd = 2;
+        let goldProd = 3 + state.citizens.length * (state.taxLevel === 0 ? 0.5 : state.taxLevel === 1 ? 1.5 : 3.2);
+
+        for (const c of state.citizens) {
+          if (c.job === 'farm') foodProd += 2.6;
+          else if (c.job === 'sawmill') woodProd += 2.4;
+          else if (c.job === 'market') goldProd += 3.2;
+        }
+        // Bonificación por comercio con aliados/rebeldes amigables
+        for (const r of state.rebels) {
+          if (r.allied) goldProd += 4;
+          if (r.countermeasures.includes('guerrilla') && !r.allied) goldProd = Math.max(0, goldProd - 2.5);
+        }
+
+        const spyUpkeep = Math.round((goldProd * state.spyBudgetPct) / 100);
+        const foodCons = state.citizens.length * 1.15;
+
+        state.netFood = +(foodProd - foodCons).toFixed(1);
+        state.netWood = +(woodProd).toFixed(1);
+        state.netGold = +(goldProd - spyUpkeep).toFixed(1);
+
+        state.food = Math.max(0, Math.round(state.food + state.netFood));
+        state.wood = Math.max(0, Math.round(state.wood + state.netWood));
+        state.gold = Math.max(0, Math.round(state.gold + state.netGold));
+
+        // 2) Felicidad de ciudadanos y disparo de rebeliones (Sección 3 & 4)
+        const starving = state.food <= 0;
+        const taxPenalty = state.taxLevel === 0 ? 3 : state.taxLevel === 1 ? -1 : -9;
+        const survivors = [];
+        let rebelledThisTick = false;
+
+        for (const c of state.citizens) {
+          let dh = taxPenalty;
+          if (starving) dh -= 14;
+          else if (state.food > state.citizens.length * 3) dh += 3;
+          if (c.job === 'idle') dh -= 2;
+          c.happiness = clamp(c.happiness + dh, 0, 100);
+
+          if (c.happiness <= 0 && !rebelledThisTick && state.citizens.length > 2) {
+            rebelledThisTick = true;
+            triggerRebellion(c);
+          } else {
+            survivors.push(c);
+          }
+        }
+        state.citizens = survivors;
+
+        // 3) Entrenamiento de espías (Sección 6)
+        const stillTraining = [];
+        for (const tr of state.spiesTraining) {
+          tr.ticksLeft--;
+          if (tr.ticksLeft <= 0) {
+            state.spiesReady++;
+            logEvent('🕵️ Un nuevo Espía completó su entrenamiento.', 'spy');
+          } else stillTraining.push(tr);
+        }
+        state.spiesTraining = stillTraining;
+
+        // 4) Presión Evolutiva Reina Roja y expansión de Reinos Rebeldes (Sección 7)
+        const p = state.playerProfile;
+        const totalP = Math.max(1, p.eco + p.mil + p.def + p.exp);
+        const milShare = p.mil / totalP;
+        const ecoShare = p.eco / totalP;
+        const defShare = p.def / totalP;
+        const predictability = Math.max(milShare, ecoShare, defShare); // > 0.42 = predecible!
+
+        let dominantAxis = 'eco';
+        if (state.spyActions >= 3 && Math.random() < 0.35) dominantAxis = 'spy';
+        else if (p.mil >= p.eco && p.mil >= p.def) dominantAxis = 'mil';
+        else if (p.def >= p.eco && p.def >= p.mil) dominantAxis = 'def';
+
+        for (const r of state.rebels) {
+          // Crecimiento periódico del reino rebelde
+          if (state.turn % 4 === 0) rebelBuildNearby(r);
+          r.strength += r.martyr ? 2.2 : 1.0;
+
+          if (r.allied) continue;
+          // La presión evolutiva sube cuando el jugador abusa de una sola táctica
+          const pressureGain = (predictability > 0.38 ? (predictability - 0.32) * 38 : 3) + (r.martyr ? 5 : 0);
+          r.pressure = Math.min(100, r.pressure + pressureGain);
+
+          if (r.pressure >= 100) {
+            r.pressure = 0;
+            const cm = COUNTERMEASURES[dominantAxis];
+            if (cm && !r.countermeasures.includes(cm.id)) {
+              r.countermeasures.push(cm.id);
+              logEvent(`🧬 Evolución Reina Roja: "${r.name}" desarrolló ${cm.name}!`, 'alert');
+            } else {
+              r.strength += 8;
+              logEvent(`🧬 "${r.name}" reforzó sus tácticas contra tu reino.`, 'alert');
+            }
+          }
+        }
+
+        updateHud();
+        if (state.activePanel) renderSideDrawer();
+      }
+
+      // =========================================================================
+      // 7. ACCIONES DE ESPIONAJE, DIPLOMACIA, ALIANZAS, MÁRTIRES Y COMBATE
+      // =========================================================================
+      function recruitCitizen() {
+        if (state.gold < 25) { logEvent('Necesitas 25 🪙 de oro para reclutar.', 'alert'); return; }
+        state.gold -= 25;
+        spawnCitizen('idle');
+        autoAssignJobs();
+        logEvent('👥 Nuevo ciudadano reclutado en tu reino.', 'good');
+        updateHud(); renderSideDrawer();
+      }
+
+      function trainSpy() {
+        if (state.gold < 35) { logEvent('Necesitas 35 🪙 para entrenar un espía.', 'alert'); return; }
+        state.gold -= 35;
+        state.spiesTraining.push({ ticksLeft: 3 });
+        logEvent('🕵️ Entrenamiento de espía iniciado (3 años).', 'spy');
+        updateHud(); renderSideDrawer();
+      }
+
+      function sendSpyToRebel(rebelId) {
+        const r = state.rebels.find(x => x.id === rebelId);
+        if (!r) return;
+        if (state.spiesReady <= 0) { logEvent('No tienes espías listos. Entrena uno primero.', 'alert'); return; }
+        state.spiesReady--;
+        state.spyActions++;
+        const c = state.playerCastle;
+        state.agents.push({
+          id: state.nextId++, kind: 'spy',
+          gx: c.gx, gy: c.gy, targetGx: r.gx, targetGy: r.gy,
+          speed: 9.0, facId: 'royal',
+          onArrive: () => {
+            const baseChance = 0.45 + (state.spyBudgetPct / 100) * 1.4;
+            const penalty = r.countermeasures.includes('counterspy') ? 0.45 : 1.0;
+            if (Math.random() < clamp(baseChance * penalty, 0.15, 0.92)) {
+              r.spied = true;
+              if (!r.martyr) r.relation = Math.min(100, r.relation + 12);
+              // Aprendizaje Reina Roja: el rebelde actualiza su perfil IA hacia el del jugador!
+              for (const k of ['eco','mil','def','exp']) {
+                r.profile[k] = Math.round(r.profile[k] * 0.55 + state.playerProfile[k] * 0.45);
+              }
+              logEvent(`🕵️ Infiltración exitosa en "${r.name}": perfil revelado (+relación), pero robaron parte de tus tácticas.`, 'spy');
+            } else {
+              if (!r.martyr) r.relation = Math.max(-100, r.relation - 10);
+              logEvent(`🚨 Espía descubierto en "${r.name}" por su contraespionaje.`, 'alert');
+            }
+            updateHud(); renderSideDrawer();
+          },
+        });
+        logEvent(`🕵️ Espía infiltrándose rumbo a "${r.name}"...`, 'spy');
+        updateHud(); renderSideDrawer();
+      }
+
+      function tradeWithRebel(rebelId) {
+        const r = state.rebels.find(x => x.id === rebelId);
+        if (!r || r.martyr) return;
+        if (state.food < 20 && state.wood < 20) { logEvent('Necesitas 20 🌾 o 20 🪵 para comerciar.', 'alert'); return; }
+        if (state.food >= 20) state.food -= 20; else state.wood -= 20;
+        state.gold += 18;
+        r.relation = Math.min(100, r.relation + 16);
+        logEvent(`🤝 Comercio con "${r.name}": +18 🪙 y relación mejorada (${r.relation}).`, 'good');
+        updateHud(); renderSideDrawer();
+      }
+
+      function proposeAlliance(rebelId) {
+        const r = state.rebels.find(x => x.id === rebelId);
+        if (!r || r.martyr || r.allied) return;
+        if (r.relation < 15) { logEvent(`Necesitas relación ≥ +15 con "${r.name}" para aliarte.`, 'alert'); return; }
+        r.allied = true;
+        logEvent(`🛡️ ¡Alianza temporal firmada con "${r.name}"! Lucharán a tu lado.`, 'good');
+        updateHud(); renderSideDrawer();
+      }
+
+      function executeRebelLeader(rebelId) {
+        const r = state.rebels.find(x => x.id === rebelId);
+        if (!r || r.martyr) return;
+        r.martyr = true;
+        r.allied = false;
+        r.relation = -100;
+        r.facId = 'martyr';
+        r.pressure = Math.min(100, r.pressure + 45);
+        // Todos sus edificios cambian instantáneamente a la paleta sombría de Mártires (-100)!
+        for (const b of state.buildings) {
+          if (b.owner === r.id) b.facId = 'martyr';
+        }
+        logEvent(`☠️ Ejecutaste al líder de "${r.name}". ¡Se volvió un MÁRTIR! Odio eterno (-100).`, 'alert');
+        updateHud(); renderSideDrawer();
+      }
+
+      function attackRebel(rebelId) {
+        const r = state.rebels.find(x => x.id === rebelId);
+        if (!r) return;
+        const barracksCount = state.buildings.filter(b => b.owner === 'player' && b.type === 'barracks').length;
+        if (barracksCount === 0) { logEvent('Construye al menos un ⚔️ Cuartel para enviar tropas.', 'alert'); return; }
+        if (state.gold < 20) { logEvent('Necesitas 20 🪙 para movilizar tropas.', 'alert'); return; }
+        state.gold -= 20;
+        r.allied = false;
+        if (!r.martyr) r.relation = Math.max(-100, r.relation - 25);
+
+        const c = state.playerCastle;
+        state.agents.push({
+          id: state.nextId++, kind: 'army',
+          gx: c.gx, gy: c.gy, targetGx: r.gx, targetGy: r.gy,
+          speed: 7.5, facId: 'royal',
+          onArrive: () => {
+            const alliesPower = state.rebels.filter(x => x.allied && x.id !== r.id).reduce((acc, x) => acc + x.strength * 0.5, 0);
+            const towerBonus = state.buildings.filter(b => b.owner === 'player' && b.type === 'watchtower').length * 3;
+            let attackPower = barracksCount * 16 + state.playerProfile.mil * 0.45 + alliesPower + (r.countermeasures.includes('sappers') ? 0 : towerBonus);
+            if (r.countermeasures.includes('lancers')) attackPower *= 0.65;
+
+            if (attackPower >= r.strength) {
+              // Victoria: reino rebelde derrotado!
+              state.buildings = state.buildings.filter(b => b.owner !== r.id);
+              state.rebels = state.rebels.filter(x => x.id !== r.id);
+              state.gold += 45; state.wood += 30;
+              logEvent(`⚔️ ¡Victoria! Sometiste a "${r.name}" (+45 🪙, +30 🪵).`, 'good');
+            } else {
+              r.strength = Math.max(8, Math.round(r.strength - attackPower * 0.55));
+              logEvent(`🛡️ Asalto rechazado en "${r.name}" (Fuerza restante: ${Math.round(r.strength)}). Cambia de táctica o busca aliados.`, 'alert');
+            }
+            updateHud(); renderSideDrawer();
+          },
+        });
+        logEvent(`⚔️ Tropas reales marchando hacia "${r.name}"...`, 'alert');
+        updateHud(); renderSideDrawer();
+      }
+
+      // =========================================================================
+      // 8. INTERFAZ HUD Y PANELES LATERALES
+      // =========================================================================
+      const elFood = document.getElementById('res-food'), elWood = document.getElementById('res-wood'), elGold = document.getElementById('res-gold');
+      const elDFood = document.getElementById('delta-food'), elDWood = document.getElementById('delta-wood'), elDGold = document.getElementById('delta-gold');
+      const elPop = document.getElementById('res-pop'), elHappy = document.getElementById('res-happy'), elTurn = document.getElementById('res-turn');
+      const elCoords = document.getElementById('hud-coords'), elHeight = document.getElementById('hud-height'), elLod = document.getElementById('hud-lod');
+      const drawer = document.getElementById('side-drawer');
+
+      function fmtDelta(el, val) {
+        const s = val >= 0 ? `+${val}` : `${val}`;
+        el.textContent = s;
+        el.className = val < 0 ? 'delta neg' : 'delta';
+      }
+
+      function updateHud() {
+        elFood.textContent = state.food;
+        elWood.textContent = state.wood;
+        elGold.textContent = state.gold;
+        fmtDelta(elDFood, state.netFood);
+        fmtDelta(elDWood, state.netWood);
+        fmtDelta(elDGold, state.netGold);
+        elPop.textContent = state.citizens.length;
+        const avgH = state.citizens.length ? Math.round(state.citizens.reduce((a, c) => a + c.happiness, 0) / state.citizens.length) : 0;
+        elHappy.textContent = `${avgH}%`;
+        elHappy.className = avgH < 35 ? 'pill bad' : 'pill';
+        elTurn.textContent = state.turn;
+        document.getElementById('badge-spies').textContent = `${state.spiesReady} listos`;
+        document.getElementById('badge-rebels').textContent = `${state.rebels.length} reinos`;
+      }
+
+      function setBuildMode(type) {
+        state.activeBuild = (state.activeBuild === type) ? null : type;
+        document.querySelectorAll('[data-build]').forEach(b => b.classList.toggle('active', b.dataset.build === state.activeBuild));
+        const hint = document.getElementById('build-hint');
+        if (state.activeBuild) {
+          const cfg = BUILDINGS_CATALOG[state.activeBuild];
+          document.getElementById('build-hint-text').textContent = `Construyendo ${cfg.name} (${cfg.wood}🪵 ${cfg.gold ? cfg.gold + '🪙' : ''}) — Clic en el mapa`;
+          hint.classList.add('show');
+          viewport.classList.add('building');
+        } else {
+          hint.classList.remove('show');
+          viewport.classList.remove('building');
+        }
+      }
+
+      function openPanel(name) {
+        state.activePanel = (state.activePanel === name) ? null : name;
+        document.querySelectorAll('[data-panel]').forEach(b => b.classList.toggle('active', b.dataset.panel === state.activePanel));
+        renderSideDrawer();
+      }
+
+      function assignJobDelta(job, delta) {
+        const cap = state.buildings.filter(b => b.owner === 'player' && b.type === job).length * BUILDINGS_CATALOG[job].slots;
+        const assigned = state.citizens.filter(c => c.job === job);
+        if (delta > 0) {
+          if (assigned.length >= cap) { logEvent(`Construye más ${BUILDINGS_CATALOG[job].name}s para abrir cupos.`, 'alert'); return; }
+          const idle = state.citizens.find(c => c.job === 'idle');
+          if (!idle) { logEvent('No hay ciudadanos libres. Recluta o libera uno.', 'alert'); return; }
+          idle.job = job;
+        } else if (assigned.length > 0) {
+          assigned[0].job = 'idle';
+        }
+        renderSideDrawer();
+      }
+
+      function renderSideDrawer() {
+        if (!state.activePanel) { drawer.classList.remove('open'); return; }
+        drawer.classList.add('open');
+
+        if (state.activePanel === 'pop') {
+          const counts = { idle: 0, farm: 0, sawmill: 0, market: 0 };
+          for (const c of state.citizens) counts[c.job] = (counts[c.job] || 0) + 1;
+          const capOf = (t) => state.buildings.filter(b => b.owner === 'player' && b.type === t).length * BUILDINGS_CATALOG[t].slots;
+          const lowest = state.citizens.length ? Math.min(...state.citizens.map(c => c.happiness)) : 100;
+          drawer.innerHTML = `
+            <div class="drawer-head"><h2>👥 Pueblo y Trabajos</h2><button class="close-x" id="dr-close">×</button></div>
+            <div class="box">
+              <div class="row"><span>Población total</span><strong>${state.citizens.length} ciudadanos</strong></div>
+              <div class="row"><span>Sin trabajo</span><strong>${counts.idle}</strong></div>
+              <div class="row"><span>Ciudadano más descontento</span><strong style="color:${lowest < 30 ? '#ff968a' : '#cbe09e'}">${lowest}%</strong></div>
+              <div class="row"><button class="mini-btn" id="dr-recruit">+ Reclutar Ciudadano (25 🪙)</button></div>
+            </div>
+            <div class="box">
+              <div class="row"><strong>Asignación de Trabajos</strong><span class="sub">Usados / Cupos</span></div>
+              ${['farm','sawmill','market'].map(j => `
+                <div class="row">
+                  <span>${j === 'farm' ? '🌾 Granjas' : j === 'sawmill' ? '🪓 Aserraderos' : '⚖️ Mercados'}</span>
+                  <div style="display:flex;align-items:center;gap:6px">
+                    <button class="mini-btn" data-jdec="${j}">−</button>
+                    <strong style="font-family:var(--mono)">${counts[j]}/${capOf(j)}</strong>
+                    <button class="mini-btn" data-jinc="${j}">+</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+            <div class="box">
+              <div class="row"><strong>Impuestos Reales</strong><span class="sub">Más oro = menos felicidad</span></div>
+              <div class="row">
+                <button class="mini-btn ${state.taxLevel===0?'active':''}" data-tax="0">Bajos (+😊)</button>
+                <button class="mini-btn ${state.taxLevel===1?'active':''}" data-tax="1">Medios</button>
+                <button class="mini-btn ${state.taxLevel===2?'active':''}" data-tax="2">Altos (+🪙 -😊)</button>
+              </div>
+              <div class="sub">Si un ciudadano cae a 0% felicidad, huye y funda un Reino Rebelde con tu perfil táctico.</div>
+            </div>
+          `;
+          drawer.querySelector('#dr-recruit').onclick = recruitCitizen;
+          drawer.querySelectorAll('[data-jinc]').forEach(b => b.onclick = () => assignJobDelta(b.dataset.jinc, 1));
+          drawer.querySelectorAll('[data-jdec]').forEach(b => b.onclick = () => assignJobDelta(b.dataset.jdec, -1));
+          drawer.querySelectorAll('[data-tax]').forEach(b => b.onclick = () => { state.taxLevel = Number(b.dataset.tax); renderSideDrawer(); });
+        } else if (state.activePanel === 'spy') {
+          const p = state.playerProfile;
+          const maxP = Math.max(20, p.eco, p.mil, p.def, p.exp);
+          drawer.innerHTML = `
+            <div class="drawer-head"><h2>🕵️ Inteligencia y Espionaje</h2><button class="close-x" id="dr-close">×</button></div>
+            <div class="box">
+              <div class="row"><span>Espías listos</span><strong>${state.spiesReady}</strong></div>
+              <div class="row"><span>En entrenamiento</span><strong>${state.spiesTraining.length}</strong></div>
+              <div class="row"><span>Presupuesto agencia</span><strong>${state.spyBudgetPct}% del oro</strong></div>
+              <input type="range" id="dr-spy-budget" min="0" max="30" step="5" value="${state.spyBudgetPct}" style="width:100%" />
+              <div class="sub">Mayor presupuesto aumenta la probabilidad de infiltración exitosa y protege contra contraespionaje.</div>
+              <button class="mini-btn" id="dr-train-spy">Entrenar Espía (35 🪙 · 3 años)</button>
+            </div>
+            <div class="box">
+              <div class="row"><strong>Tu Perfil Táctico (IA Base)</strong><span class="sub">Evaluado por Reina Roja</span></div>
+              ${[['Eco', p.eco, 'green'], ['Mil', p.mil, 'red'], ['Def', p.def, 'sky'], ['Exp', p.exp, '']].map(([lbl, val, cls]) => `
+                <div class="row"><span>${lbl}</span><strong style="font-family:var(--mono)">${val}</strong></div>
+                <div class="bar-track"><div class="bar-fill ${cls}" style="width:${Math.min(100, Math.round(val / maxP * 100))}%"></div></div>
+              `).join('')}
+              <div class="sub">Si abusas de un solo eje, los reinos rebeldes acumularán Presión Evolutiva y desarrollarán contramedidas específicas.</div>
+            </div>
+          `;
+          drawer.querySelector('#dr-train-spy').onclick = trainSpy;
+          drawer.querySelector('#dr-spy-budget').oninput = (e) => { state.spyBudgetPct = Number(e.target.value); renderSideDrawer(); };
+        } else if (state.activePanel === 'rebels') {
+          drawer.innerHTML = `
+            <div class="drawer-head"><h2>🏴 Reinos Rebeldes (${state.rebels.length})</h2><button class="close-x" id="dr-close">×</button></div>
+            ${state.rebels.length === 0 ? `
+              <div class="box">
+                <div class="sub">Aún no hay reinos rebeldes en el mapa infinito. Mantén feliz a tu población... o sube los impuestos para presenciar la Hipótesis de la Reina Roja en acción.</div>
+              </div>
+            ` : state.rebels.map(r => `
+              <div class="rebel-card ${r.martyr ? 'martyr' : r.allied ? 'ally' : ''}">
+                <div class="row">
+                  <strong>${r.name}</strong>
+                  ${r.martyr ? '<span class="tag martyr">☠️ MÁRTIR -100</span>'
+                    : r.allied ? '<span class="tag ally">🛡️ ALIADO</span>'
+                    : `<span class="tag">Relación: ${r.relation > 0 ? '+' : ''}${r.relation}</span>`}
+                </div>
+                <div class="sub">Líder: ${r.leader} · Fuerza: ${Math.round(r.strength)} · (${r.gx}, ${r.gy})</div>
+                <div class="row"><span class="sub">Presión Evolutiva</span><span class="sub">${Math.round(r.pressure)}%</span></div>
+                <div class="bar-track"><div class="bar-fill red" style="width:${Math.round(r.pressure)}%"></div></div>
+                ${r.spied ? `<div class="sub">Perfil IA: Eco ${r.profile.eco} · Mil ${r.profile.mil} · Def ${r.profile.def} · Exp ${r.profile.exp}</div>` : `<div class="sub">Perfil IA: Desconocido (envía un espía)</div>`}
+                ${r.countermeasures.length ? `<div style="display:flex;flex-wrap:wrap;gap:4px">${r.countermeasures.map(id => {
+                  const cm = Object.values(COUNTERMEASURES).find(x => x.id === id);
+                  return `<span class="tag counter">🧬 ${cm ? cm.name : id}</span>`;
+                }).join('')}</div>` : ''}
+                <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:3px">
+                  <button class="mini-btn" data-jump="${r.id}">📍 Ir</button>
+                  <button class="mini-btn" data-spy="${r.id}">🕵️ Espiar</button>
+                  ${!r.martyr ? `<button class="mini-btn" data-trade="${r.id}">🤝 Comerciar</button>` : ''}
+                  ${!r.martyr && !r.allied ? `<button class="mini-btn" data-ally="${r.id}">🛡️ Aliar</button>` : ''}
+                  <button class="mini-btn danger" data-atk="${r.id}">⚔️ Atacar</button>
+                  ${!r.martyr ? `<button class="mini-btn danger" data-exec="${r.id}">☠️ Ejecutar</button>` : ''}
+                </div>
+              </div>
+            `).join('')}
+          `;
+          drawer.querySelectorAll('[data-jump]').forEach(b => b.onclick = () => {
+            const r = state.rebels.find(x => x.id === b.dataset.jump);
+            if (r) { const p = isoToWorld(r.gx, r.gy, r.h); cam.targetX = p.x; cam.targetY = p.y; cam.targetZoom = Math.max(cam.targetZoom, 1.3); }
+          });
+          drawer.querySelectorAll('[data-spy]').forEach(b => b.onclick = () => sendSpyToRebel(b.dataset.spy));
+          drawer.querySelectorAll('[data-trade]').forEach(b => b.onclick = () => tradeWithRebel(b.dataset.trade));
+          drawer.querySelectorAll('[data-ally]').forEach(b => b.onclick = () => proposeAlliance(b.dataset.ally));
+          drawer.querySelectorAll('[data-atk]').forEach(b => b.onclick = () => attackRebel(b.dataset.atk));
+          drawer.querySelectorAll('[data-exec]').forEach(b => b.onclick = () => executeRebelLeader(b.dataset.exec));
+        }
+
+        const closeBtn = drawer.querySelector('#dr-close');
+        if (closeBtn) closeBtn.onclick = () => openPanel(null);
+      }
+
+      // =========================================================================
+      // 9. MODAL INICIAL: SELECTOR VISUAL DE LOS 6 CASTILLOS
+      // =========================================================================
+      function initCastlePicker() {
+        const grid = document.getElementById('castle-picker');
+        grid.innerHTML = '';
+        for (const cs of CASTLE_STYLES) {
+          const card = document.createElement('div');
+          card.className = `castle-opt${cs.id === state.castleStyle ? ' selected' : ''}`;
+          card.innerHTML = `<canvas width="112" height="84"></canvas><div class="c-lbl">${cs.name}</div>`;
+          const cv = card.querySelector('canvas');
+          const cctx = cv.getContext('2d');
+          cctx.fillStyle = '#2d404c'; cctx.fillRect(0, 0, 112, 84);
+          const spr = getBuildingSprite('castle', 'royal', cs.id);
+          cctx.imageSmoothingEnabled = false;
+          cctx.drawImage(spr.canvas, Math.round(56 - spr.anchorX), Math.round(64 - spr.anchorY));
+          card.onclick = () => {
+            state.castleStyle = cs.id;
+            grid.querySelectorAll('.castle-opt').forEach(el => el.classList.remove('selected'));
+            card.classList.add('selected');
+          };
+          grid.appendChild(card);
+        }
+      }
+
+      function startKingdom() {
+        if (state.started) return;
+        state.started = true;
+        document.getElementById('start-modal').classList.add('hidden');
+        const sp = findScenicSpawn();
+        state.playerCastle = { gx: sp.gx, gy: sp.gy, h: sp.h, styleId: state.castleStyle };
+        state.buildings.push({
+          id: state.nextId++, owner: 'player', type: 'castle',
+          gx: sp.gx, gy: sp.gy, h: sp.h, facId: 'royal', styleId: state.castleStyle, anim: 1.0,
+        });
+        for (let i = 0; i < 6; i++) spawnCitizen('idle');
+        const wp = isoToWorld(sp.gx, sp.gy, sp.h);
+        cam.x = cam.targetX = wp.x;
+        cam.y = cam.targetY = wp.y - 12;
+        cam.zoom = cam.targetZoom = 1.45;
+        logEvent('👑 Reino de la Reina Roja fundado. Construye Granjas, Aserraderos y Mercados.', 'good');
+        updateHud();
+      }
+
+      // =========================================================================
+      // 10. CÁMARA, PICKING 3D Y CONTROLES TÁCTILES / RATÓN
+      // =========================================================================
+      const viewport = document.getElementById('viewport');
+      const ctx = viewport.getContext('2d', { alpha: false });
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+      let viewW = window.innerWidth, viewH = window.innerHeight;
+
+      const initPos = findScenicSpawn();
+      const initW = isoToWorld(initPos.gx, initPos.gy, initPos.h);
+      const cam = {
+        x: initW.x, y: initW.y, zoom: 1.25,
+        targetX: initW.x, targetY: initW.y, targetZoom: 1.25,
+        minZoom: 0.14, maxZoom: 4.5,
+      };
+      let hoveredTile = null;
+
+      function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        viewW = window.innerWidth; viewH = window.innerHeight;
+        viewport.width = Math.round(viewW * dpr); viewport.height = Math.round(viewH * dpr);
+      }
+
+      function screenToWorld(clientX, clientY) {
+        const rect = viewport.getBoundingClientRect();
+        return {
+          wx: (clientX - rect.left - viewW * 0.5) / cam.zoom + cam.x,
+          wy: (clientY - rect.top - viewH * 0.5) / cam.zoom + cam.y,
+        };
+      }
+
+      function pickTileAtWorld(wx, wy) {
+        const approxGx = Math.floor((wx / HALF_W + wy / HALF_H) * 0.5);
+        const approxGy = Math.floor((wy / HALF_H - wx / HALF_W) * 0.5);
+        let best = null, bestDepth = -Infinity;
+        for (let gy = approxGy - 3; gy <= approxGy + 16; gy++) {
+          for (let gx = approxGx - 3; gx <= approxGx + 16; gx++) {
+            const s = sampleTerrain(gx + 0.5, gy + 0.5);
+            const pos = isoToWorld(gx + 0.5, gy + 0.5, s.h);
+            if (Math.abs(wx - pos.x) / HALF_W + Math.abs(wy - pos.y) / HALF_H <= 1.06) {
+              const depth = gx + gy + s.h * 0.02;
+              if (depth > bestDepth) { bestDepth = depth; best = { gx, gy, h: s.h, isWater: s.isWater, tier: elevToTier(s.h, s.isWater) }; }
+            }
+          }
+        }
+        return best;
+      }
+
+      function updateHoverAt(clientX, clientY) {
+        const { wx, wy } = screenToWorld(clientX, clientY);
+        hoveredTile = pickTileAtWorld(wx, wy);
+        if (hoveredTile) {
+          elCoords.textContent = `${hoveredTile.gx},${hoveredTile.gy}`;
+          elHeight.textContent = `Nv.${hoveredTile.tier}`;
+        }
+      }
+
+      function zoomAt(clientX, clientY, factor) {
+        const rect = viewport.getBoundingClientRect();
+        const sx = clientX - rect.left, sy = clientY - rect.top;
+        const wbX = (sx - viewW * 0.5) / cam.targetZoom + cam.targetX;
+        const wbY = (sy - viewH * 0.5) / cam.targetZoom + cam.targetY;
+        cam.targetZoom = clamp(cam.targetZoom * factor, cam.minZoom, cam.maxZoom);
+        cam.targetX = wbX - (sx - viewW * 0.5) / cam.targetZoom;
+        cam.targetY = wbY - (sy - viewH * 0.5) / cam.targetZoom;
+      }
+
+      const pointers = new Map();
+      let lastPinchDist = 0, lastPinchMid = null, lastPX = 0, lastPY = 0, downX = 0, downY = 0, movedDist = 0;
+
+      viewport.addEventListener('pointerdown', (e) => {
+        viewport.setPointerCapture(e.pointerId);
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (pointers.size === 1) {
+          downX = lastPX = e.clientX; downY = lastPY = e.clientY; movedDist = 0;
+          viewport.classList.add('dragging');
+          updateHoverAt(e.clientX, e.clientY);
+        } else if (pointers.size === 2) {
+          const pts = [...pointers.values()];
+          lastPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+          lastPinchMid = { x: (pts[0].x + pts[1].x) * 0.5, y: (pts[0].y + pts[1].y) * 0.5 };
+        }
+      });
+
+      viewport.addEventListener('pointermove', (e) => {
+        if (pointers.has(e.pointerId)) {
+          pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          if (pointers.size === 1) {
+            const dx = e.clientX - lastPX, dy = e.clientY - lastPY;
+            movedDist += Math.hypot(dx, dy);
+            cam.targetX -= dx / cam.targetZoom; cam.targetY -= dy / cam.targetZoom;
+            lastPX = e.clientX; lastPY = e.clientY;
+          } else if (pointers.size === 2) {
+            const pts = [...pointers.values()];
+            const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+            const mid = { x: (pts[0].x + pts[1].x) * 0.5, y: (pts[0].y + pts[1].y) * 0.5 };
+            if (lastPinchMid) { cam.targetX -= (mid.x - lastPinchMid.x) / cam.targetZoom; cam.targetY -= (mid.y - lastPinchMid.y) / cam.targetZoom; }
+            if (lastPinchDist > 8 && dist > 8) zoomAt(mid.x, mid.y, dist / lastPinchDist);
+            lastPinchDist = dist; lastPinchMid = mid; movedDist = 999;
+          }
+        }
+        updateHoverAt(e.clientX, e.clientY);
+      });
+
+      function onTap(clientX, clientY) {
+        if (!state.started) return;
+        const { wx, wy } = screenToWorld(clientX, clientY);
+        const tile = pickTileAtWorld(wx, wy);
+        if (!tile) return;
+
+        if (state.activeBuild) {
+          placeBuilding(state.activeBuild, tile.gx, tile.gy);
+          return;
+        }
+        // Si hace clic cerca de un Reino Rebelde, abre directamente el panel de Reinos Rebeldes
+        for (const r of state.rebels) {
+          if (Math.hypot(r.gx - tile.gx, r.gy - tile.gy) < 3.5) {
+            state.activePanel = 'rebels';
+            document.querySelectorAll('[data-panel]').forEach(b => b.classList.toggle('active', b.dataset.panel === 'rebels'));
+            renderSideDrawer();
+            return;
+          }
+        }
+      }
+
+      function releasePointer(e) {
+        const wasSingle = pointers.size === 1;
+        pointers.delete(e.pointerId);
+        if (pointers.size < 2) { lastPinchDist = 0; lastPinchMid = null; }
+        if (pointers.size === 1) {
+          const only = [...pointers.values()][0]; lastPX = only.x; lastPY = only.y;
+        } else if (pointers.size === 0) {
+          viewport.classList.remove('dragging');
+          if (wasSingle && movedDist < 8) onTap(e.clientX, e.clientY);
+        }
+      }
+      viewport.addEventListener('pointerup', releasePointer);
+      viewport.addEventListener('pointercancel', releasePointer);
+      viewport.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        zoomAt(e.clientX, e.clientY, Math.exp(-clamp(e.deltaY, -240, 240) * (e.deltaMode === 1 ? 0.05 : 0.0016)));
+        updateHoverAt(e.clientX, e.clientY);
+      }, { passive: false });
+
+      const keysDown = new Set();
+      window.addEventListener('keydown', (e) => {
+        const k = e.key.toLowerCase();
+        if (k === 'escape') setBuildMode(null);
+        keysDown.add(k);
+      });
+      window.addEventListener('keyup', (e) => keysDown.delete(e.key.toLowerCase()));
+      window.addEventListener('resize', resize);
+
+      // Botones UI
+      document.getElementById('btn-start-game').onclick = startKingdom;
+      document.getElementById('btn-cancel-build').onclick = () => setBuildMode(null);
+      document.getElementById('btn-center').onclick = () => {
+        if (!state.playerCastle) return;
+        const p = isoToWorld(state.playerCastle.gx, state.playerCastle.gy, state.playerCastle.h);
+        cam.targetX = p.x; cam.targetY = p.y - 10; cam.targetZoom = 1.45;
+      };
+      document.getElementById('btn-speed').onclick = (e) => {
+        state.speed = state.speed === 1 ? 2 : state.speed === 2 ? 0 : 1;
+        e.target.textContent = state.speed === 0 ? '⏸' : `${state.speed}×`;
+      };
+      document.querySelectorAll('[data-build]').forEach(b => b.onclick = () => setBuildMode(b.dataset.build));
+      document.querySelectorAll('[data-panel]').forEach(b => b.onclick = () => openPanel(b.dataset.panel));
+
+      // =========================================================================
+      // 11. RENDERIZADO DE OLAS, EDIFICIOS, UNIDADES Y MARCADORES EN ORDEN PINTOR
+      // =========================================================================
+      function drawChunkWaves(ch, t) {
+        const sp = ch.foamSpans;
+        if (sp.length === 0) return;
+        const ps = 1 / LOD_CONFIGS[ch.lodId].resScale;
+        const qT = Math.floor(t * 7) * (1 / 7);
+        for (let i = 0; i < sp.length; i += 6) {
+          const normDist = sp[i + 3], phase = sp[i + 4], rand = sp[i + 5];
+          const swell = 0.5 + 0.5 * Math.sin(qT * 2.1 + phase);
+          const reach = 0.28 + swell * 0.72;
+          if (normDist > reach) continue;
+          const travel = 0.5 + 0.5 * Math.sin(qT * 2.1 + normDist * 5.2 + phase);
+          const dr = normDist / Math.max(0.05, reach);
+          if (dr < 0.46 || (dr < 0.72 && travel > 0.58)) { ctx.fillStyle = '#d8e4e2'; ctx.fillRect(sp[i], sp[i + 1], sp[i + 2], ps); }
+          else if (dr < 0.86 || (rand > 0.72 && travel > 0.42)) { ctx.fillStyle = '#aec2c6'; ctx.fillRect(sp[i], sp[i + 1], sp[i + 2], ps); }
+        }
+      }
+
+      function drawLodPass(lodId, viewMinWX, viewMaxWX, viewMinWY, viewMaxWY, animateWaves = true, alpha = 1, draw = true) {
+        const cache = lodCaches[lodId], cfg = LOD_CONFIGS[lodId], S = cfg.chunkCells, res = cfg.resScale;
+        const padX = Math.ceil(10 / res), padTop = Math.ceil(MAX_ELEV * ELEV_H + 22 / res), padBot = Math.ceil(48 / res);
+        const worldW = 2 * S * HALF_W + padX * 2, worldH = 2 * S * HALF_H + padTop + padBot;
+        const { minCx, maxCx, minCy, maxCy } = getVisibleChunkBounds(lodId, viewMinWX, viewMaxWX, viewMinWY, viewMaxWY);
+        const missing = [];
+        for (let sum = minCx + minCy; sum <= maxCx + maxCy; sum++) {
+          const cyMin = Math.max(minCy, sum - maxCx), cyMax = Math.min(maxCy, sum - minCx);
+          for (let cy = cyMin; cy <= cyMax; cy++) {
+            const cx = sum - cy, gx0 = cx * S, gy0 = cy * S;
+            const chMinWX = (gx0 - gy0) * HALF_W - S * HALF_W - padX, chMinWY = (gx0 + gy0) * HALF_H - padTop;
+            if (chMinWX + worldW < viewMinWX || chMinWX > viewMaxWX || chMinWY + worldH < viewMinWY || chMinWY > viewMaxWY) continue;
+            const key = chunkKey(cx, cy), ch = cache.get(key);
+            if (ch) {
+              ch.lastUsed = frameTick;
+              if (draw) {
+                // Fundido suave de entrada (0.32 s) para evitar apariciones bruscas ("pop")
+                const a = alpha * clamp((simTime - ch.born) / 0.32, 0, 1);
+                if (a > 0.004) {
+                  ctx.globalAlpha = a;
+                  ctx.drawImage(ch.canvas, ch.minWX, ch.minWY, ch.worldW, ch.worldH);
+                  if (animateWaves) drawChunkWaves(ch, simTime);
+                }
+              }
+            } else {
+              const mid = isoToWorld((cx + 0.5) * S, (cy + 0.5) * S, 4);
+              missing.push({ lodId, cx, cy, key, dist2: (mid.x - cam.x) ** 2 + (mid.y - cam.y) ** 2 });
+            }
+          }
+        }
+        ctx.globalAlpha = 1;
+        return missing;
+      }
+
+      function updateDynamicUnits(dt) {
+        if (!state.started || state.speed === 0) return;
+        const sdt = dt * state.speed;
+
+        // Movimiento suave de ciudadanos alrededor del castillo y sus puestos de trabajo
+        for (const c of state.citizens) {
+          const dx = c.targetGx - c.gx, dy = c.targetGy - c.gy, dist = Math.hypot(dx, dy);
+          if (dist < 0.25) {
+            const workList = state.buildings.filter(b => b.owner === 'player' && b.type === c.job);
+            if (workList.length && Math.random() < 0.65) {
+              const wb = workList[c.id % workList.length];
+              c.targetGx = wb.gx + (Math.random() - 0.5) * 2.2;
+              c.targetGy = wb.gy + (Math.random() - 0.5) * 2.2;
+            } else if (state.playerCastle) {
+              c.targetGx = state.playerCastle.gx + (Math.random() - 0.5) * 4.5;
+              c.targetGy = state.playerCastle.gy + (Math.random() - 0.5) * 4.5;
+            }
+          } else {
+            const step = Math.min(dist, 1.9 * sdt);
+            c.gx += (dx / dist) * step; c.gy += (dy / dist) * step;
+          }
+        }
+
+        // Agentes viajando (rebeldes huyendo, espías infiltrándose, tropas atacando)
+        const activeAgents = [];
+        for (const a of state.agents) {
+          const dx = a.targetGx - a.gx, dy = a.targetGy - a.gy, dist = Math.hypot(dx, dy);
+          if (dist < 0.6) {
+            if (a.onArrive) a.onArrive();
+          } else {
+            const step = Math.min(dist, a.speed * sdt);
+            a.gx += (dx / dist) * step; a.gy += (dy / dist) * step;
+            activeAgents.push(a);
+          }
+        }
+        state.agents = activeAgents;
+
+        // Animación de pop al construir
+        for (const b of state.buildings) if (b.anim > 0) b.anim = Math.max(0, b.anim - dt * 3.5);
+      }
+
+      function drawWorldEntities(activeLod, t) {
+        // Recolectar todos los edificios + ciudadanos + agentes para orden pintor 3D exacto
+        const drawables = [];
+        for (const b of state.buildings) drawables.push({ kind: 'building', depth: b.gx + b.gy, b });
+        if (activeLod >= 1) {
+          for (const c of state.citizens) drawables.push({ kind: 'citizen', depth: c.gx + c.gy + 0.1, c });
+        }
+        for (const a of state.agents) drawables.push({ kind: 'agent', depth: a.gx + a.gy + 0.15, a });
+        drawables.sort((x, y) => x.depth - y.depth);
+
+        for (const d of drawables) {
+          if (d.kind === 'building') {
+            const b = d.b, p = isoToWorld(b.gx + 0.5, b.gy + 0.5, b.h), fac = FACTIONS[b.facId] || FACTIONS.royal;
+            if (activeLod === 0 && b.type !== 'castle') {
+              // En vista macro lejana dibujamos un punto de color de facción ligero
+              ctx.fillStyle = fac.banner1; ctx.fillRect(Math.round(p.x) - 3, Math.round(p.y) - 3, 6, 6);
+              continue;
+            }
+            const spr = getBuildingSprite(b.type, b.facId, b.styleId || 'bastion');
+            const pop = b.anim > 0 ? 1 + Math.sin(b.anim * Math.PI) * 0.18 : 1;
+            ctx.save();
+            ctx.translate(Math.round(p.x), Math.round(p.y));
+            if (pop !== 1) ctx.scale(pop, pop);
+            ctx.drawImage(spr.canvas, -spr.anchorX, -spr.anchorY);
+            if (b.type === 'castle' || b.type === 'barracks' || b.type === 'watchtower') {
+              const bh = b.type === 'castle' ? -44 : b.type === 'watchtower' ? -24 : -22;
+              drawLiveBanner(ctx, b.type === 'castle' ? -2 : 6, bh, fac, t, b.id);
+            }
+            ctx.restore();
+          } else if (d.kind === 'citizen') {
+            const c = d.c, s = sampleTerrain(c.gx, c.gy), p = isoToWorld(c.gx, c.gy, s.h);
+            const bob = Math.round(Math.abs(Math.sin(t * 7 + c.id)) * -1.4);
+            const x = Math.round(p.x), y = Math.round(p.y) + bob;
+            ctx.fillStyle = 'rgba(18,24,22,0.34)'; ctx.fillRect(x - 2, y + 1, 5, 2);
+            ctx.fillStyle = c.job === 'farm' ? '#5c6b4b' : c.job === 'sawmill' ? '#7a593a' : c.job === 'market' ? '#d4ae4f' : '#e0d9ca';
+            ctx.fillRect(x - 1, y - 4, 3, 4);
+            ctx.fillStyle = '#e6be98'; ctx.fillRect(x - 1, y - 6, 3, 2);
+            if (c.job === 'farm') { ctx.fillStyle = '#d4ae4f'; ctx.fillRect(x - 2, y - 7, 5, 1); }
+            if (c.happiness < 28 && Math.sin(t * 8) > 0) { ctx.fillStyle = '#e04f43'; ctx.fillRect(x, y - 10, 1, 3); }
+          } else if (d.kind === 'agent') {
+            const a = d.a, s = sampleTerrain(a.gx, a.gy), p = isoToWorld(a.gx, a.gy, s.h);
+            const x = Math.round(p.x), y = Math.round(p.y) + Math.round(Math.sin(t * 10 + a.id) * -1.2);
+            if (a.kind === 'fleeing_rebel') {
+              ctx.fillStyle = '#b83732'; ctx.fillRect(x - 2, y - 6, 4, 5);
+              ctx.fillStyle = '#fae078'; ctx.fillRect(x + 2, y - 9, 2, 3);
+            } else if (a.kind === 'spy') {
+              ctx.save(); ctx.globalAlpha = 0.55 + 0.4 * Math.sin(t * 6);
+              ctx.fillStyle = '#222b33'; ctx.fillRect(x - 2, y - 6, 4, 5);
+              ctx.fillStyle = '#b83732'; ctx.fillRect(x - 1, y - 5, 2, 1);
+              ctx.restore();
+            } else if (a.kind === 'army') {
+              for (let k = -1; k <= 1; k++) {
+                ctx.fillStyle = '#b83732'; ctx.fillRect(x + k * 4 - 1, y - 5, 3, 4);
+                ctx.fillStyle = '#cbd5db'; ctx.fillRect(x + k * 4 - 1, y - 7, 3, 2);
+                ctx.fillStyle = '#d9e0e3'; ctx.fillRect(x + k * 4 + 2, y - 9, 1, 7);
+              }
+            }
+          }
+        }
+
+        // Etiquetas flotantes sobre cada Reino Rebelde (Nombre + Relación / Mártir)
+        ctx.font = 'bold 10px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        for (const r of state.rebels) {
+          const p = isoToWorld(r.gx + 0.5, r.gy + 0.5, r.h);
+          const lx = Math.round(p.x), ly = Math.round(p.y) - 54;
+          const badge = r.martyr ? `☠️ ${r.name} (-100)` : r.allied ? `🛡️ ${r.name} (Aliado)` : `🏴 ${r.name} (${r.relation > 0 ? '+' : ''}${r.relation})`;
+          const tw = ctx.measureText(badge).width + 12;
+          ctx.fillStyle = r.martyr ? 'rgba(92, 18, 18, 0.90)' : r.allied ? 'rgba(46, 66, 36, 0.90)' : 'rgba(18, 26, 32, 0.86)';
+          ctx.fillRect(lx - tw / 2, ly - 11, tw, 15);
+          ctx.strokeStyle = r.martyr ? '#e0584c' : r.allied ? '#a6c770' : '#d8b562';
+          ctx.lineWidth = 1 / Math.max(0.5, cam.zoom);
+          ctx.strokeRect(lx - tw / 2, ly - 11, tw, 15);
+          ctx.fillStyle = '#f4eedf';
+          ctx.fillText(badge, lx, ly);
+        }
+      }
+
+      function drawHoverAndGhost(t) {
+        if (!hoveredTile || cam.zoom < 0.30) return;
+        const gx = hoveredTile.gx, gy = hoveredTile.gy;
+        const pT = isoToWorld(gx, gy, sampleTerrain(gx, gy).h);
+        const pR = isoToWorld(gx + 1, gy, sampleTerrain(gx + 1, gy).h);
+        const pB = isoToWorld(gx + 1, gy + 1, sampleTerrain(gx + 1, gy + 1).h);
+        const pL = isoToWorld(gx, gy + 1, sampleTerrain(gx, gy + 1).h);
+
+        let valid = true;
+        if (state.activeBuild) valid = canPlaceBuilding(state.activeBuild, gx, gy).ok;
+        const pulse = 0.70 + Math.sin(t * 5) * 0.22;
+
+        ctx.beginPath();
+        ctx.moveTo(pT.x, pT.y); ctx.lineTo(pR.x, pR.y); ctx.lineTo(pB.x, pB.y); ctx.lineTo(pL.x, pL.y);
+        ctx.closePath();
+
+        ctx.fillStyle = state.activeBuild
+          ? (valid ? `rgba(148, 206, 108, ${(0.32 * pulse).toFixed(2)})` : `rgba(224, 82, 72, ${(0.34 * pulse).toFixed(2)})`)
+          : hoveredTile.isWater ? `rgba(176, 214, 228, ${(0.18 * pulse).toFixed(2)})` : `rgba(244, 214, 128, ${(0.22 * pulse).toFixed(2)})`;
+        ctx.fill();
+        ctx.lineWidth = Math.max(0.8, 1.4 / cam.zoom);
+        ctx.strokeStyle = state.activeBuild ? (valid ? '#c3f09c' : '#ff948a') : '#ffeaa6';
+        ctx.stroke();
+
+        // Fantasma translúcido del edificio que vas a construir
+        if (state.activeBuild) {
+          const p = isoToWorld(gx + 0.5, gy + 0.5, hoveredTile.h);
+          const spr = getBuildingSprite(state.activeBuild, 'royal');
+          ctx.save();
+          ctx.globalAlpha = valid ? 0.76 : 0.38;
+          ctx.drawImage(spr.canvas, Math.round(p.x) - spr.anchorX, Math.round(p.y) - spr.anchorY);
+          ctx.restore();
+        }
+      }
+
+      // =========================================================================
+      // 12. BUCLE PRINCIPAL (60 FPS + STREAMING CHUNKS + SIMULACIÓN)
+      // =========================================================================
+      let lastTs = performance.now(), simTime = 0;
+
+      function render(ts) {
+        const dt = Math.min(0.05, (ts - lastTs) / 1000);
+        lastTs = ts;
+        simTime += dt;
+        frameTick++;
+
+        if (state.started && state.speed > 0) {
+          state.tickAccum += dt * state.speed;
+          if (state.tickAccum >= 2.6) {
+            state.tickAccum -= 2.6;
+            runSimulationTick();
+          }
+        }
+        updateDynamicUnits(dt);
+
+        const panSpeed = (520 / cam.targetZoom) * dt;
+        if (keysDown.has('w') || keysDown.has('arrowup')) cam.targetY -= panSpeed;
+        if (keysDown.has('s') || keysDown.has('arrowdown')) cam.targetY += panSpeed;
+        if (keysDown.has('a') || keysDown.has('arrowleft')) cam.targetX -= panSpeed;
+        if (keysDown.has('d') || keysDown.has('arrowright')) cam.targetX += panSpeed;
+
+        const lerp = 1 - Math.exp(-14 * dt);
+        cam.x += (cam.targetX - cam.x) * lerp;
+        cam.y += (cam.targetY - cam.y) * lerp;
+        cam.zoom += (cam.targetZoom - cam.zoom) * lerp;
+
+        const plan = lodPlan(cam.zoom);
+        const activeLod = plan.alpha > 0.5 ? plan.base + 1 : plan.base;
+        elLod.textContent = LOD_CONFIGS[activeLod].label;
+
+        const halfWX = (viewW * 0.5) / cam.zoom, halfWY = (viewH * 0.5) / cam.zoom;
+        const viewMinWX = cam.x - halfWX, viewMaxWX = cam.x + halfWX;
+        const viewMinWY = cam.y - halfWY, viewMaxWY = cam.y + halfWY;
+
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = '#283a46'; ctx.fillRect(0, 0, viewW, viewH);
+
+        ctx.save();
+        ctx.translate(viewW * 0.5, viewH * 0.5);
+        ctx.scale(cam.zoom, cam.zoom);
+        ctx.translate(-cam.x, -cam.y);
+        ctx.imageSmoothingEnabled = false;
+
+        const V = [viewMinWX, viewMaxWX, viewMinWY, viewMaxWY];
+        for (let fb = 0; fb < plan.base; fb++) drawLodPass(fb, ...V, false, 1);
+        let missing = drawLodPass(plan.base, ...V, plan.alpha <= 0.5, 1);
+        if (plan.alpha > 0) missing = missing.concat(drawLodPass(plan.base + 1, ...V, plan.alpha > 0.5, plan.alpha));
+        for (const m of missing) m.pri = 0;
+        for (const pl of plan.prefetch) for (const m of drawLodPass(pl, ...V, false, 0, false)) { m.pri = 1; missing.push(m); }
+
+        if (missing.length > 0) {
+          missing.sort((a, b) => a.pri - b.pri || a.dist2 - b.dist2);
+          const budget = frameTick <= 2 ? 95 : 10, t0 = performance.now();
+          const touched = new Set();
+          for (let i = 0; i < missing.length; i++) {
+            const m = missing[i];
+            lodCaches[m.lodId].set(m.key, bakeChunk(m.lodId, m.cx, m.cy));
+            touched.add(m.lodId);
+            if (performance.now() - t0 >= budget) break;
+          }
+          for (const l of touched) pruneCache(l);
+        }
+
+        drawWorldEntities(activeLod, simTime);
+        drawHoverAndGhost(simTime);
+
+        ctx.restore();
+        requestAnimationFrame(render);
+      }
+
+      // =========================================================================
+      // 13. ARRANQUE
+      // =========================================================================
+      resize();
+      initCastlePicker();
+      const s0 = LOD_CONFIGS[0].chunkCells;
+      const c0x = Math.floor(initPos.gx / s0), c0y = Math.floor(initPos.gy / s0);
+      lodCaches[0].set(chunkKey(c0x, c0y), bakeChunk(0, c0x, c0y));
+      updateHud();
+      requestAnimationFrame(render);
+    })();
+  </script>
+</body>
+</html>

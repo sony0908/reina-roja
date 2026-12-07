@@ -1,0 +1,1880 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reina Roja — Catálogo Visual Pixel Art HD (Texturas y Facciones)</title>
+  <style>
+    :root {
+      --bg: #141d23;
+      --panel: #1b272f;
+      --card: #1f2d36;
+      --border: rgba(206, 190, 148, 0.24);
+      --text: #ece5d5;
+      --muted: #9eb0b8;
+      --accent: #d8b562;
+      --crimson: #c24b42;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at top, #22323c 0%, var(--bg) 62%);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+      padding: 20px 20px 44px;
+    }
+
+    header {
+      max-width: 1340px;
+      margin: 0 auto 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 16px 20px;
+      background: rgba(23, 33, 40, 0.94);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
+    }
+    .title-wrap h1 {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: var(--accent);
+    }
+    .title-wrap p {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 9px;
+      background: rgba(14, 21, 26, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 9px;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .ctrl-btn {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid transparent;
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .ctrl-btn:hover { background: rgba(255, 255, 255, 0.08); }
+    .ctrl-btn.active {
+      background: var(--accent);
+      color: #141c21;
+    }
+    .swatch {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      margin-right: 4px;
+      vertical-align: middle;
+    }
+
+    .tabs {
+      max-width: 1340px;
+      margin: 0 auto 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .tab-btn {
+      background: rgba(25, 36, 44, 0.85);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 14px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .tab-btn:hover { color: #fff; border-color: rgba(216, 181, 98, 0.45); }
+    .tab-btn.active {
+      background: var(--accent);
+      color: #141c21;
+      border-color: var(--accent);
+      box-shadow: 0 4px 14px rgba(216, 181, 98, 0.28);
+    }
+
+    .grid {
+      max-width: 1340px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: linear-gradient(180deg, rgba(31, 45, 54, 0.96) 0%, rgba(22, 33, 40, 0.98) 100%);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.34);
+      transition: transform 0.14s ease, border-color 0.14s ease;
+    }
+    .card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(216, 181, 98, 0.45);
+    }
+    .card.wide { grid-column: span 2; }
+    @media (max-width: 720px) { .card.wide { grid-column: span 1; } }
+
+    .stage-wrap {
+      position: relative;
+      height: 235px;
+      background: #17232b;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+      overflow: hidden;
+    }
+    .card.tall .stage-wrap { height: 280px; }
+    .stage-wrap canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+    .badge {
+      position: absolute;
+      top: 9px;
+      left: 10px;
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      padding: 3px 7px;
+      border-radius: 6px;
+      background: rgba(14, 20, 25, 0.78);
+      color: var(--accent);
+      border: 1px solid rgba(216, 181, 98, 0.3);
+    }
+    .cat-tag {
+      position: absolute;
+      top: 9px;
+      right: 10px;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(14, 20, 25, 0.74);
+      color: #cdd8dd;
+      border: 1px solid rgba(255, 255, 255, 0.10);
+    }
+    .card-body {
+      padding: 13px 15px 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .card-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: #f4eedf;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .axis-tag {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: rgba(194, 75, 66, 0.18);
+      border: 1px solid rgba(194, 75, 66, 0.35);
+      color: #f0a79f;
+      white-space: nowrap;
+    }
+    .axis-tag.eco {
+      background: rgba(148, 173, 102, 0.18);
+      border-color: rgba(148, 173, 102, 0.36);
+      color: #cbe09e;
+    }
+    .axis-tag.def {
+      background: rgba(132, 168, 186, 0.18);
+      border-color: rgba(132, 168, 186, 0.36);
+      color: #b7d9e8;
+    }
+    .axis-tag.spy {
+      background: rgba(176, 138, 204, 0.18);
+      border-color: rgba(176, 138, 204, 0.36);
+      color: #dbc2f0;
+    }
+    .card-desc {
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title-wrap">
+      <h1>REINA ROJA · Catálogo Visual Pixel Art (HD Texturizado)</h1>
+      <p>Edificios con mampostería, tejas, madera y sombreado volumétrico. Cambia de facción para ver los mismos edificios en colores de Reinos Rebeldes.</p>
+    </div>
+    <div class="controls">
+      <div class="ctrl-group">
+        <span>Facción:</span>
+        <button class="ctrl-btn active" data-faction="royal"><span class="swatch" style="background:#b83732"></span>Reina Roja</button>
+        <button class="ctrl-btn" data-faction="rebel_ochre"><span class="swatch" style="background:#c49438"></span>Rebelde Ocre</button>
+        <button class="ctrl-btn" data-faction="rebel_slate"><span class="swatch" style="background:#46748f"></span>Rebelde Azul</button>
+        <button class="ctrl-btn" data-faction="martyr"><span class="swatch" style="background:#3a2426"></span>Mártires (-100)</button>
+      </div>
+      <div class="ctrl-group">
+        <span>Zoom:</span>
+        <button class="ctrl-btn" data-zoom="2">2×</button>
+        <button class="ctrl-btn active" data-zoom="3">3×</button>
+        <button class="ctrl-btn" data-zoom="4">4×</button>
+      </div>
+      <div class="ctrl-group">
+        <span>Vel:</span>
+        <button class="ctrl-btn" data-speed="0">Pausa</button>
+        <button class="ctrl-btn active" data-speed="1">1×</button>
+        <button class="ctrl-btn" data-speed="2">2×</button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs">
+    <button class="tab-btn active" data-cat="all">Todo el Catálogo</button>
+    <button class="tab-btn" data-cat="castillos">Castillos (6 Estilos)</button>
+    <button class="tab-btn" data-cat="reino">Edificios del Reino</button>
+    <button class="tab-btn" data-cat="rebeldes">Facciones Rebeldes</button>
+    <button class="tab-btn" data-cat="unidades">Aldeanos y Espías</button>
+    <button class="tab-btn" data-cat="ejercito">Tropas y Contramedidas</button>
+  </nav>
+
+  <main class="grid" id="cards-grid"></main>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // =========================================================================
+      // PALETAS DE FACCIÓN (Los Reinos Rebeldes usan los MISMOS edificios con otros colores!)
+      // =========================================================================
+      const FACTIONS = {
+        royal: {
+          name: 'Reina Roja',
+          banner1: '#b83732', banner2: '#7d201d', trim: '#d8b562',
+          roofLight: '#b3664c', roofMid: '#8c4936', roofDark: '#592c21',
+          spireLight: '#a6413b', spireMid: '#7d2c28', spireDark: '#4d1a18',
+          stoneHi: '#ebe5d8', stoneMid: '#d4cdc0', stoneShade: '#aca598', stoneDark: '#7c766c', mortar: '#8f887d',
+          stall1: '#a83c36', stall2: '#c79a40', stall3: '#4c6d7d',
+          surcoat: '#b83732', surcoatDark: '#7d201d',
+        },
+        rebel_ochre: {
+          name: 'Rebelde Ocre',
+          banner1: '#cc9a39', banner2: '#8c641f', trim: '#e6d39c',
+          roofLight: '#a68c4c', roofMid: '#7d6734', roofDark: '#4f401f',
+          spireLight: '#738252', spireMid: '#515e38', spireDark: '#333b23',
+          stoneHi: '#e3dac8', stoneMid: '#c7bda8', stoneShade: '#9e9582', stoneDark: '#70695b', mortar: '#857d6e',
+          stall1: '#bf8f34', stall2: '#627847', stall3: '#8f6b47',
+          surcoat: '#c49438', surcoatDark: '#85601e',
+        },
+        rebel_slate: {
+          name: 'Rebelde Azul',
+          banner1: '#497894', banner2: '#2d4e63', trim: '#c7d8e0',
+          roofLight: '#5c7c8f', roofMid: '#415c6e', roofDark: '#273a47',
+          spireLight: '#4d6f85', spireMid: '#355063', spireDark: '#1f3240',
+          stoneHi: '#dde2e3', stoneMid: '#c2c8ca', stoneShade: '#989fa3', stoneDark: '#6c7378', mortar: '#82898e',
+          stall1: '#45718c', stall2: '#7a8f7b', stall3: '#9e8859',
+          surcoat: '#46748f', surcoatDark: '#2a4a5e',
+        },
+        martyr: {
+          name: 'Mártires (-100)',
+          banner1: '#232022', banner2: '#9c2320', trim: '#c45b3e',
+          roofLight: '#594240', roofMid: '#3d2c2b', roofDark: '#241919',
+          spireLight: '#6b2826', spireMid: '#471918', spireDark: '#290d0d',
+          stoneHi: '#9e9691', stoneMid: '#78716d', stoneShade: '#544f4c', stoneDark: '#363230', mortar: '#443f3d',
+          stall1: '#3b2424', stall2: '#7a2c26', stall3: '#4a4644',
+          surcoat: '#362324', surcoatDark: '#8c221e',
+        },
+      };
+
+      let activeFaction = 'royal';
+
+      // =========================================================================
+      // MOTOR DE TEXTURAS PIXEL ART (MAMPOSTERÍA, TEJAS, MADERA Y SOMBRAS 3D)
+      // =========================================================================
+      function hash2(x, y, s = 17) {
+        let n = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(s | 0, 1442695041);
+        n = Math.imul(n ^ (n >>> 13), 1274126177);
+        return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+      }
+
+      function px(ctx, x, y, w, h, col) {
+        ctx.fillStyle = col;
+        ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+      }
+
+      function fillIsoDiamond(ctx, cx, topY, hw, hh, col) {
+        ctx.fillStyle = col;
+        cx = Math.round(cx); topY = Math.round(topY);
+        for (let dy = 0; dy < hh * 2; dy++) {
+          const half = dy < hh
+            ? Math.round(((dy + 0.5) / hh) * hw)
+            : Math.round(((hh * 2 - 0.5 - dy) / hh) * hw);
+          if (half > 0) ctx.fillRect(cx - half, topY + dy, half * 2, 1);
+        }
+      }
+
+      // Texturiza un rectángulo de muro con sillares de piedra (ashlar masonry + musgo basal + intemperie)
+      function fillStoneWall(ctx, x, y, w, h, fac, shaded = false, moss = true) {
+        x = Math.round(x); y = Math.round(y); w = Math.round(w); h = Math.round(h);
+        const cHi = shaded ? fac.stoneMid : fac.stoneHi;
+        const cMid = shaded ? fac.stoneShade : fac.stoneMid;
+        const cLow = shaded ? fac.stoneDark : fac.stoneShade;
+        const cMort = shaded ? fac.stoneDark : fac.mortar;
+
+        for (let ry = 0; ry < h; ry++) {
+          const brickRow = Math.floor(ry / 3);
+          const isHorizJoint = (ry % 3 === 2);
+          const rowShift = (brickRow & 1) ? 2 : 0;
+          const nearBottom = ry >= h - 3;
+
+          for (let rx = 0; rx < w; rx++) {
+            const bx = rx + rowShift;
+            const isVertJoint = (bx % 5 === 4);
+            const hVal = hash2(x + rx, y + ry, 101);
+            const blockH = hash2(Math.floor(bx / 5) + x, brickRow + y, 211);
+
+            let col = cMid;
+            if (isHorizJoint && hVal > 0.25) col = cMort;
+            else if (isVertJoint && !isHorizJoint && hVal > 0.35) col = cMort;
+            else if (blockH > 0.72) col = cHi;
+            else if (blockH < 0.28) col = cLow;
+
+            // Sombra AO en el zócalo inferior + manchitas sutiles de musgo
+            if (nearBottom) {
+              if (ry === h - 1 || hVal > 0.45) col = shaded ? '#32302d' : fac.stoneDark;
+              if (moss && ry >= h - 2 && hVal > 0.76) col = shaded ? '#3c4a33' : '#566644';
+            }
+            // Bisel luminoso en borde izquierdo (sol desde NO)
+            if (!shaded && rx === 0 && !nearBottom && hVal > 0.3) col = cHi;
+
+            ctx.fillStyle = col;
+            ctx.fillRect(x + rx, y + ry, 1, 1);
+          }
+        }
+      }
+
+      // Muro con entramado medieval de madera y estuco (ideal para granjas, cuarteles y aserraderos)
+      function fillTimberPlasterWall(ctx, x, y, w, h, fac, shaded = false, allWood = false) {
+        x = Math.round(x); y = Math.round(y); w = Math.round(w); h = Math.round(h);
+        const beamCol = shaded ? '#3a2a1d' : '#573f2b';
+        const beamHi = shaded ? '#4d3927' : '#735439';
+        const plasterHi = shaded ? fac.stoneShade : fac.stoneHi;
+        const plasterMid = shaded ? fac.stoneDark : fac.stoneMid;
+
+        for (let ry = 0; ry < h; ry++) {
+          for (let rx = 0; rx < w; rx++) {
+            const n = hash2(x + rx, y + ry, 307);
+            if (allWood) {
+              // Tablones horizontales de madera con veta
+              const plank = ry % 3 === 2;
+              let col = plank ? '#332418' : (n > 0.6 ? beamHi : beamCol);
+              if (ry >= h - 2 && n > 0.4) col = '#2e2016';
+              ctx.fillStyle = col;
+              ctx.fillRect(x + rx, y + ry, 1, 1);
+            } else {
+              // Zócalo de piedra abajo + estuco con vigas verticales y travesaño
+              if (ry >= h - 3) {
+                ctx.fillStyle = n > 0.5 ? fac.stoneShade : fac.stoneDark;
+              } else if (ry === 0 || ry === h - 4 || rx === 0 || rx === w - 1 || (rx % 6 === 0)) {
+                ctx.fillStyle = n > 0.65 ? beamHi : beamCol;
+              } else {
+                ctx.fillStyle = n > 0.68 ? plasterHi : n < 0.25 ? fac.stoneShade : plasterMid;
+              }
+              ctx.fillRect(x + rx, y + ry, 1, 1);
+            }
+          }
+        }
+      }
+
+      // Tejado a dos aguas con tejas escalonadas (shingles) y cumbrera iluminada
+      function fillTiledRoof(ctx, x, baseY, w, sideW, roofH, cLight, cMid, cDark, outline = '#242222') {
+        x = Math.round(x); baseY = Math.round(baseY);
+        for (let ry = 0; ry < roofH; ry++) {
+          const inset = Math.round((ry / Math.max(1, roofH)) * Math.min(5, sideW * 0.6));
+          const py = baseY - ry;
+          const frontStart = x - 1 + inset;
+          const frontW = w - inset + 2;
+          const tileRow = ry % 2;
+
+          for (let rx = 0; rx < frontW; rx++) {
+            const gx = frontStart + rx;
+            const n = hash2(gx, py, 409);
+            const shingleEdge = ((rx + tileRow * 2) % 3 === 0);
+            let col = cMid;
+            if (ry === roofH - 1) col = cLight;
+            else if (ry === 0) col = cDark;
+            else if (shingleEdge && tileRow === 1) col = cDark;
+            else if (n > 0.72) col = cLight;
+            else if (n < 0.22) col = cDark;
+            ctx.fillStyle = col;
+            ctx.fillRect(gx, py, 1, 1);
+          }
+
+          // Pendiente lateral derecha (sombreada)
+          const sideLen = Math.max(1, sideW - inset);
+          for (let rx = 0; rx < sideLen; rx++) {
+            const gx = x + w + 1 + rx;
+            const n = hash2(gx, py, 433);
+            ctx.fillStyle = (ry % 2 === 1 && rx % 2 === 0) || n < 0.35 ? '#2b1e19' : cDark;
+            ctx.fillRect(gx, py, 1, 1);
+          }
+        }
+        // Cumbrera clara y alero sombreado
+        px(ctx, x + 2, baseY - roofH, Math.max(2, w + sideW - 5), 1, outline);
+        px(ctx, x - 1, baseY + 1, w + sideW + 2, 1, 'rgba(20, 22, 24, 0.55)');
+      }
+
+      // TORRE CILÍNDRICA DE CUENTO (sombreado cilíndrico 3D real + almenas/ménsulas + chapitel cónico!)
+      function drawRoundTower(ctx, cx, baseY, radius, height, spireH, fac, opts = {}) {
+        cx = Math.round(cx); baseY = Math.round(baseY);
+        const r = Math.round(radius);
+
+        // Sombra elíptica proyectada hacia SE
+        ctx.fillStyle = 'rgba(18, 24, 26, 0.32)';
+        ctx.fillRect(cx - r + 2, baseY, r * 2 + 4, 3);
+        ctx.fillRect(cx + r - 1, baseY - height + 4, 4, height - 2);
+
+        // Cilindro de piedra con curva elíptica en la base y sombreado cilíndrico (luz desde la izquierda)
+        for (let dy = 0; dy < height; dy++) {
+          const py = baseY - dy;
+          const brickRow = Math.floor(dy / 3);
+          const rowShift = (brickRow & 1) ? 2 : 0;
+          for (let dx = -r; dx <= r; dx++) {
+            // Curva redondeada en la base del cilindro
+            const curveDrop = Math.round(Math.sqrt(Math.max(0, 1 - (dx / (r + 0.5)) ** 2)) * 2.2);
+            const drawY = py + curveDrop - 2;
+            const nx = dx / Math.max(1, r); // -1 izq (sol) -> +1 der (sombra)
+            const n = hash2(cx + dx, drawY, 521);
+            const joint = (dy % 3 === 2 && n > 0.3) || (((dx + r + rowShift) % 4 === 3) && n > 0.45);
+
+            let col;
+            if (dx === -r || dx === r) col = '#2a2b2c';
+            else if (nx < -0.35) col = joint ? fac.stoneMid : fac.stoneHi;
+            else if (nx < 0.20) col = joint ? fac.mortar : (n > 0.72 ? fac.stoneHi : fac.stoneMid);
+            else if (nx < 0.65) col = joint ? fac.stoneDark : fac.stoneShade;
+            else col = joint ? '#2e2c2a' : fac.stoneDark;
+
+            // Zócalo oscuro y musgo en la base
+            if (dy < 3 && Math.abs(dx) < r) {
+              if (dy === 0 || n > 0.5) col = fac.stoneDark;
+              if (n > 0.80) col = '#4a593c';
+            }
+            ctx.fillStyle = col;
+            ctx.fillRect(cx + dx, drawY, 1, 1);
+          }
+        }
+
+        // Cornisa / matacán saliente (corbelled stone collar) en lo alto del cilindro
+        const collarY = baseY - height;
+        const cr = r + 1;
+        for (let dx = -cr; dx <= cr; dx++) {
+          const curveDrop = Math.round(Math.sqrt(Math.max(0, 1 - (dx / (cr + 0.5)) ** 2)) * 2.0);
+          const nx = dx / Math.max(1, cr);
+          const col = Math.abs(dx) === cr ? '#262729' : nx < -0.2 ? fac.stoneHi : nx < 0.45 ? fac.stoneMid : fac.stoneDark;
+          px(ctx, cx + dx, collarY + curveDrop - 3, 1, 3, col);
+          // Ménsulas (dientes bajo la cornisa)
+          if (Math.abs(dx) % 2 === 0 && Math.abs(dx) < cr) {
+            px(ctx, cx + dx, collarY + curveDrop, 1, 1, '#363432');
+          }
+        }
+
+        // Ventanas arqueadas / aspilleras sobre el cilindro
+        const winCount = opts.windows ?? 2;
+        for (let w = 0; w < winCount; w++) {
+          const wy = baseY - Math.round(height * (0.36 + w * 0.34));
+          px(ctx, cx - 1, wy, 2, 3, '#1e2226');
+          if (opts.warm) px(ctx, cx - 1, wy + 1, 1, 2, '#e3a84b');
+          if (r >= 5) {
+            px(ctx, cx + 3, wy, 1, 3, '#1c2024');
+          }
+        }
+
+        if (spireH > 0) {
+          // CHAPITEL CÓNICO DE CUENTO con anillos de tejas y sombreado cónico 3D!
+          const spireBaseY = collarY - 2;
+          for (let sy = 0; sy < spireH; sy++) {
+            const t = sy / Math.max(1, spireH - 1); // 0 base -> 1 punta
+            const curR = Math.max(0, Math.round((cr + 1) * (1 - t * 0.96)));
+            const py = spireBaseY - sy;
+            for (let dx = -curR; dx <= curR; dx++) {
+              const curveDrop = curR > 1 ? Math.round(Math.sqrt(Math.max(0, 1 - (dx / (curR + 0.6)) ** 2)) * 1.5 * (1 - t)) : 0;
+              const nx = curR > 0 ? dx / curR : 0;
+              const n = hash2(cx + dx, py, 613);
+              const shingle = (sy % 2 === 0 && ((dx + sy) & 1) === 0);
+              let col;
+              if (curR > 1 && Math.abs(dx) === curR) col = '#241b1a';
+              else if (nx < -0.25) col = shingle ? fac.spireMid : fac.spireLight;
+              else if (nx < 0.35) col = shingle ? fac.spireDark : (n > 0.7 ? fac.spireLight : fac.spireMid);
+              else col = (shingle || n < 0.35) ? '#261817' : fac.spireDark;
+              ctx.fillStyle = col;
+              ctx.fillRect(cx + dx, py + curveDrop, 1, 1);
+            }
+          }
+          // Pináculo dorado en la punta del chapitel
+          px(ctx, cx, spireBaseY - spireH - 1, 1, 2, fac.trim);
+          if (opts.banner) {
+            drawBanner(ctx, cx, spireBaseY - spireH - 1, 6, fac.banner1, fac.banner2, opts.time || 0, opts.phase || 0);
+          }
+        } else {
+          // Almenas circulares si no lleva chapitel
+          for (let dx = -cr + 1; dx <= cr - 1; dx += 2) {
+            const nx = dx / cr;
+            px(ctx, cx + dx, collarY - 4, 1, 2, nx < 0.2 ? fac.stoneHi : fac.stoneShade);
+          }
+        }
+      }
+
+      // Bloque de edificio con texturas de piedra / madera + tejas o almenas
+      function drawTexturedBuilding(ctx, x, y, w, h, roofH, fac, opts = {}) {
+        x = Math.round(x); y = Math.round(y);
+        const sideW = opts.sideW ?? Math.max(4, Math.round(w * 0.34));
+        const outline = '#242526';
+
+        // Sombra proyectada hacia derecha-abajo
+        ctx.fillStyle = 'rgba(18, 24, 26, 0.30)';
+        ctx.fillRect(x + 2, y + 1, w + sideW + 3, 4);
+        ctx.fillRect(x + w + sideW, y - h + 4, 4, h - 2);
+
+        // Contorno
+        px(ctx, x - 1, y - h - 1, w + sideW + 2, h + 2, outline);
+
+        // Fachada frontal y muro lateral texturizados
+        if (opts.style === 'timber' || opts.style === 'wood') {
+          fillTimberPlasterWall(ctx, x, y - h, w, h, fac, false, opts.style === 'wood');
+          fillTimberPlasterWall(ctx, x + w, y - h, sideW, h, fac, true, opts.style === 'wood');
+        } else {
+          fillStoneWall(ctx, x, y - h, w, h, fac, false, true);
+          fillStoneWall(ctx, x + w, y - h, sideW, h, fac, true, true);
+        }
+        // Contrafuertes de esquina
+        px(ctx, x + w, y - h, 1, h, '#3a3835');
+
+        if (opts.battlements) {
+          const topY = y - h - 3;
+          px(ctx, x - 1, topY + 2, w + sideW + 2, 2, outline);
+          px(ctx, x, topY + 1, w, 2, fac.stoneMid);
+          px(ctx, x + w, topY + 1, sideW, 2, fac.stoneShade);
+          for (let bx = 0; bx < w; bx += 3) px(ctx, x + bx, topY - 1, 2, 2, fac.stoneHi);
+          for (let bx = 1; bx < sideW; bx += 3) px(ctx, x + w + bx, topY - 1, 2, 2, fac.stoneShade);
+          px(ctx, x + 1, topY + 1, w - 2, 1, fac.roofMid);
+        } else if (roofH > 0) {
+          fillTiledRoof(
+            ctx, x, y - h, w, sideW, roofH,
+            opts.roofLight || fac.roofLight,
+            opts.roofMid || fac.roofMid,
+            opts.roofDark || fac.roofDark
+          );
+        }
+
+        // Ventanas arqueadas/enmarcadas
+        if (opts.windows) {
+          const rows = opts.windowRows || 1;
+          for (let r = 0; r < rows; r++) {
+            const wy = y - h + 3 + r * 5;
+            if (wy + 2 >= y - 3) continue;
+            for (let wx = x + 3; wx <= x + w - 4; wx += 4) {
+              px(ctx, wx, wy, 2, 3, '#1f2326');
+              px(ctx, wx, wy + 3, 2, 1, fac.stoneDark); // alféizar de piedra
+              if (opts.warmWindows) px(ctx, wx, wy + 1, 1, 2, '#e3a646');
+            }
+            if (sideW >= 5) px(ctx, x + w + 2, wy, 2, 3, '#1a1d20');
+          }
+        }
+        if (opts.door) {
+          const dx = x + Math.floor(w / 2) - 2;
+          px(ctx, dx - 1, y - 6, 6, 6, fac.stoneDark); // marco de arco de piedra
+          px(ctx, dx, y - 5, 4, 5, '#261e19');
+          px(ctx, dx + 1, y - 4, 2, 4, '#4f3928');
+          px(ctx, dx + 1, y - 5, 2, 1, '#36271c');
+        }
+      }
+
+      // Bloque base de terreno isométrico texturizado (con micro-grano y bordes estratificados)
+      function drawStageBase(ctx, cx, cy, hw = 42, hh = 21, tone = 'olive') {
+        cx = Math.round(cx); cy = Math.round(cy);
+        const topY = cy - hh;
+        const height = 8;
+
+        // Caras laterales estratificadas con textura de tierra y roca
+        for (let dx = 0; dx < hw; dx++) {
+          const slopeY = Math.round((dx / hw) * hh);
+          for (let wy = 0; wy < height; wy++) {
+            const n = hash2(cx - hw + dx, topY + hh + slopeY + wy, 701);
+            const band = (wy === 2 || wy === 5) ? -1 : 0;
+            const colL = wy === 0 ? '#50613e' : (band < 0 || n < 0.3) ? '#544638' : n > 0.72 ? '#786652' : '#665645';
+            px(ctx, cx - hw + dx, topY + hh + slopeY + wy, 1, 1, colL);
+          }
+        }
+        for (let dx = 0; dx < hw; dx++) {
+          const slopeY = Math.round(((hw - 1 - dx) / hw) * hh);
+          for (let wy = 0; wy < height; wy++) {
+            const n = hash2(cx + dx, topY + hh + slopeY + wy, 719);
+            const colR = wy === 0 ? '#3a472d' : n < 0.35 ? '#362e26' : n > 0.75 ? '#52463a' : '#453b31';
+            px(ctx, cx + dx, topY + hh + slopeY + wy, 1, 1, colR);
+          }
+        }
+
+        // Cara superior texturizada píxel a píxel
+        const palettes = {
+          olive: ['#5d7048', '#6b7e53', '#7a8e5e', '#899c6b'],
+          ochre: ['#9e894c', '#b39d5b', '#c7b169', '#d6c178'],
+          rock:  ['#757168', '#878278', '#999488', '#aba69a'],
+          dark:  ['#42463b', '#505447', '#5e6354', '#6c7060'],
+        };
+        const pal = palettes[tone] || palettes.olive;
+        for (let dy = 0; dy < hh * 2; dy++) {
+          const half = dy < hh
+            ? Math.round(((dy + 0.5) / hh) * hw)
+            : Math.round(((hh * 2 - 0.5 - dy) / hh) * hw);
+          for (let rx = -half; rx < half; rx++) {
+            const n = hash2(cx + rx, topY + dy, 733);
+            const idx = n < 0.22 ? 0 : n < 0.66 ? 1 : n < 0.88 ? 2 : 3;
+            ctx.fillStyle = pal[idx];
+            ctx.fillRect(cx + rx, topY + dy, 1, 1);
+          }
+        }
+      }
+
+      function drawBanner(ctx, x, y, poleH, colMain, colDark, time, phase = 0) {
+        x = Math.round(x); y = Math.round(y);
+        px(ctx, x, y - poleH, 1, poleH, '#362d26');
+        px(ctx, x, y - poleH - 1, 1, 1, '#e0be68');
+        const wave1 = Math.round(Math.sin(time * 5.2 + phase) * 0.9);
+        const wave2 = Math.round(Math.sin(time * 5.2 + phase - 1.2) * 1.1);
+        px(ctx, x + 1, y - poleH, 2, 3, colMain);
+        px(ctx, x + 3, y - poleH + wave1, 2, 3, colDark);
+        px(ctx, x + 5, y - poleH + wave2, 2, 2, colMain);
+      }
+
+      function drawSmoke(ctx, x, y, time, phase = 0, dark = false) {
+        for (let i = 0; i < 4; i++) {
+          const p = (time * 0.52 + phase + i * 0.25) % 1;
+          const sx = Math.round(x + Math.sin(p * 5 + phase) * 2.2 + p * 3);
+          const sy = Math.round(y - p * 13);
+          const sz = p < 0.45 ? 2 : 3;
+          const a = (1 - p) * (dark ? 0.55 : 0.48);
+          ctx.fillStyle = dark ? `rgba(48, 44, 42, ${a.toFixed(2)})` : `rgba(222, 226, 220, ${a.toFixed(2)})`;
+          ctx.fillRect(sx, sy, sz, sz - 1);
+        }
+      }
+
+      function drawAutumnTree(ctx, x, y, pal = 'olive', size = 1) {
+        x = Math.round(x); y = Math.round(y);
+        const PALS = {
+          pine:  { out: '#181f19', dark: '#243023', mid: '#34452f', hi: '#4b5e3e' },
+          olive: { out: '#1f261c', dark: '#34412b', mid: '#4c5c3b', hi: '#6c7c4f' },
+          gold:  { out: '#362c18', dark: '#7a5f2a', mid: '#b08d38', hi: '#d8b856' },
+          red:   { out: '#382018', dark: '#743b29', mid: '#9e5634', hi: '#c27846' },
+        };
+        const p = PALS[pal] || PALS.olive;
+        const r = size === 2 ? 5 : 4;
+        ctx.fillStyle = 'rgba(20, 26, 24, 0.30)';
+        ctx.fillRect(x - 1, y, r + 3, 2);
+        px(ctx, x, y - 2, 2, 3, '#473629');
+        for (let dy = -r - 1; dy <= r - 1; dy++) {
+          for (let dx = -r; dx <= r; dx++) {
+            const wob = (hash2(x + dx, y + dy, 809) - 0.5) * 0.35;
+            const d = Math.hypot(dx / (r + 0.2), (dy * 1.1) / (r + 0.1)) + wob;
+            if (d <= 1.02) {
+              const lit = -dx * 0.55 - dy * 0.72;
+              const col = d > 0.8 ? p.out : lit > 1.3 ? p.hi : lit > -0.3 ? p.mid : p.dark;
+              ctx.fillStyle = col;
+              ctx.fillRect(x + dx, y - r - 2 + dy, 1, 1);
+            }
+          }
+        }
+      }
+
+      function drawMatrix(ctx, rows, pal, ox, oy) {
+        ox = Math.round(ox); oy = Math.round(oy);
+        for (let r = 0; r < rows.length; r++) {
+          const line = rows[r];
+          for (let c = 0; c < line.length; c++) {
+            const ch = line[c];
+            if (ch !== '.' && pal[ch]) {
+              ctx.fillStyle = pal[ch];
+              ctx.fillRect(ox + c, oy + r, 1, 1);
+            }
+          }
+        }
+      }
+
+      // =========================================================================
+      // PRIMITIVAS AVANZADAS DE CASTILLOS (HASTIALES ESCALONADOS, AGUJAS CON GALERÍA)
+      // =========================================================================
+
+      // Torre esbelta de cuento con banda oscura de galería bajo el chapitel cónico (como Refs 2, 3, 4 y 5!)
+      function drawSlenderSpireTower(ctx, cx, baseY, radius, height, spireH, fac, opts = {}) {
+        cx = Math.round(cx); baseY = Math.round(baseY);
+        const r = Math.max(2, Math.round(radius));
+        const spLight = opts.spireLight || fac.spireLight;
+        const spMid = opts.spireMid || fac.spireMid;
+        const spDark = opts.spireDark || fac.spireDark;
+        const bandCol = opts.bandCol || fac.banner1;
+
+        // Sombra suave hacia SE
+        ctx.fillStyle = 'rgba(18, 24, 26, 0.28)';
+        ctx.fillRect(cx + r - 1, baseY - height + 4, 3, height - 2);
+
+        // Fuste cilíndrico estilizado con luz NO -> sombra SE y mampostería sutil
+        for (let dy = 0; dy < height; dy++) {
+          const py = baseY - dy;
+          const rowShift = ((Math.floor(dy / 3)) & 1) ? 2 : 0;
+          for (let dx = -r; dx <= r; dx++) {
+            const nx = dx / Math.max(1, r);
+            const n = hash2(cx + dx, py, 641);
+            const joint = (dy % 3 === 2 && n > 0.42) || (((dx + r + rowShift) % 4 === 3) && n > 0.55);
+            let col;
+            if (dx === -r || dx === r) col = '#232629';
+            else if (nx < -0.25) col = joint ? fac.stoneMid : fac.stoneHi;
+            else if (nx < 0.28) col = joint ? fac.mortar : (n > 0.72 ? fac.stoneHi : fac.stoneMid);
+            else if (nx < 0.70) col = joint ? fac.stoneDark : fac.stoneShade;
+            else col = fac.stoneDark;
+            if (dy < 2 && Math.abs(dx) < r && n > 0.5) col = fac.stoneDark;
+            ctx.fillStyle = col;
+            ctx.fillRect(cx + dx, py, 1, 1);
+          }
+        }
+
+        // Ventanas verticales finas (aspilleras) sobre el fuste
+        const slits = opts.slits ?? 2;
+        for (let s = 0; s < slits; s++) {
+          const wy = baseY - Math.round(height * (0.30 + s * (0.50 / Math.max(1, slits))));
+          px(ctx, cx - (r >= 4 ? 1 : 0), wy, 1, 3, '#1a1e24');
+          if (opts.warm && s === 0) px(ctx, cx - (r >= 4 ? 1 : 0), wy + 1, 1, 1, '#e6b152');
+          if (r >= 4) px(ctx, cx + 2, wy + 1, 1, 2, '#1a1e24');
+        }
+
+        // Galería saliente / balcón oscuro bajo el chapitel (rasgo clave de Refs 2, 3, 4 y 5!)
+        const galY = baseY - height;
+        const gr = r + 1;
+        px(ctx, cx - gr, galY - 3, gr * 2 + 1, 3, '#1f2329');
+        px(ctx, cx - gr, galY - 4, gr * 2 + 1, 1, bandCol);
+        px(ctx, cx - gr, galY, gr * 2 + 1, 1, fac.stoneShade);
+        // Pilares claros de la galería (efecto mirador calado)
+        for (let dx = -gr + 1; dx <= gr - 1; dx += 2) {
+          px(ctx, cx + dx, galY - 3, 1, 2, dx <= 0 ? fac.stoneHi : fac.stoneShade);
+        }
+
+        // Chapitel cónico puntiagudo tipo aguja de cuento
+        const spBase = galY - 4;
+        for (let sy = 0; sy < spireH; sy++) {
+          const t = sy / Math.max(1, spireH - 1);
+          const curR = sy >= spireH - 2 ? 0 : Math.max(0, Math.round((gr + 0.4) * Math.pow(1 - t, 0.92)));
+          const py = spBase - sy;
+          for (let dx = -curR; dx <= curR; dx++) {
+            const nx = curR > 0 ? dx / curR : 0;
+            const n = hash2(cx + dx, py, 659);
+            const shingle = (sy % 2 === 0 && ((dx + sy) & 1) === 0);
+            let col;
+            if (curR > 1 && Math.abs(dx) === curR) col = '#1e1b20';
+            else if (nx < -0.22) col = shingle ? spMid : spLight;
+            else if (nx < 0.35) col = shingle ? spDark : (n > 0.68 ? spLight : spMid);
+            else col = shingle ? '#1e1a20' : spDark;
+            ctx.fillStyle = col;
+            ctx.fillRect(cx + dx, py, 1, 1);
+          }
+        }
+        // Aguja dorada + estandarte opcional
+        px(ctx, cx, spBase - spireH - 1, 1, 3, fac.trim);
+        if (opts.banner) {
+          drawBanner(ctx, cx, spBase - spireH - 1, 5, fac.banner1, fac.banner2, opts.time || 0, opts.phase || 0);
+        }
+      }
+
+      // Pabellón con hastial triangular escalonado (stepped gable — rasgo icónico de Refs 2, 3, 4 y 5!)
+      function drawGableWing(ctx, x, baseY, w, h, gableH, sideW, fac, opts = {}) {
+        x = Math.round(x); baseY = Math.round(baseY);
+        const rLight = opts.roofLight || fac.roofLight;
+        const rMid = opts.roofMid || fac.roofMid;
+        const rDark = opts.roofDark || fac.roofDark;
+
+        // Sombra suave
+        ctx.fillStyle = 'rgba(18, 24, 26, 0.28)';
+        ctx.fillRect(x + 2, baseY + 1, w + sideW + 2, 3);
+
+        // Cuerpo principal texturizado (muro frontal + lateral derecho)
+        px(ctx, x - 1, baseY - h, w + sideW + 2, h + 1, '#232629');
+        fillStoneWall(ctx, x, baseY - h, w, h, fac, false, true);
+        fillStoneWall(ctx, x + w, baseY - h, sideW, h, fac, true, true);
+        px(ctx, x + w, baseY - h, 1, h, '#3a3835');
+
+        // Hastial triangular escalonado frontal + techo inclinado con tejas hacia la derecha
+        for (let gy = 0; gy < gableH; gy++) {
+          const inset = Math.floor((gy / Math.max(1, gableH)) * (w * 0.5));
+          const span = Math.max(2, w - inset * 2);
+          const py = baseY - h - gy;
+
+          // Tejado inclinado detrás del hastial (lado derecho)
+          for (let sx = 0; sx < sideW; sx++) {
+            const gx = x + w - inset + sx;
+            const n = hash2(gx, py, 677);
+            const tile = ((gx + gy) & 1) === 0;
+            const col = gy === gableH - 1 ? rLight : tile ? rMid : (n > 0.6 ? rLight : rDark);
+            px(ctx, gx, py, 1, 1, col);
+          }
+
+          // Triángulo de piedra del hastial
+          const fx = x + inset;
+          px(ctx, fx - 1, py, 1, 1, '#232629');
+          px(ctx, fx + span, py, 1, 1, '#232629');
+          for (let rx = 0; rx < span; rx++) {
+            const n = hash2(fx + rx, py, 683);
+            px(ctx, fx + rx, py, 1, 1, n > 0.65 ? fac.stoneHi : n < 0.25 ? fac.stoneShade : fac.stoneMid);
+          }
+          // Moldura de color en el borde del tejado
+          px(ctx, fx - 1, py - 1, 1, 1, rDark);
+          px(ctx, fx + span, py - 1, 1, 1, rDark);
+        }
+        // Remate puntiagudo en la cumbre del hastial
+        px(ctx, x + Math.floor(w * 0.5), baseY - h - gableH - 1, 1, 2, fac.trim);
+
+        // Hileras de ventanas góticas finas
+        const rows = opts.windowRows ?? 2;
+        for (let r = 0; r < rows; r++) {
+          const wy = baseY - h + 2 + r * 4;
+          if (wy + 2 >= baseY - 2) continue;
+          for (let wx = x + 2; wx <= x + w - 3; wx += 3) {
+            px(ctx, wx, wy, 1, 2, '#1c2026');
+            if (opts.warm && ((wx + r) % 2 === 0)) px(ctx, wx, wy + 1, 1, 1, '#e6b152');
+          }
+        }
+        // Ventanita en el ático del hastial
+        if (gableH >= 5 && w >= 8) {
+          const ax = x + Math.floor(w * 0.5) - 1;
+          px(ctx, ax, baseY - h - 3, 1, 2, '#1c2026');
+          px(ctx, ax + 2, baseY - h - 3, 1, 2, '#1c2026');
+        }
+        if (opts.door) {
+          const dx = x + Math.floor(w * 0.5) - 2;
+          px(ctx, dx, baseY - 5, 4, 5, '#1e1b1a');
+          px(ctx, dx + 1, baseY - 4, 2, 4, '#593d29');
+        }
+      }
+
+      // =========================================================================
+      // GALERÍA DE 6 ESTILOS DE CASTILLOS SELECCIONABLES (Inspirados en tus 5 refs!)
+      // =========================================================================
+
+      // ESTILO 1: BASTIÓN REAL AMURALLADO (6 torres cilíndricas + viaducto + rastrillo)
+      function drawRoyalCastle(ctx, cx, cy, t, fac) {
+        drawStageBase(ctx, cx, cy + 8, 66, 32, 'rock');
+
+        // Patio interior empedrado con adoquines y sendero
+        fillIsoDiamond(ctx, cx, cy - 12, 46, 22, '#9e978a');
+        for (let i = -18; i <= 18; i += 4) {
+          px(ctx, cx + i, cy + 4 + (i % 3), 2, 1, '#bdb6a6');
+          px(ctx, cx + i + 1, cy + 12 - (i % 2), 2, 1, '#857f73');
+        }
+
+        // Arboleda otoñal abrazando los flancos del alcázar
+        drawAutumnTree(ctx, cx - 50, cy + 6, 'pine', 2);
+        drawAutumnTree(ctx, cx - 42, cy + 13, 'gold', 1);
+        drawAutumnTree(ctx, cx + 45, cy + 7, 'olive', 2);
+        drawAutumnTree(ctx, cx + 52, cy + 13, 'red', 1);
+
+        // 1) Gran Torreón Cilíndrico Central de Cuento (el más alto, al fondo)
+        drawRoundTower(ctx, cx - 2, cy - 8, 7, 24, 15, fac, {
+          windows: 2, warm: true, banner: true, time: t, phase: 0,
+        });
+        drawSmoke(ctx, cx + 9, cy - 26, t, 0.2, false);
+
+        // 2) Torre Cilíndrica Trasera Derecha (esbelta con chapitel)
+        drawRoundTower(ctx, cx + 22, cy - 2, 5, 20, 12, fac, {
+          windows: 2, warm: false, banner: true, time: t, phase: 1.4,
+        });
+
+        // 3) Palacio Principal (gran tejado con tejas, buhardillas y vitrales iluminados)
+        drawTexturedBuilding(ctx, cx - 18, cy + 11, 28, 16, 8, fac, {
+          windows: true, windowRows: 2, warmWindows: true, sideW: 9,
+        });
+        // Buhardillas góticas sobre el tejado principal
+        for (let dx = -13; dx <= 4; dx += 6) {
+          px(ctx, cx + dx, cy - 10, 4, 3, fac.stoneHi);
+          px(ctx, cx + dx, cy - 11, 4, 1, fac.spireMid);
+          px(ctx, cx + dx + 1, cy - 9, 2, 2, '#222428');
+          px(ctx, cx + dx + 1, cy - 8, 1, 1, '#e8b354');
+        }
+
+        // 4) Torre Cilíndrica Izquierda + Viaducto Elevado Arqueado
+        drawRoundTower(ctx, cx - 35, cy + 10, 6, 20, 11, fac, {
+          windows: 2, warm: true, banner: true, time: t, phase: 2.3,
+        });
+        // Puente arqueado de piedra uniendo la torre izquierda con el palacio
+        px(ctx, cx - 29, cy - 2, 12, 5, '#2a2a2a');
+        fillStoneWall(ctx, cx - 29, cy - 1, 12, 4, fac, false, false);
+        px(ctx, cx - 27, cy + 1, 3, 2, '#3d474c'); // arco hueco inferior
+        px(ctx, cx - 22, cy + 1, 3, 2, '#3d474c');
+
+        // 5) Muralla Frontal Almenada + Barbicana con Portón de Rastrillo y Dos Torrecillas Cilíndricas
+        fillStoneWall(ctx, cx - 28, cy + 12, 56, 7, fac, false, true);
+        for (let bx = -28; bx <= 26; bx += 3) px(ctx, cx + bx, cy + 10, 2, 2, fac.stoneHi);
+
+        // Portón gótico central con rastrillo de hierro
+        drawTexturedBuilding(ctx, cx - 7, cy + 20, 14, 11, 0, fac, {
+          battlements: true, windows: true, sideW: 4,
+        });
+        // Arco y reja metálica del portón
+        px(ctx, cx - 4, cy + 12, 8, 8, fac.stoneDark);
+        px(ctx, cx - 3, cy + 13, 6, 7, '#1d1c1c');
+        for (let rx = -2; rx <= 2; rx += 2) px(ctx, cx + rx, cy + 13, 1, 6, '#5c666e');
+        px(ctx, cx - 3, cy + 15, 6, 1, '#5c666e');
+        px(ctx, cx - 3, cy + 17, 6, 1, '#5c666e');
+
+        // Torrecillas cilíndricas flanqueando la puerta de entrada
+        drawRoundTower(ctx, cx - 10, cy + 20, 4, 13, 7, fac, { windows: 1, warm: true });
+        drawRoundTower(ctx, cx + 11, cy + 20, 4, 13, 7, fac, { windows: 1, warm: true });
+
+        // Torre de esquina derecha
+        drawRoundTower(ctx, cx + 31, cy + 14, 5, 16, 8, fac, {
+          windows: 1, warm: false, banner: true, time: t, phase: 3.1,
+        });
+
+        // Camino empedrado real saliendo del rastrillo
+        for (let sy = 0; sy < 7; sy++) {
+          const w = 7 + sy;
+          for (let rx = -Math.floor(w / 2); rx <= Math.floor(w / 2); rx++) {
+            const n = hash2(cx + rx, cy + 21 + sy, 901);
+            px(ctx, cx + rx, cy + 21 + sy, 1, 1, n > 0.6 ? '#cec6b4' : n < 0.25 ? '#968f7f' : '#b5ad9c');
+          }
+        }
+      }
+
+      // ESTILO 2: ALCÁZAR ALPINO DE AGUJA (Inspirado en Referencia 2: hastiales escalonados + gran torre cilíndrica)
+      function drawCastleAlpine(ctx, cx, cy, t, fac) {
+        drawStageBase(ctx, cx, cy + 12, 54, 26, 'rock');
+        // Laderas verdes y pinos alpinos rodeando el peñasco
+        drawAutumnTree(ctx, cx - 34, cy + 12, 'pine', 2);
+        drawAutumnTree(ctx, cx - 26, cy + 16, 'olive', 1);
+        drawAutumnTree(ctx, cx + 28, cy + 12, 'pine', 2);
+        drawAutumnTree(ctx, cx + 36, cy + 16, 'gold', 1);
+
+        // Gran torre cilíndrica altísima a la derecha con galería oscura y chapitel puntiagudo (Ref 2!)
+        drawSlenderSpireTower(ctx, cx + 17, cy + 11, 5, 31, 16, fac, {
+          slits: 3, warm: true, banner: true, time: t, phase: 0.4,
+        });
+        // Torrecilla aguja trasera central emergiendo del tejado
+        drawSlenderSpireTower(ctx, cx - 3, cy - 11, 3, 9, 11, fac, {
+          slits: 1, banner: false,
+        });
+        // Ala izquierda con gran hastial escalonado y tejado carmesí/facción cuadriculado
+        drawGableWing(ctx, cx - 25, cy + 11, 17, 15, 11, 12, fac, {
+          windowRows: 2, warm: true,
+        });
+        // Cuerpo frontal saliente con segundo hastial escalonado y puerta oscura
+        drawGableWing(ctx, cx - 8, cy + 15, 15, 13, 9, 9, fac, {
+          windowRows: 2, warm: true, door: true,
+          roofLight: fac.spireLight, roofMid: fac.spireMid, roofDark: fac.spireDark,
+        });
+        drawAutumnTree(ctx, cx + 8, cy + 18, 'pine', 1);
+        drawSmoke(ctx, cx - 10, cy - 16, t, 0.8, false);
+      }
+
+      // ESTILO 3: CIUDADELA NEUSCHWANSTEIN (Inspirado en Referencia 3: gran arco gótico central + agujas altas)
+      function drawCastleNeuschwanstein(ctx, cx, cy, t, fac) {
+        drawStageBase(ctx, cx, cy + 12, 58, 27, 'olive');
+        drawAutumnTree(ctx, cx - 38, cy + 14, 'pine', 2);
+        drawAutumnTree(ctx, cx + 38, cy + 14, 'pine', 2);
+        drawAutumnTree(ctx, cx - 30, cy + 19, 'olive', 1);
+
+        // Aguja central descomunal al fondo (la silueta icónica de Ref 3)
+        drawSlenderSpireTower(ctx, cx - 6, cy - 6, 4, 24, 17, fac, {
+          slits: 2, warm: false, banner: true, time: t, phase: 0.2,
+        });
+        // Aguja trasera izquierda y derecha
+        drawSlenderSpireTower(ctx, cx - 22, cy - 1, 3, 16, 11, fac, { slits: 1 });
+        drawSlenderSpireTower(ctx, cx + 19, cy + 4, 3, 21, 12, fac, { slits: 2, warm: true });
+
+        // Ala palaciega izquierda con muchas ventanas en hilera
+        drawTexturedBuilding(ctx, cx - 31, cy + 10, 22, 16, 7, fac, {
+          windows: true, windowRows: 2, warmWindows: true, sideW: 7,
+          roofLight: fac.spireLight, roofMid: fac.spireMid, roofDark: fac.spireDark,
+        });
+        // Pabellón central alto con hastial escalonado detrás del arco
+        drawGableWing(ctx, cx - 4, cy + 8, 16, 19, 10, 7, fac, {
+          windowRows: 3, warm: true,
+          roofLight: fac.spireLight, roofMid: fac.spireMid, roofDark: fac.spireDark,
+        });
+
+        // MONUMENTAL PORTAL CON GRAN ARCO GÓTICO OSCURO AL FRENTE (rasgo central de Ref 3!)
+        fillStoneWall(ctx, cx - 10, cy + 3, 24, 16, fac, false, true);
+        fillStoneWall(ctx, cx + 14, cy + 3, 8, 16, fac, true, true);
+        // Almenas sobre el gran puente-portal
+        for (let bx = -10; bx <= 12; bx += 3) px(ctx, cx + bx, cy + 1, 2, 2, fac.stoneHi);
+        // Hueco de arco gótico alto y profundo
+        px(ctx, cx - 3, cy + 7, 10, 12, '#171d26');
+        px(ctx, cx - 2, cy + 5, 8, 2, '#171d26');
+        px(ctx, cx - 1, cy + 4, 6, 1, '#171d26');
+        px(ctx, cx - 2, cy + 11, 8, 8, '#233142'); // profundidad azulada bajo el arco
+
+        // Torrecillas voladizas y de esquina al frente
+        drawSlenderSpireTower(ctx, cx - 10, cy + 16, 3, 14, 10, fac, { slits: 1, warm: true });
+        drawSlenderSpireTower(ctx, cx + 15, cy + 18, 3, 12, 9, fac, { slits: 1 });
+        drawSlenderSpireTower(ctx, cx + 29, cy + 15, 3, 14, 10, fac, { slits: 1, banner: true, time: t, phase: 1.9 });
+      }
+
+      // ESTILO 4: PALACIO DE LA CORONA (Inspirado en Referencia 4: doble torre frontal + portón de roble + aguja imperial)
+      function drawCastleCrown(ctx, cx, cy, t, fac) {
+        drawStageBase(ctx, cx, cy + 12, 56, 26, 'rock');
+        drawAutumnTree(ctx, cx - 35, cy + 13, 'pine', 2);
+        drawAutumnTree(ctx, cx + 35, cy + 13, 'olive', 2);
+
+        // Sendero inclinado de piedra subiendo al portón de madera
+        for (let i = 0; i < 12; i++) {
+          px(ctx, cx - 16 + i, cy + 20 - Math.round(i * 0.3), 7, 3, i % 2 === 0 ? '#c4bcab' : '#aba393');
+        }
+
+        // Aguja imperial altísima central + dos torres medias detrás (Ref 4!)
+        drawSlenderSpireTower(ctx, cx + 3, cy - 8, 4, 26, 16, fac, {
+          slits: 2, warm: true, banner: true, time: t, phase: 0.1,
+        });
+        drawSlenderSpireTower(ctx, cx - 10, cy - 4, 3, 14, 10, fac, { slits: 1 });
+        drawSlenderSpireTower(ctx, cx + 19, cy + 8, 4, 24, 13, fac, {
+          slits: 2, warm: true, banner: true, time: t, phase: 1.3,
+        });
+
+        // Cuerpo principal con techo a cuadros y doble hastial derecho
+        drawTexturedBuilding(ctx, cx - 22, cy + 9, 26, 13, 8, fac, {
+          windows: true, windowRows: 2, warmWindows: true, sideW: 8,
+        });
+        drawGableWing(ctx, cx + 6, cy + 13, 12, 14, 7, 7, fac, {
+          windowRows: 2, warm: true,
+          roofLight: fac.spireLight, roofMid: fac.spireMid, roofDark: fac.spireDark,
+        });
+
+        // Portada frontal simétrica con GRAN PUERTA ARQUEADA DE ROBLE Y HERRERÍA (Ref 4!)
+        fillStoneWall(ctx, cx - 17, cy + 7, 18, 12, fac, false, true);
+        px(ctx, cx - 17, cy + 6, 18, 1, fac.banner1); // franja heráldica bajo cornisa
+        // Ventanitas flanqueando arriba
+        px(ctx, cx - 14, cy + 9, 2, 2, fac.banner1);
+        px(ctx, cx - 4,  cy + 9, 2, 2, fac.banner1);
+        // Arco y portón de madera tachonado
+        px(ctx, cx - 12, cy + 11, 8, 8, '#1e1917');
+        px(ctx, cx - 11, cy + 12, 6, 7, '#63412b');
+        px(ctx, cx - 9,  cy + 12, 2, 7, '#7a5237');
+        px(ctx, cx - 11, cy + 14, 6, 1, '#3b261a');
+        px(ctx, cx - 11, cy + 17, 6, 1, '#3b261a');
+
+        // Torres cilíndricas gemelas enmarcando la portada principal + torre extrema derecha
+        drawSlenderSpireTower(ctx, cx - 20, cy + 18, 4, 21, 12, fac, { slits: 2, warm: true });
+        drawSlenderSpireTower(ctx, cx + 1,  cy + 19, 4, 20, 12, fac, { slits: 2, warm: true });
+        drawSlenderSpireTower(ctx, cx + 28, cy + 16, 3, 15, 9, fac, { slits: 1 });
+      }
+
+      // ESTILO 5: PALACIO DE CUENTO DE HADAS (Inspirado en Referencia 5: 7 torres escalonadas + banderines dorados)
+      function drawCastleFairytale(ctx, cx, cy, t, fac) {
+        drawStageBase(ctx, cx, cy + 12, 58, 27, 'olive');
+        drawAutumnTree(ctx, cx - 40, cy + 12, 'pine', 2);
+        drawAutumnTree(ctx, cx + 39, cy + 14, 'gold', 2);
+        drawAutumnTree(ctx, cx - 32, cy + 17, 'red', 1);
+
+        // Bosque de agujas de cuento de distintas alturas con banderines ondeando (Ref 5!)
+        drawSlenderSpireTower(ctx, cx - 5, cy - 8, 5, 25, 17, fac, {
+          slits: 2, warm: true, banner: true, time: t, phase: 0,
+        });
+        drawSlenderSpireTower(ctx, cx - 17, cy + 2, 3, 16, 11, fac, { slits: 1 });
+        drawSlenderSpireTower(ctx, cx - 28, cy + 12, 3, 17, 11, fac, { slits: 2, warm: true });
+        drawSlenderSpireTower(ctx, cx + 17, cy + 2, 4, 21, 13, fac, {
+          slits: 2, warm: true, banner: true, time: t, phase: 1.1,
+        });
+
+        // Ala larga izquierda con hilera de ventanas y tejado inclinado
+        drawTexturedBuilding(ctx, cx - 26, cy + 14, 25, 12, 5, fac, {
+          windows: true, windowRows: 1, warmWindows: true, sideW: 6,
+          roofLight: fac.spireLight, roofMid: fac.spireMid, roofDark: fac.spireDark,
+        });
+        // Capilla/Salón con hastial escalonado alto a la derecha del centro
+        drawGableWing(ctx, cx + 1, cy + 15, 14, 18, 9, 6, fac, {
+          windowRows: 2, warm: true, door: true,
+          roofLight: fac.spireLight, roofMid: fac.spireMid, roofDark: fac.spireDark,
+        });
+        // Patio/pabellón delantero derecho escalonado con dos torrecillas de hadas
+        drawTexturedBuilding(ctx, cx + 14, cy + 19, 13, 9, 4, fac, {
+          windows: true, windowRows: 1, warmWindows: true, sideW: 5,
+          roofLight: fac.spireLight, roofMid: fac.spireMid, roofDark: fac.spireDark,
+        });
+        drawSlenderSpireTower(ctx, cx - 1,  cy + 16, 2, 12, 9, fac, { slits: 1 });
+        drawSlenderSpireTower(ctx, cx + 14, cy + 20, 3, 12, 9, fac, { slits: 1, warm: true });
+        drawSlenderSpireTower(ctx, cx + 29, cy + 19, 3, 14, 10, fac, {
+          slits: 1, banner: true, time: t, phase: 2.3,
+        });
+      }
+
+      // ESTILO 6: FORTALEZA DE CUMBRE NÓRDICA (Inspirado en Referencia 1: conjunto asimétrico y austero de sierra)
+      function drawCastleHighland(ctx, cx, cy, t, fac) {
+        drawStageBase(ctx, cx, cy + 10, 56, 26, 'rock');
+        // Pinos oscuros escalando la colina rocosa (ambiente Ref 1)
+        drawAutumnTree(ctx, cx - 36, cy + 12, 'pine', 2);
+        drawAutumnTree(ctx, cx - 28, cy + 16, 'pine', 1);
+        drawAutumnTree(ctx, cx + 34, cy + 13, 'pine', 2);
+        drawAutumnTree(ctx, cx + 26, cy + 17, 'olive', 1);
+
+        // Muralla de conexión adaptada al relieve de la cumbre
+        fillStoneWall(ctx, cx - 24, cy + 5, 48, 8, fac, false, true);
+        for (let bx = -24; bx <= 22; bx += 4) px(ctx, cx + bx, cy + 3, 2, 2, fac.stoneHi);
+
+        // Torreón principal izquierdo alto con tejado a cuatro aguas oscuro (Ref 1!)
+        drawTexturedBuilding(ctx, cx - 24, cy + 12, 14, 21, 6, fac, {
+          windows: true, windowRows: 3, warmWindows: true, sideW: 7,
+          roofLight: fac.roofLight, roofMid: fac.roofMid, roofDark: fac.roofDark,
+        });
+        // Segundo torreón central-derecho escalonado
+        drawTexturedBuilding(ctx, cx - 2, cy + 14, 15, 16, 6, fac, {
+          windows: true, windowRows: 2, warmWindows: true, door: true, sideW: 6,
+        });
+        // Tercera torre baja de flanco derecho
+        drawTexturedBuilding(ctx, cx + 17, cy + 15, 10, 12, 4, fac, {
+          windows: true, windowRows: 1, sideW: 5,
+        });
+        // Pequeña caseta de guardia al frente izquierdo
+        drawTexturedBuilding(ctx, cx - 31, cy + 14, 8, 9, 4, fac, {
+          windows: true, sideW: 4,
+        });
+        drawBanner(ctx, cx - 17, cy - 15, 8, fac.banner1, fac.banner2, t, 0.5);
+        drawBanner(ctx, cx + 5, cy - 8, 7, fac.banner1, fac.banner2, t, 1.8);
+        drawSmoke(ctx, cx + 10, cy - 9, t, 0.3, false);
+      }
+
+      // =========================================================================
+      // 1B) GRANJA CON CUADRÍCULAS DE CULTIVO (Estilo mapa anterior + caminos e iluminación!)
+      // =========================================================================
+      function drawFarm(ctx, cx, cy, t, fac) {
+        drawStageBase(ctx, cx, cy + 6, 62, 30, 'olive');
+
+        // 4 Parcelas isométricas de cultivo en cuadrícula (reutilizando el estilo geométrico que te gustó!)
+        // con iluminación direccional (sol desde NO -> borde izquierdo luminoso, surcos con sombra y brisa!)
+        const drawCropPatch = (pxC, pyTop, hw, hh, kind, seed) => {
+          // Sombra de linde / seto vivo verde oliva alrededor de cada cuadrícula
+          fillIsoDiamond(ctx, pxC, pyTop - 1, hw + 2, hh + 1, '#4b5c3a');
+
+          const sway = Math.round(Math.sin(t * 2.6 + seed) * 0.8);
+          for (let dy = 0; dy < hh * 2; dy++) {
+            const half = dy < hh
+              ? Math.round(((dy + 0.5) / hh) * hw)
+              : Math.round(((hh * 2 - 0.5 - dy) / hh) * hw);
+            for (let rx = -half; rx < half; rx++) {
+              const x = pxC + rx;
+              const y = pyTop + dy;
+              // Iluminación direccional diagonal (más brillante al NO, más cálido-sombreado al SE)
+              const light = (-rx / Math.max(1, hw)) * 0.45 + ((hh - dy) / Math.max(1, hh)) * 0.35;
+              // Surcos diagonales de arado/trigo con animación suave del viento
+              const furrow = ((rx + dy * 2 + sway) & 3);
+              const n = hash2(x, y, seed);
+
+              let col;
+              if (kind === 'wheat') {
+                // Trigo dorado brillante (con espigas iluminadas por el sol)
+                if (furrow === 0) col = light > 0.1 ? '#b39946' : '#947c35';
+                else if (light > 0.22 || n > 0.78) col = '#ebd788';
+                else if (light > -0.1) col = '#d4bd68';
+                else col = '#bfa552';
+              } else if (kind === 'amber') {
+                // Cebada / centeno ámbar cálido
+                if (furrow === 0) col = '#8c6936';
+                else if (light > 0.18 || n > 0.75) col = '#d4ad61';
+                else if (light > -0.1) col = '#bd954b';
+                else col = '#a37e3c';
+              } else {
+                // Brotes jóvenes verde-dorado
+                if (furrow === 0) col = '#5e6b3c';
+                else if (light > 0.12 || n > 0.7) col = '#9cb061';
+                else col = '#81944c';
+              }
+              ctx.fillStyle = col;
+              ctx.fillRect(x, y, 1, 1);
+            }
+          }
+        };
+
+        // Cuadrículas de cultivo dispuestas en damero isométrico con caminos de tierra entre ellas!
+        drawCropPatch(cx - 24, cy - 8, 15, 7, 'amber', 11);
+        drawCropPatch(cx - 4,  cy + 2, 15, 7, 'wheat', 23);
+        drawCropPatch(cx - 26, cy + 7, 14, 7, 'wheat', 37);
+        drawCropPatch(cx + 16, cy + 11, 13, 6, 'sprout', 53);
+
+        // Caminos rurales continuos de tierra clara y piedritas serpenteando entre las cuadrículas hasta la granja
+        const drawFarmPath = (x0, y0, x1, y1, width = 2) => {
+          const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
+          for (let s = 0; s <= steps; s++) {
+            const pxC = Math.round(x0 + (x1 - x0) * (s / steps));
+            const pyC = Math.round(y0 + (y1 - y0) * (s / steps));
+            for (let dy = -1; dy <= 1; dy++) {
+              for (let dx = -width; dx <= width; dx++) {
+                if (Math.abs(dx) + Math.abs(dy) > width + 0.5) continue;
+                const rx = cx + pxC + dx, ry = cy + pyC + dy;
+                const n = hash2(rx, ry, 881);
+                const isEdge = Math.abs(dx) === width || Math.abs(dy) === 1;
+                const col = isEdge
+                  ? (n > 0.55 ? '#b3aa92' : '#948a73')
+                  : (n > 0.65 ? '#e3dbc7' : n < 0.25 ? '#b8af98' : '#cfc7b2');
+                px(ctx, rx, ry, 1, 1, col);
+              }
+            }
+          }
+        };
+        // Carril principal diagonal entre las cuadrículas de cultivo hasta la puerta de la granja
+        drawFarmPath(-42, 6, -15, -1, 2);
+        drawFarmPath(-15, -1, 14, -2, 2);
+        // Ramal perpendicular bajando entre los cultivos hacia el frente
+        drawFarmPath(-15, -1, -2, 19, 2);
+        drawFarmPath(2, 6, 14, 1, 1);
+
+        // Árbol otoñal junto a la linde y cerca rústica
+        drawAutumnTree(ctx, cx - 42, cy + 4, 'olive', 1);
+        drawAutumnTree(ctx, cx + 38, cy + 4, 'gold', 1);
+
+        // Casa de campo / granero con entramado de madera, tejado de tejas y chimenea humeante
+        drawTexturedBuilding(ctx, cx + 8, cy - 1, 18, 11, 7, fac, {
+          style: 'timber', windows: true, warmWindows: true, door: true, sideW: 7,
+        });
+        drawSmoke(ctx, cx + 21, cy - 19, t, 0.6, false);
+
+        // Carreta / pacas de heno iluminadas junto al camino
+        px(ctx, cx + 31, cy - 2, 5, 4, '#6e5427');
+        px(ctx, cx + 31, cy - 3, 5, 3, '#cfa953');
+        px(ctx, cx + 32, cy - 3, 3, 1, '#ebd280');
+        px(ctx, cx + 2, cy - 3, 1, 4, '#543c26');
+        px(ctx, cx + 6, cy - 2, 1, 4, '#543c26');
+        px(ctx, cx + 2, cy - 2, 5, 1, '#78593a');
+      }
+
+      // =========================================================================
+      // 1C) ASERRADERO TEXTURIZADO (Madera)
+      // =========================================================================
+      function drawSawmill(ctx, cx, cy, t, fac) {
+        drawStageBase(ctx, cx, cy + 6, 46, 23, 'olive');
+        drawAutumnTree(ctx, cx - 28, cy + 1, 'pine', 2);
+        drawAutumnTree(ctx, cx - 19, cy - 6, 'olive', 1);
+
+        // Sendero de tierra y aserrín frente al taller
+        fillIsoDiamond(ctx, cx + 2, cy - 1, 20, 10, '#8f7d60');
+        fillIsoDiamond(ctx, cx + 2, cy, 16, 8, '#a69272');
+
+        // Taller maderero con tablones texturizados y tejas de facción
+        drawTexturedBuilding(ctx, cx - 11, cy + 4, 19, 11, 7, fac, {
+          style: 'wood', windows: true, warmWindows: true, door: true, sideW: 7,
+        });
+        drawBanner(ctx, cx + 10, cy - 11, 6, fac.banner1, fac.banner2, t, 0.9);
+
+        // Pila de troncos con corteza y anillos claros
+        for (let row = 0; row < 2; row++) {
+          for (let k = 0; k < 3 - row; k++) {
+            const lx = cx + 15 + k * 4 + row * 2;
+            const ly = cy + 6 - row * 3;
+            px(ctx, lx, ly, 4, 3, '#47301e');
+            px(ctx, lx + 1, ly, 2, 2, '#7a5638');
+            px(ctx, lx, ly + 1, 1, 1, '#dfc08c');
+          }
+        }
+
+        // Banco de sierra con hoja animada y virutas
+        const sawOffset = Math.round(Math.sin(t * 10) * 1.4);
+        px(ctx, cx - 15, cy + 11, 13, 3, '#4f3722');
+        px(ctx, cx - 14, cy + 9, 11, 2, '#9c744c');
+        px(ctx, cx - 9, cy + 6 + sawOffset, 2, 6, '#d4dfe4');
+        px(ctx, cx - 8, cy + 6 + sawOffset, 1, 6, '#7b8c96');
+        const chipY = Math.floor((t * 12) % 4);
+        px(ctx, cx - 11, cy + 9 - chipY, 1, 1, '#e6c98c');
+        px(ctx, cx - 6, cy + 8 - ((chipY + 2) % 4), 1, 1, '#e6c98c');
+      }
+
+      // =========================================================================
+      // 1D) MERCADO REAL (Conservado tal cual te encantó + adoquines texturizados + colores facción)
+      // =========================================================================
+      function drawMarket(ctx, cx, cy, t, fac) {
+        drawStageBase(ctx, cx, cy + 6, 46, 23, 'rock');
+
+        // Plaza empedrada texturizada con adoquines sutiles
+        fillIsoDiamond(ctx, cx, cy - 10, 31, 15, '#968f80');
+        fillIsoDiamond(ctx, cx, cy - 9, 28, 13, '#b5ad9b');
+        for (let dy = -6; dy <= 10; dy += 3) {
+          for (let dx = -16; dx <= 16; dx += 5) {
+            if (Math.abs(dx) / 26 + Math.abs(dy - 2) / 12 < 0.9) {
+              const n = hash2(cx + dx, cy + dy, 911);
+              px(ctx, cx + dx, cy + dy, 2, 1, n > 0.5 ? '#c7bfad' : '#9c9586');
+            }
+          }
+        }
+
+        const drawStall = (sx, sy, c1, c2, phase) => {
+          const flutter = Math.round(Math.sin(t * 4.5 + phase) * 0.6);
+          ctx.fillStyle = 'rgba(20, 24, 26, 0.28)';
+          ctx.fillRect(sx - 7, sy + 2, 16, 4);
+          px(ctx, sx - 6, sy - 6, 1, 9, '#4e3928');
+          px(ctx, sx + 5, sy - 6, 1, 9, '#4e3928');
+          px(ctx, sx - 6, sy - 1, 12, 4, '#7d5c3b');
+          px(ctx, sx - 5, sy - 1, 10, 1, '#a67f54');
+          px(ctx, sx - 5, sy + 1, 10, 1, '#5e442b');
+          for (let dx = -7; dx <= 6; dx += 2) {
+            px(ctx, sx + dx, sy - 9, 2, 4, ((dx + 7) / 2) % 2 === 0 ? c1 : c2);
+          }
+          px(ctx, sx - 7, sy - 5 + flutter, 14, 1, '#2d2622');
+        };
+
+        drawStall(cx - 12, cy + 1, fac.stall1, '#e3d8c1', 0);
+        drawStall(cx + 12, cy + 1, fac.stall2, '#e6dec9', 1.2);
+        drawStall(cx,      cy + 10, fac.stall3, '#dfe4e0', 2.4);
+
+        // Sacos de grano, barriles y brillo de monedas de oro
+        px(ctx, cx - 2, cy + 3, 4, 4, '#6b4e31');
+        px(ctx, cx - 1, cy + 3, 2, 3, '#946e46');
+        px(ctx, cx + 3, cy + 4, 3, 3, '#c7a454');
+        if (Math.sin(t * 5) > 0.2) px(ctx, cx + 4, cy + 4, 1, 1, '#fff0a8');
+      }
+
+      // =========================================================================
+      // 1E) CUARTEL MILITAR TEXTURIZADO (Perfil Mil)
+      // =========================================================================
+      function drawBarracks(ctx, cx, cy, t, fac) {
+        drawStageBase(ctx, cx, cy + 6, 48, 24, 'rock');
+
+        // Barracón fortificado de mampostería de piedra + tejado de tejas
+        drawTexturedBuilding(ctx, cx - 18, cy + 5, 24, 13, 7, fac, {
+          windows: true, warmWindows: true, door: true, sideW: 8,
+        });
+        // Torre cilíndrica lateral de vigilancia
+        drawRoundTower(ctx, cx + 15, cy + 5, 5, 19, 9, fac, {
+          windows: 2, warm: false, banner: true, time: t, phase: 0.6,
+        });
+
+        // Arena de entrenamiento compactada
+        fillIsoDiamond(ctx, cx - 4, cy + 4, 16, 7, '#a39374');
+
+        // Muñeco de práctica y armero de lanzas + escudo de la facción
+        px(ctx, cx - 16, cy + 11, 2, 6, '#573f2a');
+        px(ctx, cx - 18, cy + 12, 6, 2, '#b59c62');
+        px(ctx, cx - 16, cy + 9, 2, 2, '#d4bc82');
+
+        px(ctx, cx + 2, cy + 12, 10, 2, '#4a3625');
+        for (let k = 0; k < 3; k++) {
+          px(ctx, cx + 3 + k * 3, cy + 7, 1, 6, '#7a5c3e');
+          px(ctx, cx + 3 + k * 3, cy + 6, 1, 2, '#ced7db');
+        }
+        px(ctx, cx - 3, cy + 11, 3, 4, fac.banner1);
+        px(ctx, cx - 2, cy + 12, 1, 2, fac.trim);
+      }
+
+      // =========================================================================
+      // 1F) TORRE DE VIGÍA CILÍNDRICA Y ALMENADA (Perfil Def)
+      // =========================================================================
+      function drawWatchtower(ctx, cx, cy, t, fac) {
+        drawStageBase(ctx, cx, cy + 8, 40, 20, 'rock');
+        drawAutumnTree(ctx, cx - 20, cy + 6, 'gold', 1);
+        drawAutumnTree(ctx, cx + 20, cy + 8, 'olive', 1);
+
+        // Basamento de mampostería + torre cilíndrica alta con almenas y brasero encendido
+        drawTexturedBuilding(ctx, cx - 9, cy + 10, 14, 8, 0, fac, { door: true, sideW: 5 });
+        drawRoundTower(ctx, cx, cy + 4, 6, 22, 0, fac, { windows: 3, warm: true });
+
+        // Brasero de alerta encendido en lo alto de la torre
+        px(ctx, cx - 2, cy - 22, 5, 2, '#2e2926');
+        const fl = Math.floor((t * 9) % 3);
+        px(ctx, cx - 1, cy - 25 - (fl === 1 ? 1 : 0), 3, 3, '#e07a32');
+        px(ctx, cx,     cy - 26, 2, 3, '#f7d86a');
+        drawSmoke(ctx, cx, cy - 27, t, 1.1, false);
+        drawBanner(ctx, cx + 5, cy - 20, 7, fac.banner1, fac.banner2, t, 1.7);
+      }
+
+      // =========================================================================
+      // 1G) PUENTE DE PIEDRA MEDIEVAL DETALLADO (ARCOS, TAJAMARES, FAROLES Y ESPUMA)
+      // =========================================================================
+      function drawStoneBridge(ctx, cx, cy, t, fac) {
+        // Río / estrecho ancho con degradado de profundidad y ondas pixel-art
+        const hw = 64, hh = 30, topY = cy - 22;
+        for (let dy = 0; dy < hh * 2; dy++) {
+          const half = dy < hh
+            ? Math.round(((dy + 0.5) / hh) * hw)
+            : Math.round(((hh * 2 - 0.5 - dy) / hh) * hw);
+          for (let rx = -half; rx < half; rx++) {
+            const x = cx + rx, y = topY + dy;
+            const n = hash2(x, y, 977);
+            const depthCol = (Math.abs(rx) < 28)
+              ? (n > 0.78 ? '#567485' : n < 0.25 ? '#3a5363' : '#476273')
+              : (n > 0.72 ? '#6b8999' : '#537080');
+            ctx.fillStyle = depthCol;
+            ctx.fillRect(x, y, 1, 1);
+          }
+        }
+
+        // Dos riberas verdes con taludes de roca y caminos empedrados conectando al puente
+        drawStageBase(ctx, cx - 44, cy - 11, 22, 11, 'olive');
+        drawStageBase(ctx, cx + 44, cy + 19, 22, 11, 'olive');
+        drawAutumnTree(ctx, cx - 50, cy - 15, 'gold', 1);
+        drawAutumnTree(ctx, cx + 50, cy + 16, 'pine', 1);
+
+        // Sombra proyectada del viaducto sobre el agua del río
+        ctx.fillStyle = 'rgba(18, 28, 36, 0.36)';
+        for (let step = -32; step <= 32; step++) {
+          const sx = cx + step;
+          const sy = Math.round(cy + step * 0.48) + 8;
+          ctx.fillRect(sx, sy, 2, 5);
+        }
+
+        // PILARES DE PIEDRA CON TAJAMARES EN PUNTA (CUTWATERS) Y MUSGO HÚMEDO
+        const piers = [-22, 0, 22];
+        for (const pOff of piers) {
+          const pxC = cx + pOff;
+          const pyC = Math.round(cy + pOff * 0.48);
+          // Contrafuerte / tajamar triangular rompiendo la corriente
+          fillStoneWall(ctx, pxC - 4, pyC + 1, 6, 12, fac, false, true);
+          fillStoneWall(ctx, pxC + 2, pyC + 1, 4, 12, fac, true, true);
+          // Punta del tajamar orientada hacia la corriente
+          px(ctx, pxC - 5, pyC + 5, 2, 7, fac.stoneHi);
+          px(ctx, pxC - 6, pyC + 8, 1, 4, fac.stoneMid);
+          // Línea húmeda verdosa en la base del agua
+          px(ctx, pxC - 5, pyC + 11, 11, 2, '#3d5245');
+          // Espuma animada rompiendo contra el tajamar
+          const wv = Math.sin(t * 2.8 + pOff * 0.25);
+          const fW = wv > 0.2 ? 12 : wv > -0.3 ? 9 : 6;
+          px(ctx, pxC - 6, pyC + 12, fW, 1, '#dae6e4');
+          if (wv > 0.1) px(ctx, pxC - 5, pyC + 13, Math.max(3, fW - 4), 1, '#a9c2c7');
+        }
+
+        // ARCOS DE MEDIO PUNTO + DOVELAS + CALZADA ADOQUINADA + PRETILES ALMENADOS
+        for (let step = -34; step <= 34; step++) {
+          const bx = cx + step;
+          const by = Math.round(cy + step * 0.48);
+          // Altura de arco hueco entre pilares (en -11 y +11)
+          const dArchL = Math.abs(step + 11);
+          const dArchR = Math.abs(step - 11);
+          const dArchOutL = Math.abs(step + 31);
+          const dArchOutR = Math.abs(step - 31);
+          const minD = Math.min(dArchL, dArchR, dArchOutL, dArchOutR);
+          const archCut = minD < 8 ? Math.round(Math.sqrt(64 - minD * minD) * 0.88) : 0;
+
+          // Muro lateral del puente (con dovelas de piedra bordeando cada arco!)
+          const wallBot = 11 - archCut;
+          for (let wy = 0; wy < wallBot; wy++) {
+            const py = by + wy + 1;
+            const n = hash2(bx, py, 941);
+            let col;
+            if (wy === wallBot - 1 && archCut > 0) col = fac.stoneHi; // dovela iluminada del arco
+            else if (wy === wallBot - 2 && archCut > 0) col = '#3d3935';
+            else col = (wy % 3 === 2 && n > 0.4) ? fac.stoneDark : (n > 0.6 ? fac.stoneMid : fac.stoneShade);
+            ctx.fillStyle = col;
+            ctx.fillRect(bx, py, 1, 1);
+          }
+          // Hueco oscuro profundo bajo el arco del puente
+          if (archCut > 1) {
+            px(ctx, bx, by + wallBot + 1, 1, Math.min(3, archCut - 1), '#222d36');
+          }
+
+          // Calzada adoquinada de 8px de ancho con rodadas de carreta
+          for (let rw = -5; rw <= 2; rw++) {
+            const ry = by + rw - 2;
+            const n = hash2(bx, ry, 953);
+            let col = n > 0.65 ? '#d9d2c2' : n < 0.25 ? '#9c9586' : '#bdb6a6';
+            if (rw === -3 || rw === 0) col = n > 0.4 ? '#a89f8d' : '#948b7a'; // huellas de carretas
+            ctx.fillStyle = col;
+            ctx.fillRect(bx, ry, 1, 1);
+          }
+
+          // Pretil trasero (iluminado) y pretil delantero (con almenas/pilares)
+          const merlon = ((step + 60) % 5 < 3) ? 1 : 0;
+          px(ctx, bx, by - 9 - merlon, 1, 2 + merlon, (step & 1) ? fac.stoneHi : fac.stoneMid);
+          px(ctx, bx, by - 7, 1, 1, '#57524b');
+          px(ctx, bx, by - 1 - merlon, 1, 3 + merlon, (step & 1) ? fac.stoneMid : fac.stoneShade);
+          px(ctx, bx, by + 2, 1, 1, '#36332f');
+        }
+
+        // Faroles medievales encendidos sobre los pilares centrales + estandarte de la facción!
+        for (const pOff of [-22, 0, 22]) {
+          const lx = cx + pOff;
+          const ly = Math.round(cy + pOff * 0.48) - 10;
+          px(ctx, lx - 1, ly - 1, 3, 3, fac.stoneHi);
+          px(ctx, lx, ly - 5, 1, 4, '#2c2927');
+          const glow = Math.sin(t * 7 + pOff) > -0.2;
+          px(ctx, lx - 1, ly - 6, 3, 2, '#2c2927');
+          px(ctx, lx, ly - 6, 1, 2, glow ? '#f7d469' : '#d98a3b');
+          ctx.fillStyle = glow ? 'rgba(247, 212, 105, 0.22)' : 'rgba(217, 138, 59, 0.14)';
+          ctx.fillRect(lx - 2, ly - 7, 5, 4);
+        }
+        drawBanner(ctx, cx, cy - 12, 8, fac.banner1, fac.banner2, t, 0.5);
+      }
+
+      // =========================================================================
+      // 2) COMPARATIVA DE FACCIONES REBELDES (Mismos edificios en colores distintos!)
+      // =========================================================================
+      function drawRebelFactionsShowcase(ctx, cx, cy, t) {
+        // Izquierda: Reino Rebelde Ocre (Torre + Granja con cultivos)
+        const lx = cx - 48;
+        drawStageBase(ctx, lx, cy + 8, 36, 18, 'olive');
+        drawTexturedBuilding(ctx, lx - 15, cy + 5, 16, 11, 6, FACTIONS.rebel_ochre, {
+          style: 'timber', windows: true, warmWindows: true, door: true, sideW: 6,
+        });
+        drawRoundTower(ctx, lx + 11, cy + 6, 5, 18, 10, FACTIONS.rebel_ochre, {
+          windows: 2, warm: true, banner: true, time: t, phase: 0.4,
+        });
+
+        // Centro: Reino Rebelde Azul Pizarra
+        drawStageBase(ctx, cx, cy + 8, 36, 18, 'olive');
+        drawTexturedBuilding(ctx, cx - 15, cy + 5, 16, 11, 6, FACTIONS.rebel_slate, {
+          windows: true, warmWindows: true, door: true, sideW: 6,
+        });
+        drawRoundTower(ctx, cx + 11, cy + 6, 5, 18, 10, FACTIONS.rebel_slate, {
+          windows: 2, warm: true, banner: true, time: t, phase: 1.5,
+        });
+
+        // Derecha: Reino de Mártires (-100 Odio Eterno: mismos edificios pero en piedra sombría y carmesí oscuro)
+        const rx = cx + 48;
+        drawStageBase(ctx, rx, cy + 8, 36, 18, 'dark');
+        drawTexturedBuilding(ctx, rx - 15, cy + 5, 16, 11, 6, FACTIONS.martyr, {
+          windows: true, warmWindows: true, door: true, sideW: 6,
+        });
+        drawRoundTower(ctx, rx + 11, cy + 6, 5, 18, 10, FACTIONS.martyr, {
+          windows: 2, warm: true, banner: true, time: t, phase: 2.6,
+        });
+        drawSmoke(ctx, rx - 8, cy - 13, t, 1.2, true);
+      }
+
+      // =========================================================================
+      // 3) UNIDADES: ALDEANOS, ESPÍAS, TROPAS Y CONTRAMEDIDAS
+      // =========================================================================
+      function getUnitPal(fac) {
+        return {
+          k: '#1c1f22', s: '#e6be98', d: '#bf936d', h: '#593d28',
+          w: '#e6dfd1', g: '#5c6b4b', y: '#d4ae4f', b: '#7a593a',
+          r: fac.surcoat, R: fac.surcoatDark,
+          c: '#34414d', C: '#222b33', m: '#b7c3c9', M: '#75828a',
+          f: '#e87932', Y: '#fae078', K: '#1c1f22',
+        };
+      }
+
+      const SPR_VILLAGER = ['....kkk....','...khhhk...','...ksssk...','....kdk....','..kkwwwkk..','.kswwwwwsk.','.k.kwwwk.k.','...kbbbk...','...kb.bk...','...kk.kk...'];
+      const SPR_FARMER   = ['..kkyyykk..','.kyyyyyyyk.','...ksssk...','....kdk....','..kkgggkk..','.ksgggggyk.','.k.kgggyyk.','...kbbbyk..','...kb.bk...','...kk.kk...'];
+      const SPR_LUMBER   = ['....kkk....','...khhhk...','...ksssk.km','....kdk.kmm','..kkbbbkbk.','.ksbbbbbkk.','.k.kbbbk...','...kccck...','...kc.ck...','...kk.kk...'];
+      const SPR_MERCHANT = ['...kkrkk...','...ksssk...','....kdk....','..kkwwwkk..','.kswwwwwsk.','.k.kyyyk.k.','..kyyyykk..','...kbbbk...','...kb.bk...','...kk.kk...'];
+      const SPR_REBEL    = ['.......Yf..','....kkkfk..','...khhhk.b.','...ksssk.b.','..kkRRRkkb.','.ksRRRRRsk.','...kRRRk...','..kb..bk...','.kk....kk..','...........'];
+
+      function drawVillagersLineup(ctx, cx, cy, t, fac) {
+        drawStageBase(ctx, cx, cy + 8, 56, 20, 'olive');
+        const pal = getUnitPal(fac);
+        const list = [
+          { x: cx - 36, spr: SPR_VILLAGER, ph: 0 },
+          { x: cx - 18, spr: SPR_FARMER,   ph: 1.1 },
+          { x: cx,      spr: SPR_LUMBER,   ph: 2.2 },
+          { x: cx + 18, spr: SPR_MERCHANT, ph: 3.3 },
+          { x: cx + 36, spr: SPR_REBEL,    ph: 4.4, angry: true },
+        ];
+        for (const u of list) {
+          const bob = Math.round(Math.abs(Math.sin(t * 6 + u.ph)) * -1.4);
+          ctx.fillStyle = 'rgba(18, 24, 22, 0.34)';
+          ctx.fillRect(u.x - 3, cy + 7, 7, 2);
+          drawMatrix(ctx, u.spr, pal, u.x - 5, cy - 3 + bob);
+          if (u.angry && Math.sin(t * 7) > -0.2) {
+            px(ctx, u.x - 1, cy - 10 + bob, 2, 4, '#d9483b');
+            px(ctx, u.x - 1, cy - 5 + bob, 2, 1, '#f5d27a');
+          }
+        }
+      }
+
+      const SPR_SPY = ['...kccck...','..kcCCCck..','..kCkskCk..','...krrrk...','..kcccccK..','.kccCCCcck.','.k.kCCCk.k.','...kc.ck...','..kk...kk..'];
+      const SPR_COUNTERSPY = ['...kccck...','..kCrrrCk..','..kCkskCk..','..kCCCCCk..','.kCccccCCk.','.k.kCCCk.m.','...kC.Ck.m.','...kk.kk...'];
+
+      function drawSpies(ctx, cx, cy, t, fac) {
+        drawStageBase(ctx, cx, cy + 8, 44, 18, 'dark');
+        const pal = getUnitPal(fac);
+
+        const stealthAlpha = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * 3.4));
+        const stepX = Math.round(Math.sin(t * 2.2) * 3);
+        ctx.save();
+        ctx.globalAlpha = stealthAlpha;
+        drawMatrix(ctx, SPR_SPY, pal, cx - 22 + stepX, cy - 2);
+        ctx.restore();
+
+        drawMatrix(ctx, SPR_SPY, pal, cx - 4, cy - 2);
+        const pulse = Math.round(Math.sin(t * 4.5) * 1.2);
+        px(ctx, cx - 2, cy - 11 + pulse, 7, 5, '#241f1c');
+        px(ctx, cx - 1, cy - 10 + pulse, 5, 3, '#e3c878');
+        px(ctx, cx,     cy - 9 + pulse,  3, 1, '#7d5928');
+
+        drawMatrix(ctx, SPR_COUNTERSPY, pal, cx + 16, cy - 1);
+        const sweep = (t * 2.0) % 1;
+        const rad = Math.round(4 + sweep * 8);
+        const a = (1 - sweep) * 0.8;
+        ctx.fillStyle = `rgba(218, 86, 68, ${a.toFixed(2)})`;
+        ctx.fillRect(cx + 21 - rad, cy + 7, rad * 2, 1);
+        ctx.fillRect(cx + 21 - Math.round(rad * 0.6), cy + 5, Math.round(rad * 1.2), 1);
+        ctx.fillRect(cx + 21 - Math.round(rad * 0.6), cy + 9, Math.round(rad * 1.2), 1);
+        px(ctx, cx + 18, cy - 9, 7, 3, '#2b1b1a');
+        px(ctx, cx + 19, cy - 8, 5, 1, '#e86854');
+        px(ctx, cx + 21, cy - 8, 1, 1, '#fff2c2');
+      }
+
+      const SPR_ROYAL_GUARD   = ['...kmmmk..m','...kmMmk..m','...ksssk..b','..kkrRrk..b','.kmmrRrkbkb','.kmMrRrkk.b','.kmmrRrk..b','...kM.Mk..b','...kk.kk...'];
+      const SPR_KNIGHT        = ['.....kmmk....','....ksssk....','...kkrRrk....','..khhRRRkhhk.','.khhhhhRRhhhk','kh.khhhRRhhhk','k..kh.khh..hk','...kk..kk..kk'];
+      const SPR_ANTI_CAV_PIKE = ['..........mm.','...kMMk..mm..','...kssskmm...','..kkggbkb....','.ksggbggk....','...kgbbk.....','...kg.gk.....','..kk..kk.....'];
+      const SPR_GUERRILLA     = ['...kgggk.....','..kgsssgk.k..','..kgggggk.bk.','.kggbbbggkbmk','..kgggggk.bk.','...kg.gk..k..','...kk.kk.....'];
+
+      function drawArmyAndCounters(ctx, cx, cy, t, fac) {
+        drawStageBase(ctx, cx, cy + 8, 56, 20, 'ochre');
+        const pal = getUnitPal(fac);
+        const bob1 = Math.round(Math.sin(t * 6.5) * 0.8);
+        const bob2 = Math.round(Math.sin(t * 7.5 + 1.2) * 1.1);
+
+        ctx.fillStyle = 'rgba(20, 24, 22, 0.34)';
+        ctx.fillRect(cx - 40, cy + 7, 9, 2);
+        drawMatrix(ctx, SPR_ROYAL_GUARD, pal, cx - 41, cy - 2 + bob1);
+
+        ctx.fillRect(cx - 21, cy + 8, 12, 2);
+        drawMatrix(ctx, SPR_KNIGHT, pal, cx - 22, cy - 1 + bob2);
+
+        ctx.fillRect(cx + 4, cy + 7, 9, 2);
+        const thrust = Math.round(Math.sin(t * 4.2) * 1.0);
+        drawMatrix(ctx, SPR_ANTI_CAV_PIKE, pal, cx + 3 + thrust, cy - 1);
+
+        drawAutumnTree(ctx, cx + 34, cy + 8, 'olive', 1);
+        const ambush = Math.sin(t * 2.8) > -0.25 ? 0 : 2;
+        drawMatrix(ctx, SPR_GUERRILLA, pal, cx + 24, cy - 1 + ambush);
+      }
+
+      // =========================================================================
+      // TARJETAS DEL CATÁLOGO
+      // =========================================================================
+      const ITEMS = [
+        // 6 ESTILOS DE CASTILLOS SELECCIONABLES POR EL JUGADOR (Y POR LOS REINOS REBELDES)
+        {
+          id: 'castle-bastion', cat: 'castillos', catLabel: 'Castillo 1 · Bastión', wide: true, tall: true, minLw: 158, minLh: 92,
+          title: 'Castillo 1 · Bastión Real Amurallado', axis: 'Exp + Def', axisClass: 'def',
+          desc: 'Fortaleza amplia de 6 torres cilíndricas, chapiteles cónicos de tejas, viaducto arqueado, muralla almenada y portón con rastrillo metálico.',
+          draw: (ctx, cx, cy, t, fac) => drawRoyalCastle(ctx, cx, cy + 4, t, fac),
+        },
+        {
+          id: 'castle-alpine', cat: 'castillos', catLabel: 'Castillo 2 · Alpino', tall: true, minLw: 132, minLh: 96,
+          title: 'Castillo 2 · Alcázar Alpino de Aguja', axis: 'Exp + Def', axisClass: 'def',
+          desc: 'Inspirado en tu referencia alpina: pabellones con hastiales escalonados, tejados de tejas vivas y una altísima torre cilíndrica vigía con galería oscura.',
+          draw: (ctx, cx, cy, t, fac) => drawCastleAlpine(ctx, cx, cy + 8, t, fac),
+        },
+        {
+          id: 'castle-neuschwanstein', cat: 'castillos', catLabel: 'Castillo 3 · Gótico', tall: true, minLw: 142, minLh: 96,
+          title: 'Castillo 3 · Ciudadela del Gran Arco', axis: 'Exp + Def', axisClass: 'def',
+          desc: 'Palacio romántico de montaña articulado en torno a un monumental arco gótico central, torres voladizas y una aguja principal altísima.',
+          draw: (ctx, cx, cy, t, fac) => drawCastleNeuschwanstein(ctx, cx, cy + 8, t, fac),
+        },
+        {
+          id: 'castle-crown', cat: 'castillos', catLabel: 'Castillo 4 · Corona', tall: true, minLw: 142, minLh: 96,
+          title: 'Castillo 4 · Palacio de la Corona', axis: 'Exp + Def', axisClass: 'def',
+          desc: 'Portada simétrica con gran portón arqueado de roble tachonado, torres cilíndricas gemelas al frente, sendero ascendente y aguja imperial.',
+          draw: (ctx, cx, cy, t, fac) => drawCastleCrown(ctx, cx, cy + 8, t, fac),
+        },
+        {
+          id: 'castle-fairytale', cat: 'castillos', catLabel: 'Castillo 5 · Cuento', tall: true, minLw: 144, minLh: 96,
+          title: 'Castillo 5 · Palacio de Cuento de Hadas', axis: 'Exp + Def', axisClass: 'def',
+          desc: 'Silueta encantada con 7 torres escalonadas de distintas alturas, hastial gótico, banderines ondeando y patios a desnivel.',
+          draw: (ctx, cx, cy, t, fac) => drawCastleFairytale(ctx, cx, cy + 8, t, fac),
+        },
+        {
+          id: 'castle-highland', cat: 'castillos', catLabel: 'Castillo 6 · Sierra', tall: true, minLw: 140, minLh: 92,
+          title: 'Castillo 6 · Fortaleza de Cumbre Nórdica', axis: 'Exp + Def', axisClass: 'def',
+          desc: 'Conjunto asimétrico y austero de 4 torreones escalonados con tejados inclinados y muralla de cresta rodeada de pinos.',
+          draw: (ctx, cx, cy, t, fac) => drawCastleHighland(ctx, cx, cy + 6, t, fac),
+        },
+        {
+          id: 'farm', cat: 'reino', catLabel: 'Edificio · Comida', wide: true, minLw: 146, minLh: 74,
+          title: 'Granja y Cuadrículas de Cultivo (Con Caminos e Iluminación)', axis: '+Eco · Comida', axisClass: 'eco',
+          desc: 'Reutiliza las cuadrículas agrícolas isométricas (trigo, cebada y brotes) ahora con surcos iluminados por el sol, mecido por la brisa, caminos de tierra y granero con entramado de madera.',
+          draw: (ctx, cx, cy, t, fac) => drawFarm(ctx, cx, cy + 2, t, fac),
+        },
+        {
+          id: 'bridge', cat: 'reino', catLabel: 'Infraestructura HD', wide: true, minLw: 152, minLh: 74,
+          title: 'Puente de Piedra Medieval (Arcos, Tajamares y Faroles)', axis: '+Exp · Rutas', axisClass: 'def',
+          desc: 'Viaducto de piedra con arcos de medio punto, dovelas iluminadas, tajamares rompiendo la corriente con espuma viva, calzada adoquinada con rodadas de carreta, pretiles almenados y faroles encendidos.',
+          draw: (ctx, cx, cy, t, fac) => drawStoneBridge(ctx, cx, cy + 2, t, fac),
+        },
+        {
+          id: 'market', cat: 'reino', catLabel: 'Edificio · Oro', minLw: 112, minLh: 66,
+          title: 'Mercado Real', axis: '+Eco · Oro', axisClass: 'eco',
+          desc: 'Mismo diseño aprobado de 3 toldos medievales con adoquines texturizados, barriles, sacos de grano y colores dinámicos de facción.',
+          draw: (ctx, cx, cy, t, fac) => drawMarket(ctx, cx, cy + 2, t, fac),
+        },
+        {
+          id: 'sawmill', cat: 'reino', catLabel: 'Edificio · Madera', minLw: 112, minLh: 66,
+          title: 'Aserradero Texturizado', axis: '+Eco · Madera', axisClass: 'eco',
+          desc: 'Taller de tablones de madera con veta y tejas, sendero de aserrín, troncos apilados y sierra animada con virutas.',
+          draw: (ctx, cx, cy, t, fac) => drawSawmill(ctx, cx, cy + 2, t, fac),
+        },
+        {
+          id: 'barracks', cat: 'reino', catLabel: 'Edificio · Militar', minLw: 114, minLh: 68,
+          title: 'Cuartel Militar', axis: '+Mil · Presión', axisClass: '',
+          desc: 'Guarnición de mampostería de piedra, torre cilíndrica con chapitel, patio de entrenamiento, armero de lanzas y escudo de facción.',
+          draw: (ctx, cx, cy, t, fac) => drawBarracks(ctx, cx, cy + 4, t, fac),
+        },
+        {
+          id: 'watchtower', cat: 'reino', catLabel: 'Edificio · Defensa', minLw: 100, minLh: 74,
+          title: 'Torre de Vigía Cilíndrica', axis: '+Def', axisClass: 'def',
+          desc: 'Torre cilíndrica de piedra texturizada con almenas, basamento fortificado, estandarte y brasero de alerta encendido.',
+          draw: (ctx, cx, cy, t, fac) => drawWatchtower(ctx, cx, cy + 6, t, fac),
+        },
+        {
+          id: 'rebels', cat: 'rebeldes', catLabel: 'Variantes de Facción', wide: true, minLw: 180, minLh: 68,
+          title: 'Reinos Rebeldes (Mismos Edificios en Paletas Rivales)', axis: 'Ocre / Azul / Mártir', axisClass: '',
+          desc: 'Cada reino rebelde construye exactamente las mismas granjas, puentes, aserraderos y castillos pero en su paleta de facción: Ocre, Azul Pizarra o Mártires (-100 en piedra oscura). Prueba también el selector arriba.',
+          draw: (ctx, cx, cy, t) => drawRebelFactionsShowcase(ctx, cx, cy + 3, t),
+        },
+        {
+          id: 'villagers', cat: 'unidades', catLabel: 'Población', wide: true, minLw: 132, minLh: 54,
+          title: 'Aldeanos, Trabajadores y Rebelde Huyendo', axis: 'Felicidad / Trabajo', axisClass: 'eco',
+          desc: 'Ciudadano sin trabajo, granjero con sombrero de paja, leñador con hacha, mercader y ciudadano rebelde (felicidad 0) huyendo con antorcha.',
+          draw: (ctx, cx, cy, t, fac) => drawVillagersLineup(ctx, cx, cy + 2, t, fac),
+        },
+        {
+          id: 'spies', cat: 'unidades', catLabel: 'Espionaje', minLw: 108, minLh: 56,
+          title: 'Espías y Contraespionaje', axis: 'Inteligencia', axisClass: 'spy',
+          desc: 'Agente en sigilo, infiltrado robando tácticas del perfil IA y contraespía rebelde haciendo barrido de detección.',
+          draw: (ctx, cx, cy, t, fac) => drawSpies(ctx, cx, cy + 3, t, fac),
+        },
+        {
+          id: 'army', cat: 'ejercito', catLabel: 'Evolución Reina Roja', wide: true, minLw: 134, minLh: 54,
+          title: 'Tropas Reales vs Contramedidas Rebeldes', axis: 'Adaptación IA', axisClass: '',
+          desc: 'Infantería y caballería de la facción activa frente a las contramedidas evolutivas: Lanceros Antimontados y Guerrilleros de Emboscada.',
+          draw: (ctx, cx, cy, t, fac) => drawArmyAndCounters(ctx, cx, cy + 2, t, fac),
+        },
+      ];
+
+      // =========================================================================
+      // MOTOR DE RENDERIZADO DEL CATÁLOGO
+      // =========================================================================
+      let pixelZoom = 3;
+      let speedMult = 1;
+      let activeCat = 'all';
+      let simTime = 0;
+      let lastTs = performance.now();
+
+      const gridEl = document.getElementById('cards-grid');
+      const runtimes = [];
+
+      function buildCards() {
+        gridEl.innerHTML = '';
+        runtimes.length = 0;
+        const list = activeCat === 'all' ? ITEMS : ITEMS.filter((it) => it.cat === activeCat);
+        for (const item of list) {
+          const card = document.createElement('article');
+          card.className = `card${item.wide ? ' wide' : ''}${item.tall ? ' tall' : ''}`;
+          card.innerHTML = `
+            <div class="stage-wrap">
+              <canvas></canvas>
+              <span class="badge">LIVE · TEXTURIZADO</span>
+              <span class="cat-tag">${item.catLabel}</span>
+            </div>
+            <div class="card-body">
+              <h3 class="card-title">
+                <span>${item.title}</span>
+                <span class="axis-tag ${item.axisClass}">${item.axis}</span>
+              </h3>
+              <p class="card-desc">${item.desc}</p>
+            </div>
+          `;
+          gridEl.appendChild(card);
+          const cv = card.querySelector('canvas');
+          runtimes.push({ item, cv, ctx: cv.getContext('2d') });
+        }
+      }
+
+      function drawBg(ctx, w, h) {
+        const g = ctx.createLinearGradient(0, 0, 0, h);
+        g.addColorStop(0, '#2a3b45');
+        g.addColorStop(0.55, '#384c58');
+        g.addColorStop(1, '#263742');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, h);
+      }
+
+      function loop(ts) {
+        const dt = Math.min(0.05, (ts - lastTs) / 1000);
+        lastTs = ts;
+        simTime += dt * speedMult;
+        const fac = FACTIONS[activeFaction];
+
+        for (const rc of runtimes) {
+          const { cv, ctx, item } = rc;
+          const rect = cv.getBoundingClientRect();
+          if (rect.width < 10 || rect.height < 10) continue;
+
+          let effZoom = pixelZoom;
+          if (item.minLw || item.minLh) {
+            const zW = item.minLw ? Math.floor(rect.width / item.minLw) : pixelZoom;
+            const zH = item.minLh ? Math.floor(rect.height / item.minLh) : pixelZoom;
+            effZoom = Math.max(1, Math.min(pixelZoom, zW, zH));
+          }
+          const lw = Math.max(40, Math.round(rect.width / effZoom));
+          const lh = Math.max(30, Math.round(rect.height / effZoom));
+          if (cv.width !== lw || cv.height !== lh) {
+            cv.width = lw;
+            cv.height = lh;
+          }
+          ctx.imageSmoothingEnabled = false;
+          drawBg(ctx, lw, lh);
+          item.draw(ctx, Math.round(lw * 0.5), Math.round(lh * 0.55), simTime, fac);
+        }
+        requestAnimationFrame(loop);
+      }
+
+      document.querySelectorAll('[data-faction]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('[data-faction]').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          activeFaction = btn.dataset.faction;
+        });
+      });
+      document.querySelectorAll('[data-zoom]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('[data-zoom]').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          pixelZoom = Number(btn.dataset.zoom);
+        });
+      });
+      document.querySelectorAll('[data-speed]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('[data-speed]').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          speedMult = Number(btn.dataset.speed);
+        });
+      });
+      document.querySelectorAll('#tabs .tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#tabs .tab-btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          activeCat = btn.dataset.cat;
+          buildCards();
+        });
+      });
+
+      buildCards();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
