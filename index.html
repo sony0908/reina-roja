@@ -21,13 +21,13 @@
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
-      width: 100%; height: 100%; overflow: hidden;
+      position: fixed; inset: 0; width: 100%; height: 100%; overflow: hidden;
       background: var(--bg); color: var(--text); font-family: var(--sans);
       touch-action: none; user-select: none; -webkit-user-select: none;
     }
 
     #viewport {
-      display: block; width: 100vw; height: 100vh;
+      position: fixed; inset: 0; display: block; width: 100%; height: 100%;
       cursor: grab; image-rendering: pixelated; image-rendering: crisp-edges;
     }
     #viewport.dragging { cursor: grabbing; }
@@ -35,13 +35,15 @@
 
     /* ===== BARRA SUPERIOR DE RECURSOS Y ESTADO DEL REINO ===== */
     #hud-top {
-      position: fixed; top: 10px; left: 50%; transform: translateX(-50%);
-      z-index: 20; display: flex; flex-wrap: nowrap; align-items: center; gap: 10px;
-      padding: 7px 14px; max-width: calc(100vw - 20px); overflow-x: auto;
+      position: fixed; top: 8px; left: 50%; transform: translateX(-50%);
+      z-index: 22; display: flex; flex-wrap: nowrap; align-items: center; gap: 8px;
+      padding: 6px 12px; max-width: calc(100vw - 16px); overflow-x: auto;
+      scrollbar-width: none; -webkit-overflow-scrolling: touch;
       background: var(--ui-bg); border: 1px solid var(--border); border-radius: 11px;
-      backdrop-filter: blur(8px); box-shadow: 0 10px 28px rgba(0,0,0,0.42);
+      backdrop-filter: blur(8px); box-shadow: 0 8px 24px rgba(0,0,0,0.42);
       white-space: nowrap;
     }
+    #hud-top::-webkit-scrollbar, #hud-bottom::-webkit-scrollbar, #army-bar::-webkit-scrollbar { display: none; }
     .brand {
       font-weight: 900; font-size: 13px; letter-spacing: 0.08em;
       text-transform: uppercase; color: var(--crimson);
@@ -86,17 +88,18 @@
     .mini-btn.danger { border-color: rgba(201,71,62,0.55); color: #ffaca3; }
     .mini-btn.danger:hover { background: rgba(201,71,62,0.3); }
 
-    /* ===== BARRA INFERIOR DE CONSTRUCCIÓN Y PANELES ===== */
+    /* ===== BARRA INFERIOR EXCLUSIVA DE CONSTRUCCIÓN ===== */
     #hud-bottom {
-      position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
-      z-index: 20; display: flex; align-items: center; gap: 7px;
-      padding: 7px 10px; max-width: calc(100vw - 20px); overflow-x: auto;
+      position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%);
+      z-index: 20; display: flex; align-items: center; gap: 6px;
+      padding: 6px 8px; max-width: calc(100vw - 16px); overflow-x: auto;
+      scrollbar-width: none; -webkit-overflow-scrolling: touch;
       background: var(--ui-bg); border: 1px solid var(--border); border-radius: 12px;
       backdrop-filter: blur(8px); box-shadow: 0 10px 28px rgba(0,0,0,0.45);
     }
     .build-btn {
       display: flex; flex-direction: column; align-items: center; gap: 2px;
-      padding: 6px 10px; min-width: 78px;
+      padding: 6px 9px; min-width: 72px; flex-shrink: 0;
       background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.10);
       border-radius: 8px; color: var(--text); cursor: pointer; transition: all 0.14s ease;
     }
@@ -105,30 +108,88 @@
       background: rgba(216,181,98,0.26); border-color: var(--accent);
       box-shadow: 0 0 0 1px var(--accent);
     }
-    .build-btn .b-name { font-size: 11.5px; font-weight: 800; display: flex; align-items: center; gap: 4px; }
+    .build-btn .b-name { font-size: 11px; font-weight: 800; display: flex; align-items: center; gap: 4px; }
     .build-btn .b-cost { font-family: var(--mono); font-size: 10px; color: var(--muted); display: flex; align-items: center; gap: 5px; }
     .build-btn .b-cost .cost-part { display: inline-flex; align-items: center; gap: 2px; }
     .build-btn .b-cost .cost-part.gold { color: #ebd078; }
     .build-btn .b-cost .cost-part.lack { color: #ee7a6e; }
     .build-btn.cant-afford { opacity: 0.62; }
-    .build-btn.panel-toggle { min-width: 74px; border-color: rgba(136,194,219,0.28); }
-    .build-btn.panel-toggle.active { background: rgba(136,194,219,0.22); border-color: var(--sky); box-shadow: none; }
 
-    /* ===== PANELES LATERALES FLOTANTES (POBLACIÓN, ESPIONAJE, REINOS REBELDES) ===== */
+    /* ===== DOCK LATERAL DERECHO SEPARADO: PUEBLO / GESTIÓN Y GUERRA ===== */
+    #right-dock {
+      position: fixed; right: 10px; top: 50%; transform: translateY(-50%);
+      z-index: 22; display: flex; flex-direction: column; gap: 8px;
+    }
+    .dock-group {
+      display: flex; flex-direction: column; gap: 5px; padding: 6px;
+      background: var(--ui-bg); border: 1px solid var(--border); border-radius: 12px;
+      backdrop-filter: blur(8px); box-shadow: 0 8px 24px rgba(0,0,0,0.42);
+    }
+    .dock-group.war { border-color: rgba(201, 71, 62, 0.48); }
+    .dock-lbl {
+      font-size: 9px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.08em;
+      text-align: center; color: var(--muted); padding: 0 2px 2px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+    .dock-group.war .dock-lbl { color: #f0978e; }
+    .dock-btn {
+      position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+      width: 56px; min-height: 48px; padding: 5px 4px;
+      background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.10);
+      border-radius: 9px; color: var(--text); cursor: pointer; transition: all 0.14s ease;
+    }
+    .dock-btn:hover { background: rgba(216,181,98,0.18); border-color: var(--accent); }
+    .dock-btn.active { background: rgba(216,181,98,0.28); border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+    .dock-group.war .dock-btn.active { background: rgba(201,71,62,0.32); border-color: #e86c61; box-shadow: 0 0 0 1px #e86c61; }
+    .dock-btn .d-ico { font-size: 16px; line-height: 1; display: flex; align-items: center; justify-content: center; }
+    .dock-btn .d-txt { font-size: 9.5px; font-weight: 800; color: var(--text); }
+    .dock-btn .d-badge {
+      position: absolute; top: -4px; right: -4px; min-width: 17px; height: 17px; padding: 0 4px;
+      border-radius: 9px; background: var(--accent); color: #161d22;
+      font-family: var(--mono); font-size: 9.5px; font-weight: 900;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.45);
+    }
+    .dock-group.war .dock-btn .d-badge { background: #e0584c; color: #fff; }
+
+    /* ===== PANELES LATERALES FLOTANTES (A LA IZQUIERDA DEL DOCK DERECHO) ===== */
     #side-drawer {
-      position: fixed; top: 62px; right: 14px; z-index: 25;
-      width: 340px; max-width: calc(100vw - 28px); max-height: calc(100vh - 152px);
-      overflow-y: auto; padding: 14px 16px;
+      position: fixed; top: 88px; right: 86px; z-index: 25;
+      width: 316px; max-width: calc(100vw - 98px); max-height: calc(100% - 170px);
+      overflow-y: auto; padding: 12px 13px;
       background: var(--ui-panel); border: 1px solid var(--border); border-radius: 13px;
       box-shadow: 0 14px 36px rgba(0,0,0,0.52); backdrop-filter: blur(10px);
-      display: none; flex-direction: column; gap: 12px;
+      display: none; flex-direction: column; gap: 10px;
     }
     #side-drawer.open { display: flex; }
     .drawer-head {
-      display: flex; align-items: center; justify-content: space-between;
-      border-bottom: 1px solid var(--border); padding-bottom: 8px;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      border-bottom: 1px solid var(--border); padding-bottom: 7px;
     }
-    .drawer-head h2 { font-size: 14px; font-weight: 800; color: var(--accent); letter-spacing: 0.04em; text-transform: uppercase; }
+    .drawer-head h2 { font-size: 13.5px; font-weight: 800; color: var(--accent); letter-spacing: 0.04em; text-transform: uppercase; display: flex; align-items: center; gap: 5px; }
+    .head-actions { display: flex; align-items: center; gap: 4px; }
+    .help-btn {
+      width: 22px; height: 22px; border-radius: 50%;
+      background: rgba(136,194,219,0.16); border: 1px solid rgba(136,194,219,0.45);
+      color: var(--sky); font-family: var(--mono); font-size: 12px; font-weight: 900;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+    }
+    .help-btn:hover, .help-btn.active { background: var(--sky); color: #141c21; }
+    .help-box {
+      background: rgba(136,194,219,0.10); border: 1px solid rgba(136,194,219,0.32);
+      border-radius: 8px; padding: 8px 10px; font-size: 11px; color: #d5e6ee; line-height: 1.45;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .unit-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; }
+    .unit-tile {
+      background: rgba(20, 30, 37, 0.78); border: 1px solid rgba(255,255,255,0.10);
+      border-radius: 9px; padding: 8px; display: flex; flex-direction: column; gap: 5px;
+    }
+    .unit-tile .u-top { display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 800; }
+    .unit-tile .u-cost { font-family: var(--mono); font-size: 10px; color: var(--muted); display: flex; align-items: center; gap: 5px; }
+    .mini-bar-row { display: grid; grid-template-columns: 20px 1fr 28px; align-items: center; gap: 5px; font-size: 10px; color: var(--muted); }
+    .mini-bar-row strong { font-family: var(--mono); text-align: right; color: var(--text); font-size: 10px; }
+    .bar-track.thin { height: 5px; }
     .close-x {
       background: transparent; border: none; color: var(--muted); font-size: 18px;
       cursor: pointer; line-height: 1; padding: 2px 6px;
@@ -136,7 +197,7 @@
     .close-x:hover { color: #fff; }
     .box {
       background: rgba(14, 20, 25, 0.56); border: 1px solid rgba(255,255,255,0.08);
-      border-radius: 9px; padding: 10px 11px; display: flex; flex-direction: column; gap: 7px;
+      border-radius: 9px; padding: 9px 10px; display: flex; flex-direction: column; gap: 7px;
     }
     .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
     .sub { font-size: 11px; color: var(--muted); line-height: 1.4; }
@@ -150,7 +211,7 @@
 
     .rebel-card {
       background: rgba(15, 22, 27, 0.72); border: 1px solid rgba(255,255,255,0.10);
-      border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 7px;
+      border-radius: 10px; padding: 9px; display: flex; flex-direction: column; gap: 6px;
     }
     .rebel-card.martyr { border-color: rgba(201,71,62,0.65); background: rgba(42, 18, 20, 0.72); }
     .rebel-card.ally { border-color: rgba(152,181,105,0.6); }
@@ -163,37 +224,65 @@
     .tag.martyr { background: #7d1d1a; color: #ffe5e3; }
     .tag.ally { background: rgba(152,181,105,0.24); color: #d7eba8; }
 
-    /* ===== CRÓNICA DE EVENTOS (TOASTS IZQUIERDA) ===== */
-    #chronicle {
-      position: fixed; left: 14px; bottom: 86px; z-index: 18;
-      width: 310px; max-width: calc(100vw - 28px);
-      display: flex; flex-direction: column; gap: 6px; pointer-events: none;
+    /* ===== RENGLÓN ÚNICO DE NOTICIAS + HISTORIAL ORGANIZADO ===== */
+    #news-wrap {
+      position: fixed; top: 52px; left: 50%; transform: translateX(-50%);
+      z-index: 21; width: min(500px, calc(100vw - 24px));
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      pointer-events: none;
     }
-    .event-toast {
-      padding: 7px 11px; border-radius: 8px; font-size: 11.5px; line-height: 1.35;
-      background: rgba(18, 26, 32, 0.88); border-left: 3px solid var(--accent);
-      color: var(--text); box-shadow: 0 6px 18px rgba(0,0,0,0.34);
+    #news-ticker {
+      pointer-events: auto; width: 100%; height: 27px; padding: 0 10px;
+      display: flex; align-items: center; gap: 7px; cursor: pointer;
+      background: rgba(16, 23, 29, 0.86); border: 1px solid var(--border);
+      border-left: 3px solid var(--accent); border-radius: 8px;
+      backdrop-filter: blur(6px); box-shadow: 0 4px 14px rgba(0,0,0,0.32);
+      font-size: 11.5px; color: var(--text);
     }
-    .event-toast.alert { border-left-color: var(--crimson); }
-    .event-toast.good { border-left-color: var(--olive); }
-    .event-toast.spy { border-left-color: #b78ad6; }
+    #news-ticker.alert { border-left-color: var(--crimson); }
+    #news-ticker.good { border-left-color: var(--olive); }
+    #news-ticker.spy { border-left-color: #b78ad6; }
+    #news-ticker .nt-yr { font-family: var(--mono); font-size: 10px; color: var(--accent); flex-shrink: 0; }
+    #news-ticker .nt-msg { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #news-ticker .nt-cnt {
+      font-family: var(--mono); font-size: 9.5px; padding: 1px 5px; border-radius: 6px;
+      background: rgba(255,255,255,0.09); color: var(--muted); flex-shrink: 0;
+    }
+    #news-log {
+      pointer-events: auto; width: 100%; max-height: 220px; overflow-y: auto;
+      display: none; flex-direction: column; gap: 5px; padding: 8px 10px;
+      background: rgba(17, 25, 31, 0.96); border: 1px solid var(--border); border-radius: 10px;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.52); backdrop-filter: blur(8px);
+    }
+    #news-log.open { display: flex; }
+    .nl-head { display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--accent); font-weight: 800; padding-bottom: 4px; border-bottom: 1px solid rgba(255,255,255,0.08); }
+    .nl-item {
+      display: flex; align-items: baseline; gap: 7px; font-size: 11px; line-height: 1.35;
+      padding: 4px 6px; border-radius: 6px; background: rgba(255,255,255,0.03);
+      border-left: 2px solid var(--accent);
+    }
+    .nl-item.alert { border-left-color: var(--crimson); }
+    .nl-item.good { border-left-color: var(--olive); }
+    .nl-item.spy { border-left-color: #b78ad6; }
+    .nl-item .nl-yr { font-family: var(--mono); font-size: 9.5px; color: var(--muted); flex-shrink: 0; }
 
     /* ===== BARRA TÁCTICA FLOTANTE DEL EJÉRCITO SELECCIONADO ===== */
     #army-bar {
-      position: fixed; bottom: 76px; left: 50%; transform: translateX(-50%);
-      z-index: 21; display: none; align-items: center; gap: 7px; flex-wrap: nowrap;
-      padding: 6px 11px; max-width: calc(100vw - 20px); overflow-x: auto;
+      position: fixed; bottom: 72px; left: 50%; transform: translateX(-50%);
+      z-index: 21; display: none; align-items: center; gap: 6px; flex-wrap: nowrap;
+      padding: 6px 10px; max-width: calc(100vw - 16px); overflow-x: auto;
+      scrollbar-width: none; -webkit-overflow-scrolling: touch;
       background: rgba(20, 29, 36, 0.95); border: 1px solid rgba(216, 181, 98, 0.55);
       border-radius: 11px; backdrop-filter: blur(8px);
       box-shadow: 0 10px 26px rgba(0,0,0,0.48); white-space: nowrap;
       font-size: 11.5px;
     }
     #army-bar.show { display: flex; }
-    #army-bar .ab-title { font-weight: 900; color: var(--accent); display: flex; align-items: center; gap: 5px; }
-    #army-bar .ab-stats { font-family: var(--mono); font-size: 11px; color: #dbe3e6; display: flex; align-items: center; gap: 6px; }
+    #army-bar .ab-title { font-weight: 900; color: var(--accent); display: flex; align-items: center; gap: 4px; }
+    #army-bar .ab-stats { font-family: var(--mono); font-size: 11px; color: #dbe3e6; display: flex; align-items: center; gap: 5px; }
     .army-card {
       background: rgba(15, 22, 27, 0.72); border: 1px solid rgba(255,255,255,0.10);
-      border-radius: 10px; padding: 9px 10px; display: flex; flex-direction: column; gap: 6px;
+      border-radius: 10px; padding: 8px 9px; display: flex; flex-direction: column; gap: 6px;
       cursor: pointer; transition: border-color 0.14s ease;
     }
     .army-card:hover { border-color: rgba(216,181,98,0.45); }
@@ -201,13 +290,15 @@
 
     /* ===== INDICADOR DE MODO CONSTRUCCIÓN ===== */
     #build-hint {
-      position: fixed; top: 60px; left: 50%; transform: translateX(-50%);
-      z-index: 19; padding: 6px 14px; border-radius: 8px;
-      background: rgba(22, 32, 39, 0.92); border: 1px solid var(--accent);
-      font-size: 12px; color: #f7e4ad; display: none; align-items: center; gap: 10px;
-      box-shadow: 0 6px 20px rgba(0,0,0,0.35);
+      position: fixed; top: 84px; left: 50%; transform: translateX(-50%);
+      z-index: 21; padding: 6px 12px; border-radius: 9px; max-width: calc(100vw - 24px);
+      background: rgba(22, 32, 39, 0.94); border: 1px solid var(--accent);
+      font-size: 11.5px; color: #f7e4ad; display: none; align-items: center; gap: 7px; flex-wrap: wrap; justify-content: center;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.38);
     }
     #build-hint.show { display: flex; }
+    .mini-btn.confirm { background: #7aa84c; color: #101812; border-color: #a6d474; font-weight: 900; }
+    .mini-btn.confirm:hover { filter: brightness(1.1); }
 
     /* ===== MODAL DE SELECCIÓN DE CASTILLO AL INICIAR ===== */
     #start-modal {
@@ -259,8 +350,23 @@
     .start-cta:hover { filter: brightness(1.08); }
 
     @media (max-width: 720px) {
-      .hide-sm { display: none; }
-      #chronicle { bottom: 78px; width: 250px; }
+      .hide-sm { display: none !important; }
+      #hud-top { gap: 6px; padding: 5px 9px; top: 6px; }
+      .brand span { display: none; }
+      .res { gap: 3px; font-size: 11px; }
+      .res strong { font-size: 12px; }
+      .res .delta { font-size: 9.5px; }
+      #news-wrap { top: 46px; width: calc(100vw - 16px); }
+      #build-hint { top: 78px; font-size: 11px; padding: 5px 9px; }
+      #right-dock { right: 6px; gap: 6px; }
+      .dock-group { padding: 4px; gap: 4px; }
+      .dock-btn { width: 48px; min-height: 44px; }
+      .dock-btn .d-ico { font-size: 15px; }
+      .dock-btn .d-txt { font-size: 8.5px; }
+      #side-drawer { top: 80px; right: 66px; width: min(290px, calc(100vw - 74px)); max-height: calc(100% - 155px); padding: 10px 11px; }
+      #hud-bottom { bottom: 6px; padding: 5px 6px; gap: 5px; }
+      .build-btn { min-width: 64px; padding: 5px 7px; }
+      #army-bar { bottom: 64px; padding: 5px 8px; }
     }
   </style>
 </head>
@@ -394,24 +500,65 @@
     <div class="res hide-sm" title="Coordenadas y bioma actual bajo el cursor"><strong id="hud-coords">0,0</strong> · <span id="hud-biome">Valle Otoñal</span></div>
   </header>
 
+  <!-- RENGLÓN ÚNICO DE NOTICIAS + HISTORIAL ORGANIZADO -->
+  <div id="news-wrap">
+    <div id="news-ticker" title="Toca para abrir o cerrar el registro de noticias">
+      <span class="nt-yr" id="nt-yr">Año 1</span>
+      <span class="nt-msg" id="nt-msg">👑 Elige la arquitectura de tu Castillo Real para comenzar.</span>
+      <span class="nt-cnt" id="nt-cnt">0 ▾</span>
+    </div>
+    <div id="news-log"></div>
+  </div>
+
   <!-- AVISO MODO CONSTRUCCIÓN / FUNDACIÓN DE CASTILLO -->
   <div id="build-hint">
-    <span id="build-hint-text">Haz clic en el mapa para construir</span>
-    <button class="mini-btn" id="btn-rotate-build" style="display:none" title="Rotar dirección (Tecla R o clic derecho)">🔄 Rotar (R)</button>
+    <span id="build-hint-text">Toca el mapa para construir</span>
+    <button class="mini-btn confirm" id="btn-confirm-build" style="display:none">✅ Construir</button>
+    <button class="mini-btn" id="btn-rotate-build" style="display:none" title="Rotar dirección (Tecla R o clic derecho)">🔄 Rotar</button>
     <button class="mini-btn" id="btn-auto-castle" style="display:none" title="Fundar automáticamente en el valle">⚡ Auto</button>
-    <button class="mini-btn" id="btn-cancel-build">Cancelar (Esc)</button>
+    <button class="mini-btn" id="btn-cancel-build">✕</button>
   </div>
+
+  <!-- DOCK LATERAL DERECHO: PUEBLO Y GUERRA SEPARADOS DEL RESTO -->
+  <aside id="right-dock">
+    <div class="dock-group">
+      <div class="dock-lbl">Pueblo</div>
+      <button class="dock-btn" data-panel="pop" title="Pueblo, trabajos e impuestos">
+        <span class="d-ico">👥</span>
+        <span class="d-txt">Pueblo</span>
+      </button>
+      <button class="dock-btn" data-panel="eco" title="Tesoro y economía del reino">
+        <span class="d-ico"><svg class="px-ico" viewBox="0 0 16 16"><use href="#ico-gold"/></svg></span>
+        <span class="d-txt">Tesoro</span>
+      </button>
+    </div>
+    <div class="dock-group war">
+      <div class="dock-lbl">Guerra</div>
+      <button class="dock-btn" data-panel="army" title="Ejército, tropas y formaciones">
+        <span class="d-ico">⚔️</span>
+        <span class="d-txt">Ejército</span>
+        <span class="d-badge" id="badge-armies">0</span>
+      </button>
+      <button class="dock-btn" data-panel="spy" title="Inteligencia y espionaje">
+        <span class="d-ico">🕵️</span>
+        <span class="d-txt">Espías</span>
+        <span class="d-badge" id="badge-spies">0</span>
+      </button>
+      <button class="dock-btn" data-panel="rebels" title="Reinos Rebeldes y diplomacia">
+        <span class="d-ico">🏴</span>
+        <span class="d-txt">Rebeldes</span>
+        <span class="d-badge" id="badge-rebels">0</span>
+      </button>
+    </div>
+  </aside>
 
   <!-- PANEL LATERAL DINÁMICO -->
   <aside id="side-drawer"></aside>
 
-  <!-- CRÓNICA DE EVENTOS -->
-  <div id="chronicle"></div>
-
   <!-- BARRA TÁCTICA DEL EJÉRCITO SELECCIONADO -->
   <div id="army-bar"></div>
 
-  <!-- BARRA INFERIOR DE CONSTRUCCIÓN Y SISTEMAS -->
+  <!-- BARRA INFERIOR EXCLUSIVA DE CONSTRUCCIONES -->
   <nav id="hud-bottom">
     <button class="build-btn" data-build="farm"><span class="b-name"><svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-food"/></svg> Granja</span><span class="b-cost"><span class="cost-part" data-cw="20">20<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-wood"/></svg></span></span></button>
     <button class="build-btn" data-build="sawmill"><span class="b-name"><svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-axe"/></svg> Aserradero</span><span class="b-cost"><span class="cost-part" data-cw="15">15<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-wood"/></svg></span><span class="cost-part gold" data-cg="10">10<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-gold"/></svg></span></span></button>
@@ -422,12 +569,6 @@
     <button class="build-btn" data-build="catapult"><span class="b-name"><svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-catapult"/></svg> Catapulta</span><span class="b-cost"><span class="cost-part" data-cw="25">25<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-wood"/></svg></span><span class="cost-part gold" data-cg="20">20<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-gold"/></svg></span></span></button>
     <button class="build-btn" data-build="war_camp"><span class="b-name"><svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-camp"/></svg> Carpa</span><span class="b-cost"><span class="cost-part" data-cw="15">15<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-wood"/></svg></span><span class="cost-part gold" data-cg="20">20<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-gold"/></svg></span></span></button>
     <button class="build-btn" data-build="bridge"><span class="b-name">🌉 Puente</span><span class="b-cost"><span class="cost-part" data-cw="20">20<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-wood"/></svg></span><span class="cost-part gold" data-cg="15">15<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-gold"/></svg></span></span></button>
-    <span class="sep"></span>
-    <button class="build-btn panel-toggle" data-panel="army"><span class="b-name">⚔️ Ejército</span><span class="b-cost" id="badge-armies">0 tropas</span></button>
-    <button class="build-btn panel-toggle" data-panel="eco"><span class="b-name"><svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-gold"/></svg> Tesoro</span><span class="b-cost">Oro e Imp.</span></button>
-    <button class="build-btn panel-toggle" data-panel="pop"><span class="b-name">👥 Pueblo</span><span class="b-cost">Trabajos</span></button>
-    <button class="build-btn panel-toggle" data-panel="spy"><span class="b-name">🕵️ Espías</span><span class="b-cost" id="badge-spies">0 listos</span></button>
-    <button class="build-btn panel-toggle" data-panel="rebels"><span class="b-name">🏴 Rebeldes</span><span class="b-cost" id="badge-rebels">0 reinos</span></button>
   </nav>
 
   <canvas id="viewport"></canvas>
@@ -1626,19 +1767,48 @@
         spyActions: 0,
         activeBuild: null,   // null | 'farm' | 'sawmill' | ...
         buildDir: 0,         // Orientación activa (para puentes, murallas y catapultas)
+        pendingBuildTile: null, // Casilla fijada en pantalla táctil antes de confirmar
         activePanel: null,   // null | 'army' | 'eco' | 'pop' | 'spy' | 'rebels'
+        helpOpen: false,     // Despliegue de ayuda "?" dentro del panel activo
+        news: [],            // Historial organizado de noticias
+        newsOpen: false,
         selectedRebelId: null,
         nextId: 1,
       };
 
+      function renderNewsLog() {
+        const logEl = document.getElementById('news-log');
+        const cntEl = document.getElementById('nt-cnt');
+        if (cntEl) cntEl.textContent = `${state.news.length} ${state.newsOpen ? '▴' : '▾'}`;
+        if (!logEl) return;
+        logEl.classList.toggle('open', state.newsOpen);
+        if (!state.newsOpen) return;
+        logEl.innerHTML = `
+          <div class="nl-head">
+            <span>📜 Crónica del Reino (${state.news.length})</span>
+            <button class="mini-btn" id="nl-close">Cerrar</button>
+          </div>
+          ${state.news.length === 0 ? '<div class="sub">Sin novedades recientes.</div>' : state.news.map(n => `
+            <div class="nl-item ${n.tone}">
+              <span class="nl-yr">A.${n.turn}</span>
+              <span>${n.msg}</span>
+            </div>
+          `).join('')}
+        `;
+        const cBtn = logEl.querySelector('#nl-close');
+        if (cBtn) cBtn.onclick = () => { state.newsOpen = false; renderNewsLog(); };
+      }
+
       function logEvent(msg, tone = '') {
-        const el = document.getElementById('chronicle');
-        const div = document.createElement('div');
-        div.className = `event-toast ${tone}`;
-        div.textContent = msg;
-        el.prepend(div);
-        while (el.children.length > 5) el.lastChild.remove();
-        setTimeout(() => { if (div.parentNode) div.remove(); }, 9500);
+        state.news.unshift({ turn: state.turn, msg, tone });
+        if (state.news.length > 35) state.news.length = 35;
+        const ticker = document.getElementById('news-ticker');
+        const yrEl = document.getElementById('nt-yr');
+        const msgEl = document.getElementById('nt-msg');
+        if (ticker) ticker.className = tone;
+        if (yrEl) yrEl.textContent = `Año ${state.turn}`;
+        if (msgEl) msgEl.textContent = msg;
+        renderNewsLog();
       }
 
       // Buscar un valle otoñal bonito para iniciar la cámara / fundación automática
@@ -2587,9 +2757,9 @@
         elTurn.textContent = state.turn;
         const pTroops = state.armies.filter(a => a.owner === 'player').reduce((s, a) => s + armyTotalUnits(a), 0);
         const badgeArm = document.getElementById('badge-armies');
-        if (badgeArm) badgeArm.textContent = `${pTroops} tropas`;
-        document.getElementById('badge-spies').textContent = `${state.spiesReady} listos`;
-        document.getElementById('badge-rebels').textContent = `${state.rebels.length} reinos`;
+        if (badgeArm) badgeArm.textContent = String(pTroops);
+        document.getElementById('badge-spies').textContent = String(state.spiesReady);
+        document.getElementById('badge-rebels').textContent = String(state.rebels.length);
         renderArmyBar();
 
         // Indicar visualmente qué edificios puedes costear con tu madera y oro actuales
@@ -2613,12 +2783,18 @@
       function refreshBuildHint() {
         const hint = document.getElementById('build-hint');
         const txt = document.getElementById('build-hint-text');
+        const btnConfirm = document.getElementById('btn-confirm-build');
         const btnRot = document.getElementById('btn-rotate-build');
         const btnAuto = document.getElementById('btn-auto-castle');
         const btnCancel = document.getElementById('btn-cancel-build');
 
         if (state.placingCastle) {
-          txt.innerHTML = `👑 Explora el mapa y haz clic en tierra firme para fundar tu <strong>Castillo Real</strong>`;
+          const pend = state.pendingBuildTile;
+          const valid = pend ? (!pend.isWater && pend.h <= 20.5) : false;
+          txt.innerHTML = pend
+            ? (valid ? `👑 Fundar Castillo en <strong>(${pend.gx}, ${pend.gy})</strong>` : `⚠️ Elige tierra firme`)
+            : `👑 Toca tierra firme para fundar tu <strong>Castillo</strong>`;
+          if (btnConfirm) btnConfirm.style.display = (pend && valid) ? '' : 'none';
           btnRot.style.display = 'none';
           btnAuto.style.display = '';
           btnCancel.style.display = 'none';
@@ -2626,17 +2802,41 @@
           viewport.classList.add('building');
         } else if (state.activeBuild) {
           const cfg = BUILDINGS_CATALOG[state.activeBuild];
-          const costHtml = `${cfg.wood} ${svgIco('wood')}${cfg.gold ? ` · ${cfg.gold} ${svgIco('gold')}` : ''}`;
-          const dirTxt = cfg.dirs > 1 ? ` · Dir: <strong>${getDirLabel(state.activeBuild, state.buildDir)}</strong>` : '';
-          txt.innerHTML = `Construyendo <strong>${cfg.name}</strong> (${costHtml})${dirTxt} — Clic en el mapa`;
+          const costHtml = `${cfg.wood}${svgIco('wood')}${cfg.gold ? ` ${cfg.gold}${svgIco('gold')}` : ''}`;
+          const dirTxt = cfg.dirs > 1 ? ` · <strong>${getDirLabel(state.activeBuild, state.buildDir)}</strong>` : '';
+          const pend = state.pendingBuildTile;
+          const check = pend ? canPlaceBuilding(state.activeBuild, pend.gx, pend.gy) : null;
+          txt.innerHTML = pend
+            ? (check.ok ? `<strong>${cfg.name}</strong> (${costHtml})${dirTxt}` : `⚠️ ${check.reason}`)
+            : `<strong>${cfg.name}</strong> (${costHtml})${dirTxt}`;
+          if (btnConfirm) btnConfirm.style.display = (pend && check && check.ok) ? '' : 'none';
           btnRot.style.display = cfg.dirs > 1 ? '' : 'none';
           btnAuto.style.display = 'none';
           btnCancel.style.display = '';
           hint.classList.add('show');
           viewport.classList.add('building');
         } else {
+          state.pendingBuildTile = null;
           hint.classList.remove('show');
           viewport.classList.remove('building');
+        }
+      }
+
+      function confirmPendingBuild() {
+        const t = state.pendingBuildTile;
+        if (!t) return;
+        if (state.placingCastle) {
+          if (!t.isWater && t.h <= 20.5) {
+            state.pendingBuildTile = null;
+            foundPlayerCastleAt(t.gx, t.gy, t.h);
+          } else {
+            logEvent('El Castillo Real debe construirse sobre tierra firme.', 'alert');
+          }
+        } else if (state.activeBuild) {
+          if (placeBuilding(state.activeBuild, t.gx, t.gy)) {
+            state.pendingBuildTile = null;
+            refreshBuildHint();
+          }
         }
       }
 
@@ -2654,13 +2854,17 @@
           return;
         }
         if (state.activeBuild !== type) state.buildDir = 0;
+        state.pendingBuildTile = null;
         state.activeBuild = (state.activeBuild === type) ? null : type;
+        if (state.activeBuild && state.selectedArmyId) selectArmy(null);
         document.querySelectorAll('[data-build]').forEach(b => b.classList.toggle('active', b.dataset.build === state.activeBuild));
         refreshBuildHint();
       }
 
       function openPanel(name) {
+        if (state.activePanel !== name) state.helpOpen = false;
         state.activePanel = (state.activePanel === name) ? null : name;
+        if (state.activePanel) { state.newsOpen = false; renderNewsLog(); }
         document.querySelectorAll('[data-panel]').forEach(b => b.classList.toggle('active', b.dataset.panel === state.activePanel));
         renderSideDrawer();
       }
@@ -2688,25 +2892,24 @@
         const canMerge = state.armies.some(o => o.owner === 'player' && o.id !== a.id && Math.hypot(o.gx - a.gx, o.gy - a.gy) < 7.5);
         const canFastSplit = (a.units.cavalry > 0 || a.units.archers > 0) && (a.units.infantry + a.units.siege > 0);
         armyBar.innerHTML = `
-          <span class="ab-title">⚔️ ${a.name}</span>
+          <span class="ab-title">⚔️ ${tot}</span>
           <span class="ab-stats">
             <span title="Infantería">🛡️${a.units.infantry}</span>
             <span title="Arqueros">🏹${a.units.archers}</span>
             <span title="Caballería">🐎${a.units.cavalry}</span>
             <span title="Asedio">${svgIco('catapult')}${a.units.siege}</span>
-            <span class="pill" title="Moral / Suministros">M:${Math.round(a.morale)}% S:${Math.round(a.supply)}%</span>
-            ${a.hidden ? '<span class="tag ally">🌿 Oculto</span>' : ''}
+            ${a.hidden ? '<span class="tag ally">🌿</span>' : ''}
           </span>
           <span class="sep"></span>
-          ${Object.values(FORMATIONS).map(f => `<button class="mini-btn ${a.formation===f.id?'active':''}" data-aform="${f.id}" title="${f.desc}">${f.icon} ${f.name}</button>`).join('')}
+          ${Object.values(FORMATIONS).map(f => `<button class="mini-btn ${a.formation===f.id?'active':''}" data-aform="${f.id}" title="${f.name}: ${f.desc}">${f.icon}</button>`).join('')}
           <span class="sep"></span>
-          <button class="mini-btn ${state.routingArmy?'active':''}" id="ab-route" title="Haz clic en el mapa para añadir puntos de ruta (o clic derecho directo)">🗺️ Ruta (${a.waypoints.length})</button>
-          ${a.waypoints.length ? `<button class="mini-btn" id="ab-undo" title="Quitar último punto">↩️</button><button class="mini-btn" id="ab-stop" title="Detener marcha">⏸️</button>` : ''}
-          ${tot >= 2 ? `<button class="mini-btn" id="ab-split" title="Dividir ejército en 2 columnas (50/50)">✂️ Dividir</button>` : ''}
-          ${canFastSplit ? `<button class="mini-btn" id="ab-split-fast" title="Separar Caballería y Arqueros para flanqueo rápido">🐎 Flanco</button>` : ''}
-          ${canMerge ? `<button class="mini-btn" id="ab-merge" title="Fusionar con legión cercana">🤝 Fusionar</button>` : ''}
-          <button class="mini-btn" id="ab-focus" title="Centrar cámara en este ejército">📍</button>
-          <button class="close-x" id="ab-close" title="Deseleccionar (Esc)">×</button>
+          <button class="mini-btn ${state.routingArmy?'active':''}" id="ab-route" title="Trazar ruta punto por punto">🗺️${a.waypoints.length ? ' ' + a.waypoints.length : ''}</button>
+          ${a.waypoints.length ? `<button class="mini-btn" id="ab-undo" title="Quitar último punto">↩️</button><button class="mini-btn" id="ab-stop" title="Detener">⏸️</button>` : ''}
+          ${tot >= 2 ? `<button class="mini-btn" id="ab-split" title="Dividir ejército (50/50)">✂️</button>` : ''}
+          ${canFastSplit ? `<button class="mini-btn" id="ab-split-fast" title="Separar Caballería y Arqueros">🐎</button>` : ''}
+          ${canMerge ? `<button class="mini-btn" id="ab-merge" title="Fusionar con legión cercana">🤝</button>` : ''}
+          <button class="mini-btn" id="ab-focus" title="Centrar cámara">📍</button>
+          <button class="close-x" id="ab-close" title="Cerrar">×</button>
         `;
         armyBar.querySelectorAll('[data-aform]').forEach(b => b.onclick = () => setArmyFormation(a.id, b.dataset.aform));
         armyBar.querySelector('#ab-route').onclick = () => { state.routingArmy = !state.routingArmy; renderArmyBar(); };
@@ -2727,31 +2930,71 @@
         armyBar.querySelector('#ab-close').onclick = () => selectArmy(null);
       }
 
+      const PANEL_HELP = {
+        army: [
+          '<strong>⚔️ Ejército:</strong> Recluta tropas (+ refuerza tu legión seleccionada; Nueva crea otra). Caballería y Asedio requieren Cuartel o Carpa.',
+          '<strong>Formaciones:</strong> ▬ Línea (+Arqueros), ▲ Cuña (+Caballería y vel.), 🛡️ Escudo (+Defensa), 🌿 Emboscada (sigilo en bosques/carpas).',
+          '<strong>Controles:</strong> Toca una legión → 🗺️ para trazar ruta, ✂️ para dividir, 🤝 para fusionar. Los puentes aceleran ríos y las carpas reabastecen en desiertos.',
+        ],
+        eco: [
+          '<strong>Tesoro:</strong> El oro proviene del Castillo, Impuestos, Mercados y Aliados. Se gasta en edificios, ciudadanos, tropas y espías.',
+        ],
+        pop: [
+          '<strong>👥 Pueblo:</strong> Asigna ciudadanos a Granjas, Aserraderos y Mercados. Si la felicidad cae a 0%, huyen y fundan un Reino Rebelde en otro bioma.',
+        ],
+        spy: [
+          '<strong>🕵️ Espías:</strong> Infiltran reinos rebeldes para revelar tropas ocultas en carpas y su perfil IA. Las barras muestran tu perfil que la Reina Roja analiza.',
+        ],
+        rebels: [
+          '<strong>🏴 Rebeldes:</strong> Evolucionan contramedidas si repites una sola táctica. Puedes comerciar, aliarte, atacar o ejecutar al líder (Mártir -100 eterno).',
+        ],
+      };
+
+      function drawerHeader(titleHtml, panelKey) {
+        const hLines = PANEL_HELP[panelKey] || [];
+        return `
+          <div class="drawer-head">
+            <h2>${titleHtml}</h2>
+            <div class="head-actions">
+              <button class="help-btn ${state.helpOpen ? 'active' : ''}" id="dr-help" title="¿Para qué sirve?">?</button>
+              <button class="close-x" id="dr-close">×</button>
+            </div>
+          </div>
+          ${state.helpOpen ? `<div class="help-box">${hLines.map(l => `<div>${l}</div>`).join('')}</div>` : ''}
+        `;
+      }
+
       function renderSideDrawer() {
         if (!state.activePanel) { drawer.classList.remove('open'); return; }
         drawer.classList.add('open');
 
         if (state.activePanel === 'army') {
           const pArmies = state.armies.filter(a => a.owner === 'player');
-          const sel = getSelectedArmy();
           drawer.innerHTML = `
-            <div class="drawer-head"><h2>⚔️ Ejército y Campañas</h2><button class="close-x" id="dr-close">×</button></div>
-            <div class="box">
-              <div class="row"><strong>Reclutar Tropas</strong><span class="sub">${sel ? `Refuerza: ${sel.name}` : 'Crea nueva legión'}</span></div>
-              ${Object.values(UNIT_TYPES).map(u => `
-                <div class="row">
-                  <span>${u.id === 'siege' ? svgIco('catapult') : u.icon} <strong>${u.name}</strong> <span class="sub">(${u.gold}${svgIco('gold')}${u.food ? ` ${u.food}${svgIco('food')}` : ''}${u.wood ? ` ${u.wood}${svgIco('wood')}` : ''})</span></span>
-                  <div style="display:flex;gap:4px">
-                    <button class="mini-btn" data-rec="${u.id}">+1</button>
-                    <button class="mini-btn" data-rec-new="${u.id}" title="Crear legión independiente con esta tropa">Nueva</button>
+            ${drawerHeader('⚔️ Ejército', 'army')}
+            <div class="unit-grid">
+              ${Object.values(UNIT_TYPES).map(u => {
+                const atkPct = Math.min(100, Math.round((u.atk / 12) * 100));
+                const spdPct = Math.min(100, Math.round((u.speed / 8) * 100));
+                return `
+                  <div class="unit-tile">
+                    <div class="u-top">
+                      <span>${u.id === 'siege' ? svgIco('catapult') : u.icon} ${u.short}</span>
+                      <div style="display:flex;gap:3px">
+                        <button class="mini-btn" data-rec="${u.id}" title="Reclutar ${u.name}">+</button>
+                        <button class="mini-btn" data-rec-new="${u.id}" title="Nueva legión">★</button>
+                      </div>
+                    </div>
+                    <div class="u-cost">${u.gold}${svgIco('gold')}${u.food ? ` ${u.food}${svgIco('food')}` : ''}${u.wood ? ` ${u.wood}${svgIco('wood')}` : ''}</div>
+                    <div class="mini-bar-row"><span title="Ataque">⚔️</span><div class="bar-track thin"><div class="bar-fill red" style="width:${atkPct}%"></div></div><strong>${u.atk}</strong></div>
+                    <div class="mini-bar-row"><span title="Velocidad">⚡</span><div class="bar-track thin"><div class="bar-fill sky" style="width:${spdPct}%"></div></div><strong>${u.speed}</strong></div>
                   </div>
-                </div>
-              `).join('')}
-              <div class="sub">Caballería y Asedio requieren al menos 1 Cuartel o Carpa de Guerra.</div>
+                `;
+              }).join('')}
             </div>
             <div class="box">
-              <div class="row"><strong>Legiones Activas (${pArmies.length})</strong><span class="sub">Clic para comandar</span></div>
-              ${pArmies.length === 0 ? `<div class="sub">Recluta tropas arriba para formar tu primera legión, trazar rutas por los biomas y asediar reinos rebeldes.</div>` : pArmies.map(a => {
+              <div class="row"><strong>Legiones (${pArmies.length})</strong><span class="sub">Toca para dirigir</span></div>
+              ${pArmies.length === 0 ? `<div class="sub">Recluta arriba con +</div>` : pArmies.map(a => {
                 const st = armyCombatStats(a);
                 const f = FORMATIONS[a.formation] || FORMATIONS.line;
                 const nearMerge = pArmies.some(o => o.id !== a.id && Math.hypot(o.gx - a.gx, o.gy - a.gy) < 7.5);
@@ -2759,25 +3002,23 @@
                   <div class="army-card ${state.selectedArmyId===a.id?'selected':''}" data-sel-army="${a.id}">
                     <div class="row">
                       <strong>${a.name}</strong>
-                      <span class="tag">${f.icon} ${f.name}${a.hidden ? ' · 🌿' : ''}</span>
+                      <span class="tag">${f.icon} ${f.name}${a.hidden ? ' 🌿' : ''}</span>
                     </div>
-                    <div class="sub">🛡️${a.units.infantry} · 🏹${a.units.archers} · 🐎${a.units.cavalry} · ${svgIco('catapult')}${a.units.siege} · Poder: <strong>${st.power}</strong></div>
-                    <div class="row"><span class="sub">Moral ${Math.round(a.morale)}% · Sum. ${Math.round(a.supply)}%</span><span class="sub">Ruta: ${a.waypoints.length} pts</span></div>
+                    <div class="row" style="font-family:var(--mono);font-size:11px">
+                      <span>🛡️${a.units.infantry} 🏹${a.units.archers} 🐎${a.units.cavalry} ${svgIco('catapult')}${a.units.siege}</span>
+                      <strong style="color:var(--accent)">⚔️${st.power}</strong>
+                    </div>
+                    <div class="mini-bar-row"><span title="Moral">❤️</span><div class="bar-track thin"><div class="bar-fill ${a.morale<40?'red':'green'}" style="width:${Math.round(a.morale)}%"></div></div><strong>${Math.round(a.morale)}%</strong></div>
+                    <div class="mini-bar-row"><span title="Suministros">🎒</span><div class="bar-track thin"><div class="bar-fill ${a.supply<30?'red':'sky'}" style="width:${Math.round(a.supply)}%"></div></div><strong>${Math.round(a.supply)}%</strong></div>
                     <div style="display:flex;flex-wrap:wrap;gap:4px">
-                      <button class="mini-btn" data-ajump="${a.id}">📍 Ir</button>
-                      <button class="mini-btn" data-aroute="${a.id}">🗺️ Trazar Ruta</button>
-                      ${armyTotalUnits(a) >= 2 ? `<button class="mini-btn" data-asplit="${a.id}">✂️ Dividir</button>` : ''}
-                      ${nearMerge ? `<button class="mini-btn" data-amerge="${a.id}">🤝 Fusionar</button>` : ''}
+                      <button class="mini-btn" data-ajump="${a.id}" title="Ir">📍</button>
+                      <button class="mini-btn" data-aroute="${a.id}" title="Trazar ruta">🗺️ Ruta</button>
+                      ${armyTotalUnits(a) >= 2 ? `<button class="mini-btn" data-asplit="${a.id}" title="Dividir">✂️</button>` : ''}
+                      ${nearMerge ? `<button class="mini-btn" data-amerge="${a.id}" title="Fusionar">🤝</button>` : ''}
                     </div>
                   </div>
                 `;
               }).join('')}
-            </div>
-            <div class="box">
-              <div class="row"><strong>Manual Táctico</strong></div>
-              <div class="sub">• <strong>Clic derecho:</strong> mover ejército seleccionado (<strong>Shift + Clic der.</strong> añade puntos de ruta).</div>
-              <div class="sub">• <strong>Teclas 1-4:</strong> cambiar formación (▬ Línea, ▲ Cuña, 🛡️ Escudo, 🌿 Emboscada).</div>
-              <div class="sub">• <strong>Puentes y Carpas:</strong> los puentes aceleran cruces de ríos; las carpas ocultan tropas y reabastecen en desiertos y glaciares.</div>
             </div>
           `;
           drawer.querySelectorAll('[data-rec]').forEach(b => b.onclick = () => recruitUnitToArmy(b.dataset.rec, false));
@@ -2787,41 +3028,33 @@
             const a = state.armies.find(x => x.id === b.dataset.ajump);
             if (a) { selectArmy(a.id); const p = isoToWorld(a.gx, a.gy, sampleTerrain(a.gx, a.gy).h); cam.targetX = p.x; cam.targetY = p.y; cam.targetZoom = Math.max(cam.targetZoom, 1.35); }
           });
-          drawer.querySelectorAll('[data-aroute]').forEach(b => b.onclick = () => { selectArmy(b.dataset.aroute); state.routingArmy = true; renderArmyBar(); logEvent('🗺️ Haz clic en el mapa para añadir puntos a la ruta de marcha.', 'good'); });
+          drawer.querySelectorAll('[data-aroute]').forEach(b => b.onclick = () => { selectArmy(b.dataset.aroute); state.routingArmy = true; renderArmyBar(); openPanel(null); logEvent('🗺️ Toca el mapa para trazar puntos de ruta.', 'good'); });
           drawer.querySelectorAll('[data-asplit]').forEach(b => b.onclick = () => splitArmy(b.dataset.asplit, 'half'));
           drawer.querySelectorAll('[data-amerge]').forEach(b => b.onclick = () => mergeNearbyArmies(b.dataset.amerge));
         } else if (state.activePanel === 'eco') {
           const eco = getEconomyBreakdown();
+          const maxG = Math.max(10, eco.goldBase + eco.taxGold + eco.marketGold + eco.allyGold);
           drawer.innerHTML = `
-            <div class="drawer-head"><h2>${svgIco('gold', false)} Tesoro y Economía</h2><button class="close-x" id="dr-close">×</button></div>
+            ${drawerHeader(`${svgIco('gold', false)} Tesoro`, 'eco')}
             <div class="box">
-              <div class="row"><strong>${svgIco('gold')} Oro (Dinero del Reino)</strong><strong style="color:#f5d673;font-family:var(--mono)">${state.gold} (${eco.netGold >= 0 ? '+' : ''}${eco.netGold}/año)</strong></div>
-              <div class="row"><span>Base del Castillo Real</span><strong style="color:var(--olive)">+${eco.goldBase}</strong></div>
-              <div class="row"><span>Impuestos (${state.citizens.length} ciud. × ${eco.taxRate})</span><strong style="color:var(--olive)">+${eco.taxGold}</strong></div>
-              <div class="row"><span>Mercados (${eco.marketWorkers} trab.)</span><strong style="color:var(--olive)">+${eco.marketGold}</strong></div>
-              ${eco.allyGold ? `<div class="row"><span>Comercio con aliados</span><strong style="color:var(--olive)">+${eco.allyGold}</strong></div>` : ''}
-              ${eco.guerrillaLoss ? `<div class="row"><span>Emboscadas rebeldes</span><strong style="color:#e86b5e">-${eco.guerrillaLoss}</strong></div>` : ''}
-              <div class="row"><span>Agencia de espionaje (${state.spyBudgetPct}%)</span><strong style="color:#e86b5e">-${eco.spyUpkeep}</strong></div>
-              <div class="row" style="margin-top:4px">
-                <button class="mini-btn ${state.taxLevel===0?'active':''}" data-tax="0">Imp. Bajos</button>
-                <button class="mini-btn ${state.taxLevel===1?'active':''}" data-tax="1">Medios</button>
-                <button class="mini-btn ${state.taxLevel===2?'active':''}" data-tax="2">Altos (+${svgIco('gold')})</button>
-              </div>
-            </div>
-            <div class="box">
-              <div class="row"><strong>¿En qué se gasta el Oro?</strong></div>
-              <div class="sub">• <strong>Edificios:</strong> Aserradero (10), Puente (15), Torre / Catapulta / Carpa (20), Mercado (25), Cuartel (35).</div>
-              <div class="sub">• <strong>Reino y Guerra:</strong> Reclutar ciudadano (25), Entrenar espía (35), Movilizar tropas (20).</div>
+              <div class="row"><strong>${svgIco('gold')} Oro</strong><strong style="color:#f5d673;font-family:var(--mono)">${state.gold} (${eco.netGold >= 0 ? '+' : ''}${eco.netGold})</strong></div>
+              <div class="mini-bar-row"><span title="Castillo">🏰</span><div class="bar-track thin"><div class="bar-fill" style="width:${Math.round(eco.goldBase/maxG*100)}%"></div></div><strong>+${eco.goldBase}</strong></div>
+              <div class="mini-bar-row"><span title="Impuestos">⚖️</span><div class="bar-track thin"><div class="bar-fill green" style="width:${Math.round(eco.taxGold/maxG*100)}%"></div></div><strong>+${eco.taxGold}</strong></div>
+              <div class="mini-bar-row"><span title="Mercados">🏪</span><div class="bar-track thin"><div class="bar-fill sky" style="width:${Math.round(eco.marketGold/maxG*100)}%"></div></div><strong>+${eco.marketGold}</strong></div>
+              ${eco.spyUpkeep ? `<div class="mini-bar-row"><span title="Espionaje">🕵️</span><div class="bar-track thin"><div class="bar-fill red" style="width:${Math.min(100, Math.round(eco.spyUpkeep/maxG*100))}%"></div></div><strong>-${eco.spyUpkeep}</strong></div>` : ''}
               <div class="row" style="margin-top:3px">
-                <button class="mini-btn" id="dr-eco-recruit">+ Ciudadano (25 ${svgIco('gold')})</button>
-                <button class="mini-btn" id="dr-eco-spy">+ Espía (35 ${svgIco('gold')})</button>
+                <button class="mini-btn ${state.taxLevel===0?'active':''}" data-tax="0">Bajos</button>
+                <button class="mini-btn ${state.taxLevel===1?'active':''}" data-tax="1">Medios</button>
+                <button class="mini-btn ${state.taxLevel===2?'active':''}" data-tax="2">Altos</button>
               </div>
             </div>
             <div class="box">
-              <div class="row"><strong>${svgIco('food')} Comida</strong><strong style="font-family:var(--mono)">${state.food} (${eco.netFood >= 0 ? '+' : ''}${eco.netFood}/año)</strong></div>
-              <div class="sub">Castillo +${eco.foodBase} · Granjas +${eco.foodJobs} · Consumo población -${eco.foodCons}</div>
-              <div class="row" style="margin-top:4px"><strong>${svgIco('wood')} Madera</strong><strong style="font-family:var(--mono)">${state.wood} (+${eco.netWood}/año)</strong></div>
-              <div class="sub">Castillo +${eco.woodBase} · Aserraderos +${eco.woodJobs}</div>
+              <div class="row"><strong>${svgIco('food')} ${state.food}</strong><span class="sub">${eco.netFood >= 0 ? '+' : ''}${eco.netFood}/año</span></div>
+              <div class="row"><strong>${svgIco('wood')} ${state.wood}</strong><span class="sub">+${eco.netWood}/año</span></div>
+              <div class="row" style="margin-top:2px">
+                <button class="mini-btn" id="dr-eco-recruit">+ 👥 (25${svgIco('gold')})</button>
+                <button class="mini-btn" id="dr-eco-spy">+ 🕵️ (35${svgIco('gold')})</button>
+              </div>
             </div>
           `;
           drawer.querySelector('#dr-eco-recruit').onclick = recruitCitizen;
@@ -2833,34 +3066,35 @@
           const capOf = (t) => state.buildings.filter(b => b.owner === 'player' && b.type === t).length * BUILDINGS_CATALOG[t].slots;
           const lowest = state.citizens.length ? Math.min(...state.citizens.map(c => c.happiness)) : 100;
           drawer.innerHTML = `
-            <div class="drawer-head"><h2>👥 Pueblo y Trabajos</h2><button class="close-x" id="dr-close">×</button></div>
+            ${drawerHeader('👥 Pueblo', 'pop')}
             <div class="box">
-              <div class="row"><span>Población total</span><strong>${state.citizens.length} ciudadanos</strong></div>
-              <div class="row"><span>Sin trabajo</span><strong>${counts.idle}</strong></div>
-              <div class="row"><span>Ciudadano más descontento</span><strong style="color:${lowest < 30 ? '#ff968a' : '#cbe09e'}">${lowest}%</strong></div>
-              <div class="row"><button class="mini-btn" id="dr-recruit">+ Reclutar Ciudadano (25 ${svgIco('gold')})</button></div>
+              <div class="row"><span>Población: <strong>${state.citizens.length}</strong> (Libres: ${counts.idle})</span><button class="mini-btn" id="dr-recruit">+ (25${svgIco('gold')})</button></div>
+              <div class="mini-bar-row"><span title="Felicidad mínima">😊</span><div class="bar-track thin"><div class="bar-fill ${lowest<35?'red':'green'}" style="width:${lowest}%"></div></div><strong>${lowest}%</strong></div>
             </div>
             <div class="box">
-              <div class="row"><strong>Asignación de Trabajos</strong><span class="sub">Usados / Cupos</span></div>
-              ${['farm','sawmill','market'].map(j => `
-                <div class="row">
-                  <span>${j === 'farm' ? `${svgIco('food')} Granjas` : j === 'sawmill' ? `${svgIco('axe')} Aserraderos` : '⚖️ Mercados'}</span>
-                  <div style="display:flex;align-items:center;gap:6px">
-                    <button class="mini-btn" data-jdec="${j}">−</button>
-                    <strong style="font-family:var(--mono)">${counts[j]}/${capOf(j)}</strong>
-                    <button class="mini-btn" data-jinc="${j}">+</button>
+              ${['farm','sawmill','market'].map(j => {
+                const cap = capOf(j), pct = cap ? Math.round((counts[j] / cap) * 100) : 0;
+                return `
+                  <div class="row">
+                    <span>${j === 'farm' ? `${svgIco('food')} Granjas` : j === 'sawmill' ? `${svgIco('axe')} Aserraderos` : '⚖️ Mercados'}</span>
+                    <div style="display:flex;align-items:center;gap:5px">
+                      <button class="mini-btn" data-jdec="${j}">−</button>
+                      <strong style="font-family:var(--mono)">${counts[j]}/${cap}</strong>
+                      <button class="mini-btn" data-jinc="${j}">+</button>
+                    </div>
                   </div>
-                </div>
-              `).join('')}
+                  <div class="bar-track thin"><div class="bar-fill ${j==='farm'?'green':j==='sawmill'?'':'sky'}" style="width:${pct}%"></div></div>
+                `;
+              }).join('')}
             </div>
             <div class="box">
-              <div class="row"><strong>Impuestos Reales</strong><span class="sub">Más oro = menos felicidad</span></div>
-              <div class="row">
-                <button class="mini-btn ${state.taxLevel===0?'active':''}" data-tax="0">Bajos (+😊)</button>
-                <button class="mini-btn ${state.taxLevel===1?'active':''}" data-tax="1">Medios</button>
-                <button class="mini-btn ${state.taxLevel===2?'active':''}" data-tax="2">Altos (+${svgIco('gold')} -😊)</button>
+              <div class="row"><strong>Impuestos</strong>
+                <div style="display:flex;gap:4px">
+                  <button class="mini-btn ${state.taxLevel===0?'active':''}" data-tax="0">Bajos</button>
+                  <button class="mini-btn ${state.taxLevel===1?'active':''}" data-tax="1">Medios</button>
+                  <button class="mini-btn ${state.taxLevel===2?'active':''}" data-tax="2">Altos</button>
+                </div>
               </div>
-              <div class="sub">Si un ciudadano cae a 0% felicidad, huye y funda un Reino Rebelde con tu perfil táctico.</div>
             </div>
           `;
           drawer.querySelector('#dr-recruit').onclick = recruitCitizen;
@@ -2870,61 +3104,58 @@
         } else if (state.activePanel === 'spy') {
           const p = state.playerProfile;
           const maxP = Math.max(20, p.eco, p.mil, p.def, p.exp);
+          const successPct = Math.round(clamp(0.45 + (state.spyBudgetPct / 100) * 1.4, 0.15, 0.92) * 100);
           drawer.innerHTML = `
-            <div class="drawer-head"><h2>🕵️ Inteligencia y Espionaje</h2><button class="close-x" id="dr-close">×</button></div>
+            ${drawerHeader('🕵️ Espías', 'spy')}
             <div class="box">
-              <div class="row"><span>Espías listos</span><strong>${state.spiesReady}</strong></div>
-              <div class="row"><span>En entrenamiento</span><strong>${state.spiesTraining.length}</strong></div>
-              <div class="row"><span>Presupuesto agencia</span><strong>${state.spyBudgetPct}% del oro</strong></div>
+              <div class="row"><span>Listos: <strong>${state.spiesReady}</strong> · Entren.: <strong>${state.spiesTraining.length}</strong></span><button class="mini-btn" id="dr-train-spy">+ (35${svgIco('gold')})</button></div>
+              <div class="mini-bar-row"><span title="Éxito infiltración">🎯</span><div class="bar-track thin"><div class="bar-fill sky" style="width:${successPct}%"></div></div><strong>${successPct}%</strong></div>
+              <div class="row"><span class="sub">Presupuesto</span><strong style="font-family:var(--mono)">${state.spyBudgetPct}%</strong></div>
               <input type="range" id="dr-spy-budget" min="0" max="30" step="5" value="${state.spyBudgetPct}" style="width:100%" />
-              <div class="sub">Mayor presupuesto aumenta la probabilidad de infiltración exitosa y protege contra contraespionaje.</div>
-              <button class="mini-btn" id="dr-train-spy">Entrenar Espía (35 ${svgIco('gold')} · 3 años)</button>
             </div>
             <div class="box">
-              <div class="row"><strong>Tu Perfil Táctico (IA Base)</strong><span class="sub">Evaluado por Reina Roja</span></div>
-              ${[['Eco', p.eco, 'green'], ['Mil', p.mil, 'red'], ['Def', p.def, 'sky'], ['Exp', p.exp, '']].map(([lbl, val, cls]) => `
-                <div class="row"><span>${lbl}</span><strong style="font-family:var(--mono)">${val}</strong></div>
-                <div class="bar-track"><div class="bar-fill ${cls}" style="width:${Math.min(100, Math.round(val / maxP * 100))}%"></div></div>
+              <div class="row"><strong>Perfil Táctico</strong></div>
+              ${[['🌾', p.eco, 'green', 'Eco'], ['⚔️', p.mil, 'red', 'Mil'], ['🛡️', p.def, 'sky', 'Def'], ['🏰', p.exp, '', 'Exp']].map(([ico, val, cls, lbl]) => `
+                <div class="mini-bar-row"><span title="${lbl}">${ico}</span><div class="bar-track thin"><div class="bar-fill ${cls}" style="width:${Math.min(100, Math.round(val / maxP * 100))}%"></div></div><strong>${val}</strong></div>
               `).join('')}
-              <div class="sub">Si abusas de un solo eje, los reinos rebeldes acumularán Presión Evolutiva y desarrollarán contramedidas específicas.</div>
             </div>
           `;
           drawer.querySelector('#dr-train-spy').onclick = trainSpy;
           drawer.querySelector('#dr-spy-budget').oninput = (e) => { state.spyBudgetPct = Number(e.target.value); updateHud(); renderSideDrawer(); };
         } else if (state.activePanel === 'rebels') {
           drawer.innerHTML = `
-            <div class="drawer-head"><h2>🏴 Reinos Rebeldes (${state.rebels.length})</h2><button class="close-x" id="dr-close">×</button></div>
-            ${state.rebels.length === 0 ? `
-              <div class="box">
-                <div class="sub">Aún no hay reinos rebeldes en el mapa infinito. Mantén feliz a tu población... o sube los impuestos para presenciar la Hipótesis de la Reina Roja en acción.</div>
-              </div>
-            ` : state.rebels.map(r => `
-              <div class="rebel-card ${r.martyr ? 'martyr' : r.allied ? 'ally' : ''}">
-                <div class="row">
-                  <strong>${r.name}</strong>
-                  ${r.martyr ? '<span class="tag martyr">☠️ MÁRTIR -100</span>'
-                    : r.allied ? '<span class="tag ally">🛡️ ALIADO</span>'
-                    : `<span class="tag">Relación: ${r.relation > 0 ? '+' : ''}${r.relation}</span>`}
+            ${drawerHeader(`🏴 Rebeldes (${state.rebels.length})`, 'rebels')}
+            ${state.rebels.length === 0 ? `<div class="box"><div class="sub">Sin reinos rebeldes activos.</div></div>` : state.rebels.map(r => {
+              const relPct = Math.round(((r.relation + 100) / 200) * 100);
+              return `
+                <div class="rebel-card ${r.martyr ? 'martyr' : r.allied ? 'ally' : ''}">
+                  <div class="row">
+                    <strong>${r.name}</strong>
+                    ${r.martyr ? '<span class="tag martyr">☠️ -100</span>'
+                      : r.allied ? '<span class="tag ally">🛡️ Aliado</span>'
+                      : `<span class="tag">${r.relation > 0 ? '+' : ''}${r.relation}</span>`}
+                  </div>
+                  <div class="row" style="font-size:11px;color:var(--muted)">
+                    <span>${(BIOMES[r.biome] || BIOMES[0]).icon} ${(BIOMES[r.biome] || BIOMES[0]).name}</span>
+                    <strong>⚔️${Math.round(r.strength)}${(r.hiddenStrength || 0) > 0 ? (r.spied ? `+${Math.round(r.hiddenStrength)}` : '+?') : ''}</strong>
+                  </div>
+                  <div class="mini-bar-row"><span title="Relación">🤝</span><div class="bar-track thin"><div class="bar-fill ${r.relation<0?'red':'green'}" style="width:${relPct}%"></div></div><strong>${r.relation}</strong></div>
+                  <div class="mini-bar-row"><span title="Presión Reina Roja">🧬</span><div class="bar-track thin"><div class="bar-fill red" style="width:${Math.round(r.pressure)}%"></div></div><strong>${Math.round(r.pressure)}%</strong></div>
+                  ${r.countermeasures.length ? `<div style="display:flex;flex-wrap:wrap;gap:3px">${r.countermeasures.map(id => {
+                    const cm = Object.values(COUNTERMEASURES).find(x => x.id === id);
+                    return `<span class="tag counter">🧬 ${cm ? cm.name : id}</span>`;
+                  }).join('')}</div>` : ''}
+                  <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:2px">
+                    <button class="mini-btn" data-jump="${r.id}" title="Ir">📍</button>
+                    <button class="mini-btn" data-spy="${r.id}" title="Espiar">🕵️</button>
+                    ${!r.martyr ? `<button class="mini-btn" data-trade="${r.id}" title="Comerciar">🤝</button>` : ''}
+                    ${!r.martyr && !r.allied ? `<button class="mini-btn" data-ally="${r.id}" title="Aliar">🛡️</button>` : ''}
+                    <button class="mini-btn danger" data-atk="${r.id}" title="Atacar">⚔️</button>
+                    ${!r.martyr ? `<button class="mini-btn danger" data-exec="${r.id}" title="Ejecutar líder">☠️</button>` : ''}
+                  </div>
                 </div>
-                <div class="sub">${(BIOMES[r.biome] || BIOMES[0]).icon} ${(BIOMES[r.biome] || BIOMES[0]).name}${state.playerCastle ? ` · a ${Math.round(Math.hypot(r.gx - state.playerCastle.gx, r.gy - state.playerCastle.gy))} casillas` : ''}</div>
-                <div class="sub">Líder: ${r.leader} · Fuerza: ${Math.round(r.strength)}${(r.hiddenStrength || 0) > 0 ? (r.spied ? ` + ${Math.round(r.hiddenStrength)} en carpas` : ' (+? ocultos en carpas)') : ''} · (${r.gx}, ${r.gy})</div>
-                <div class="row"><span class="sub">Presión Evolutiva</span><span class="sub">${Math.round(r.pressure)}%</span></div>
-                <div class="bar-track"><div class="bar-fill red" style="width:${Math.round(r.pressure)}%"></div></div>
-                ${r.spied ? `<div class="sub">Perfil IA: Eco ${r.profile.eco} · Mil ${r.profile.mil} · Def ${r.profile.def} · Exp ${r.profile.exp}</div>` : `<div class="sub">Perfil IA: Desconocido (envía un espía)</div>`}
-                ${r.countermeasures.length ? `<div style="display:flex;flex-wrap:wrap;gap:4px">${r.countermeasures.map(id => {
-                  const cm = Object.values(COUNTERMEASURES).find(x => x.id === id);
-                  return `<span class="tag counter">🧬 ${cm ? cm.name : id}</span>`;
-                }).join('')}</div>` : ''}
-                <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:3px">
-                  <button class="mini-btn" data-jump="${r.id}">📍 Ir</button>
-                  <button class="mini-btn" data-spy="${r.id}">🕵️ Espiar</button>
-                  ${!r.martyr ? `<button class="mini-btn" data-trade="${r.id}">🤝 Comerciar</button>` : ''}
-                  ${!r.martyr && !r.allied ? `<button class="mini-btn" data-ally="${r.id}">🛡️ Aliar</button>` : ''}
-                  <button class="mini-btn danger" data-atk="${r.id}">⚔️ Atacar</button>
-                  ${!r.martyr ? `<button class="mini-btn danger" data-exec="${r.id}">☠️ Ejecutar</button>` : ''}
-                </div>
-              </div>
-            `).join('')}
+              `;
+            }).join('')}
           `;
           drawer.querySelectorAll('[data-jump]').forEach(b => b.onclick = () => {
             const r = state.rebels.find(x => x.id === b.dataset.jump);
@@ -2937,6 +3168,8 @@
           drawer.querySelectorAll('[data-exec]').forEach(b => b.onclick = () => executeRebelLeader(b.dataset.exec));
         }
 
+        const helpBtn = drawer.querySelector('#dr-help');
+        if (helpBtn) helpBtn.onclick = () => { state.helpOpen = !state.helpOpen; renderSideDrawer(); };
         const closeBtn = drawer.querySelector('#dr-close');
         if (closeBtn) closeBtn.onclick = () => openPanel(null);
       }
@@ -3023,15 +3256,22 @@
 
       function resize() {
         dpr = Math.min(window.devicePixelRatio || 1, 2);
-        viewW = window.innerWidth; viewH = window.innerHeight;
-        viewport.width = Math.round(viewW * dpr); viewport.height = Math.round(viewH * dpr);
+        const rect = viewport.getBoundingClientRect();
+        viewW = Math.max(1, Math.round(rect.width || window.innerWidth));
+        viewH = Math.max(1, Math.round(rect.height || window.innerHeight));
+        viewport.width = Math.round(viewW * dpr);
+        viewport.height = Math.round(viewH * dpr);
       }
 
       function screenToWorld(clientX, clientY) {
         const rect = viewport.getBoundingClientRect();
+        const rw = Math.max(1, rect.width || viewW);
+        const rh = Math.max(1, rect.height || viewH);
+        const sx = (clientX - rect.left) * (viewW / rw);
+        const sy = (clientY - rect.top) * (viewH / rh);
         return {
-          wx: (clientX - rect.left - viewW * 0.5) / cam.zoom + cam.x,
-          wy: (clientY - rect.top - viewH * 0.5) / cam.zoom + cam.y,
+          wx: (sx - viewW * 0.5) / cam.zoom + cam.x,
+          wy: (sy - viewH * 0.5) / cam.zoom + cam.y,
         };
       }
 
@@ -3073,19 +3313,19 @@
       }
 
       const pointers = new Map();
-      let lastPinchDist = 0, lastPinchMid = null, lastPX = 0, lastPY = 0, downX = 0, downY = 0, movedDist = 0;
+      let lastPinchDist = 0, lastPinchMid = null, lastPX = 0, lastPY = 0, downX = 0, downY = 0, movedDist = 0, isDragging = false;
 
       viewport.addEventListener('pointerdown', (e) => {
         viewport.setPointerCapture(e.pointerId);
         pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (pointers.size === 1) {
-          downX = lastPX = e.clientX; downY = lastPY = e.clientY; movedDist = 0;
-          viewport.classList.add('dragging');
-          updateHoverAt(e.clientX, e.clientY);
+          downX = lastPX = e.clientX; downY = lastPY = e.clientY; movedDist = 0; isDragging = false;
+          if (e.pointerType !== 'touch') updateHoverAt(e.clientX, e.clientY);
         } else if (pointers.size === 2) {
           const pts = [...pointers.values()];
           lastPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
           lastPinchMid = { x: (pts[0].x + pts[1].x) * 0.5, y: (pts[0].y + pts[1].y) * 0.5 };
+          isDragging = true;
         }
       });
 
@@ -3094,27 +3334,47 @@
           pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
           if (pointers.size === 1) {
             const dx = e.clientX - lastPX, dy = e.clientY - lastPY;
-            movedDist += Math.hypot(dx, dy);
-            cam.targetX -= dx / cam.targetZoom; cam.targetY -= dy / cam.targetZoom;
-            lastPX = e.clientX; lastPY = e.clientY;
+            movedDist = Math.hypot(e.clientX - downX, e.clientY - downY);
+            // Zona muerta de 7px antes de arrastrar para que los toques táctiles nunca desplacen la cámara!
+            if (!isDragging && movedDist > 7) {
+              isDragging = true;
+              viewport.classList.add('dragging');
+              lastPX = e.clientX; lastPY = e.clientY;
+            } else if (isDragging) {
+              cam.targetX -= dx / cam.targetZoom; cam.targetY -= dy / cam.targetZoom;
+              lastPX = e.clientX; lastPY = e.clientY;
+            }
           } else if (pointers.size === 2) {
             const pts = [...pointers.values()];
             const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
             const mid = { x: (pts[0].x + pts[1].x) * 0.5, y: (pts[0].y + pts[1].y) * 0.5 };
             if (lastPinchMid) { cam.targetX -= (mid.x - lastPinchMid.x) / cam.targetZoom; cam.targetY -= (mid.y - lastPinchMid.y) / cam.targetZoom; }
             if (lastPinchDist > 8 && dist > 8) zoomAt(mid.x, mid.y, dist / lastPinchDist);
-            lastPinchDist = dist; lastPinchMid = mid; movedDist = 999;
+            lastPinchDist = dist; lastPinchMid = mid; movedDist = 999; isDragging = true;
           }
         }
-        updateHoverAt(e.clientX, e.clientY);
+        if (e.pointerType !== 'touch') updateHoverAt(e.clientX, e.clientY);
       });
 
-      function onTap(clientX, clientY) {
+      function onTap(clientX, clientY, pointerType = 'mouse') {
         const { wx, wy } = screenToWorld(clientX, clientY);
         const tile = pickTileAtWorld(wx, wy);
         if (!tile) return;
+        hoveredTile = tile;
+        elCoords.textContent = `${tile.gx},${tile.gy}`;
+        const bi = BIOMES[tile.biome] || BIOMES[0];
+        if (elBiome) elBiome.textContent = `${bi.icon} ${bi.name}`;
 
         if (state.placingCastle) {
+          if (pointerType === 'touch') {
+            if (state.pendingBuildTile && state.pendingBuildTile.gx === tile.gx && state.pendingBuildTile.gy === tile.gy) {
+              confirmPendingBuild();
+            } else {
+              state.pendingBuildTile = tile;
+              refreshBuildHint();
+            }
+            return;
+          }
           if (tile.isWater || tile.h > 20.5) {
             logEvent('El Castillo Real debe construirse sobre tierra firme.', 'alert');
             return;
@@ -3125,6 +3385,15 @@
         if (!state.started) return;
 
         if (state.activeBuild) {
+          if (pointerType === 'touch') {
+            if (state.pendingBuildTile && state.pendingBuildTile.gx === tile.gx && state.pendingBuildTile.gy === tile.gy) {
+              confirmPendingBuild();
+            } else {
+              state.pendingBuildTile = tile;
+              refreshBuildHint();
+            }
+            return;
+          }
           placeBuilding(state.activeBuild, tile.gx, tile.gy);
           return;
         }
@@ -3144,9 +3413,7 @@
         // Si hace clic cerca de un Reino Rebelde, abre directamente el panel de Reinos Rebeldes
         for (const r of state.rebels) {
           if (Math.hypot(r.gx - tile.gx, r.gy - tile.gy) < 3.5) {
-            state.activePanel = 'rebels';
-            document.querySelectorAll('[data-panel]').forEach(b => b.classList.toggle('active', b.dataset.panel === 'rebels'));
-            renderSideDrawer();
+            openPanel('rebels');
             return;
           }
         }
@@ -3161,7 +3428,8 @@
           const only = [...pointers.values()][0]; lastPX = only.x; lastPY = only.y;
         } else if (pointers.size === 0) {
           viewport.classList.remove('dragging');
-          if (wasSingle && movedDist < 8) onTap(e.clientX, e.clientY);
+          if (wasSingle && !isDragging && movedDist <= 10) onTap(downX, downY, e.pointerType);
+          isDragging = false;
         }
       }
       viewport.addEventListener('pointerup', releasePointer);
@@ -3206,13 +3474,16 @@
       });
       window.addEventListener('keyup', (e) => keysDown.delete(e.key.toLowerCase()));
       window.addEventListener('resize', resize);
+      if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
 
       // Botones UI
       document.getElementById('btn-start-game').onclick = beginCastlePlacement;
       document.getElementById('btn-start-auto').onclick = startKingdom;
       document.getElementById('btn-auto-castle').onclick = startKingdom;
+      document.getElementById('btn-confirm-build').onclick = confirmPendingBuild;
       document.getElementById('btn-rotate-build').onclick = rotateBuild;
       document.getElementById('btn-cancel-build').onclick = () => setBuildMode(null);
+      document.getElementById('news-ticker').onclick = () => { state.newsOpen = !state.newsOpen; renderNewsLog(); };
       document.getElementById('btn-center').onclick = () => {
         if (!state.playerCastle) return;
         const p = isoToWorld(state.playerCastle.gx, state.playerCastle.gy, state.playerCastle.h);
@@ -3621,15 +3892,16 @@
       }
 
       function drawHoverAndGhost(t) {
-        if (!hoveredTile || cam.zoom < 0.30) return;
-        const gx = hoveredTile.gx, gy = hoveredTile.gy;
+        const targetTile = state.pendingBuildTile || hoveredTile;
+        if (!targetTile || cam.zoom < 0.30) return;
+        const gx = targetTile.gx, gy = targetTile.gy;
         const pT = isoToWorld(gx, gy, sampleTerrain(gx, gy).h);
         const pR = isoToWorld(gx + 1, gy, sampleTerrain(gx + 1, gy).h);
         const pB = isoToWorld(gx + 1, gy + 1, sampleTerrain(gx + 1, gy + 1).h);
         const pL = isoToWorld(gx, gy + 1, sampleTerrain(gx, gy + 1).h);
 
         let valid = true;
-        if (state.placingCastle) valid = (!hoveredTile.isWater && hoveredTile.h <= 20.5);
+        if (state.placingCastle) valid = (!targetTile.isWater && targetTile.h <= 20.5);
         else if (state.activeBuild) valid = canPlaceBuilding(state.activeBuild, gx, gy).ok;
         const pulse = 0.70 + Math.sin(t * 5) * 0.22;
         const isPlacing = state.placingCastle || Boolean(state.activeBuild);
@@ -3640,7 +3912,7 @@
 
         ctx.fillStyle = isPlacing
           ? (valid ? `rgba(148, 206, 108, ${(0.32 * pulse).toFixed(2)})` : `rgba(224, 82, 72, ${(0.34 * pulse).toFixed(2)})`)
-          : hoveredTile.isWater ? `rgba(176, 214, 228, ${(0.18 * pulse).toFixed(2)})` : `rgba(244, 214, 128, ${(0.22 * pulse).toFixed(2)})`;
+          : targetTile.isWater ? `rgba(176, 214, 228, ${(0.18 * pulse).toFixed(2)})` : `rgba(244, 214, 128, ${(0.22 * pulse).toFixed(2)})`;
         ctx.fill();
         ctx.lineWidth = Math.max(0.8, 1.4 / cam.zoom);
         ctx.strokeStyle = isPlacing ? (valid ? '#c3f09c' : '#ff948a') : '#ffeaa6';
@@ -3648,17 +3920,17 @@
 
         // Fantasma translúcido del castillo o edificio que vas a construir (con su rotación actual!)
         if (state.placingCastle) {
-          const p = isoToWorld(gx + 0.5, gy + 0.5, hoveredTile.h);
+          const p = isoToWorld(gx + 0.5, gy + 0.5, targetTile.h);
           const spr = getBuildingSprite('castle', 'royal', state.castleStyle, 0);
           ctx.save();
-          ctx.globalAlpha = valid ? 0.80 : 0.35;
+          ctx.globalAlpha = valid ? 0.84 : 0.35;
           ctx.drawImage(spr.canvas, Math.round(p.x) - spr.anchorX, Math.round(p.y) - spr.anchorY);
           ctx.restore();
         } else if (state.activeBuild) {
-          const p = isoToWorld(gx + 0.5, gy + 0.5, hoveredTile.isWater ? 0.12 : hoveredTile.h);
+          const p = isoToWorld(gx + 0.5, gy + 0.5, targetTile.isWater ? 0.12 : targetTile.h);
           const spr = getBuildingSprite(state.activeBuild, 'royal', 'bastion', state.buildDir);
           ctx.save();
-          ctx.globalAlpha = valid ? 0.78 : 0.38;
+          ctx.globalAlpha = valid ? 0.82 : 0.38;
           ctx.drawImage(spr.canvas, Math.round(p.x) - spr.anchorX, Math.round(p.y) - spr.anchorY);
           ctx.restore();
         }
