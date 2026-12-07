@@ -511,6 +511,28 @@
         <rect x="10" y="9" width="2" height="5" fill="#9c2c27"/>
         <rect x="6" y="9" width="4" height="5" fill="#1d2226"/>
       </g>
+      <!-- Casa Medieval -->
+      <g id="ico-house">
+        <rect x="7" y="2" width="2" height="2" fill="#b3664c"/>
+        <rect x="5" y="4" width="6" height="2" fill="#9e4d3a"/>
+        <rect x="3" y="6" width="10" height="2" fill="#7d3829"/>
+        <rect x="11" y="3" width="2" height="4" fill="#9e978b"/>
+        <rect x="4" y="8" width="8" height="6" fill="#e0d9ca"/>
+        <rect x="4" y="8" width="8" height="1" fill="#593d28"/>
+        <rect x="7" y="10" width="2" height="4" fill="#593d28"/>
+        <rect x="5" y="10" width="1" height="2" fill="#f0bd54"/>
+        <rect x="10" y="10" width="1" height="2" fill="#f0bd54"/>
+      </g>
+      <!-- Camino / Calzada -->
+      <g id="ico-road">
+        <rect x="2" y="11" width="5" height="3" fill="#b8aa8c"/>
+        <rect x="5" y="8" width="5" height="3" fill="#cfc3a7"/>
+        <rect x="8" y="5" width="5" height="3" fill="#b8aa8c"/>
+        <rect x="10" y="2" width="4" height="3" fill="#d9ceb4"/>
+        <rect x="3" y="12" width="2" height="1" fill="#8c7f65"/>
+        <rect x="7" y="9" width="2" height="1" fill="#8c7f65"/>
+        <rect x="10" y="6" width="2" height="1" fill="#8c7f65"/>
+      </g>
     </defs>
   </svg>
 
@@ -560,7 +582,7 @@
 
   <!-- CONTROLADOR DE AJUSTE FINO CON FLECHAS + CONFIRMAR CONSTRUCCIÓN Y COSTO -->
   <div id="place-ctrl">
-    <div class="nudge-pad" aria-label="Mover construcción casilla por casilla">
+    <div class="nudge-pad" id="pc-nudge-pad" aria-label="Mover construcción casilla por casilla">
       <button class="nudge-btn" data-nudge="-1,0" title="Mover arriba-izquierda (↖)">↖</button>
       <button class="nudge-btn" data-nudge="0,-1" title="Mover arriba-derecha (↗)">↗</button>
       <button class="nudge-btn" data-nudge="0,1" title="Mover abajo-izquierda (↙)">↙</button>
@@ -570,7 +592,9 @@
       <div class="place-top-row">
         <strong id="pc-title" style="color:var(--accent)">Edificio</strong>
         <div style="display:flex;gap:4px">
-          <button class="mini-btn" id="btn-rotate-build" style="display:none" title="Rotar (R)">🔄 Rotar</button>
+          <button class="mini-btn" id="btn-road-pan" style="display:none" title="Alternar entre Dibujar camino y Mover mapa">✋ Mover</button>
+          <button class="mini-btn" id="btn-road-undo" style="display:none" title="Deshacer último trazo">↩️</button>
+          <button class="mini-btn" id="btn-rotate-build" style="display:none" title="Rotar / Cambiar estilo (R)">🔄 Rotar</button>
           <button class="mini-btn" id="btn-cancel-place" title="Cancelar (Esc)">✕</button>
         </div>
       </div>
@@ -619,6 +643,8 @@
 
   <!-- BARRA INFERIOR EXCLUSIVA DE CONSTRUCCIONES -->
   <nav id="hud-bottom">
+    <button class="build-btn" data-build="house"><span class="b-name"><svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-house"/></svg> Casa</span><span class="b-cost"><span class="cost-part" data-cw="12">12<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-wood"/></svg></span><span class="cost-part gold" data-cg="5">5<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-gold"/></svg></span></span></button>
+    <button class="build-btn" data-build="road"><span class="b-name"><svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-road"/></svg> Camino</span><span class="b-cost"><span class="cost-part" data-cw="1">1<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-wood"/></svg>/u</span></span></button>
     <button class="build-btn" data-build="farm"><span class="b-name"><svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-food"/></svg> Granja</span><span class="b-cost"><span class="cost-part" data-cw="20">20<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-wood"/></svg></span></span></button>
     <button class="build-btn" data-build="sawmill"><span class="b-name"><svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-axe"/></svg> Aserradero</span><span class="b-cost"><span class="cost-part" data-cw="15">15<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-wood"/></svg></span><span class="cost-part gold" data-cg="10">10<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-gold"/></svg></span></span></button>
     <button class="build-btn" data-build="market"><span class="b-name">⚖️ Mercado</span><span class="b-cost"><span class="cost-part" data-cw="25">25<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-wood"/></svg></span><span class="cost-part gold" data-cg="25">25<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-gold"/></svg></span></span></button>
@@ -721,7 +747,18 @@
         { id: 'highland',       name: 'Fortaleza de Sierra' },
       ];
 
+      const HOUSE_STYLES = [
+        { id: 'peasant',    name: 'Cabaña Campesina' },
+        { id: 'tudor',      name: 'Casa Tudor' },
+        { id: 'stone',      name: 'Casa de Piedra' },
+        { id: 'merchant',   name: 'Mansión Mercader' },
+        { id: 'tavern',     name: 'Posada del Camino' },
+        { id: 'blacksmith', name: 'Casa del Herrero' },
+      ];
+
       const BUILDINGS_CATALOG = {
+        house:      { name: 'Casa',         wood: 12, gold: 5,  waterOnly: false, maxH: 18.0, minDist: 1.15, dirs: 6, axis: { eco: 5,  mil: 0,  def: 2,  exp: 4 },  slots: 0, prod: {} },
+        road:       { name: 'Camino',       wood: 1,  gold: 0,  waterOnly: false, maxH: 21.0, minDist: 0.50, dirs: 1, axis: { eco: 1,  mil: 0,  def: 0,  exp: 1 },  slots: 0, prod: {} },
         farm:       { name: 'Granja',       wood: 20, gold: 0,  waterOnly: false, maxH: 15.0, minDist: 1.35, dirs: 1, axis: { eco: 12, mil: 0,  def: 0,  exp: 6 },  slots: 2, prod: { food: 4.5 } },
         sawmill:    { name: 'Aserradero',   wood: 15, gold: 10, waterOnly: false, maxH: 17.5, minDist: 1.35, dirs: 1, axis: { eco: 10, mil: 0,  def: 0,  exp: 6 },  slots: 2, prod: { wood: 4.0 } },
         market:     { name: 'Mercado',      wood: 25, gold: 25, waterOnly: false, maxH: 16.0, minDist: 1.40, dirs: 1, axis: { eco: 14, mil: 0,  def: 0,  exp: 8 },  slots: 2, prod: { gold: 5.0 } },
@@ -1587,6 +1624,64 @@
 
         if (isCastle) {
           drawCastleOnCtx(sctx, anchorX, anchorY, styleId, fac);
+        } else if (type === 'house') {
+          // 6 estilos de casas medievales del catálogo (dir 0..5 o styleId)
+          const hStyle = HOUSE_STYLES[dir % HOUSE_STYLES.length]?.id || 'peasant';
+          drawNaturalBase(sctx, anchorX, anchorY + 4, 17, 7, 'shadow', 31 + dir * 7);
+          if (hStyle === 'peasant') {
+            fillStoneWall(sctx, anchorX + 5, anchorY - 15, 3, 12, fac, true);
+            drawTexturedBlock(sctx, anchorX - 10, anchorY + 4, 15, 8, 6, fac, {
+              style: 'wood', windows: true, warm: true, door: true, sideW: 6,
+              roofLight: '#dfc26e', roofMid: '#b89644', roofDark: '#7d6127',
+            });
+            for (let k = 0; k < 3; k++) {
+              spx(sctx, anchorX + 10 + k * 2, anchorY + 3 - (k === 1 ? 1 : 0), 3, 2, '#6b492c');
+              spx(sctx, anchorX + 10 + k * 2, anchorY + 3 - (k === 1 ? 1 : 0), 1, 1, '#dfc08a');
+            }
+            spx(sctx, anchorX - 15, anchorY + 5, 6, 1, '#785636');
+            spx(sctx, anchorX - 9, anchorY + 3, 2, 2, '#496637');
+          } else if (hStyle === 'tudor') {
+            fillStoneWall(sctx, anchorX - 9, anchorY - 20, 3, 13, fac, false);
+            drawTexturedBlock(sctx, anchorX - 11, anchorY + 5, 16, 7, 0, fac, { style: 'stone', door: true, windows: true, warm: true, sideW: 6 });
+            drawTexturedBlock(sctx, anchorX - 13, anchorY - 2, 18, 8, 7, fac, { style: 'timber', windows: true, warm: true, sideW: 7 });
+            spx(sctx, anchorX - 5, anchorY - 13, 5, 4, fac.stoneHi);
+            spx(sctx, anchorX - 6, anchorY - 14, 7, 2, fac.roofDark);
+            spx(sctx, anchorX - 3, anchorY - 12, 2, 2, '#e8b354');
+          } else if (hStyle === 'stone') {
+            fillStoneWall(sctx, anchorX + 7, anchorY - 16, 3, 14, fac, true);
+            drawGableWing(sctx, anchorX - 11, anchorY + 5, 15, 10, 7, 8, fac, {
+              windowRows: 2, warm: true, door: true,
+              roofLight: fac.spireLight, roofMid: fac.spireMid, roofDark: fac.spireDark,
+            });
+            spx(sctx, anchorX - 9, anchorY, 4, 2, '#5a3d27'); spx(sctx, anchorX - 8, anchorY - 1, 2, 1, '#d96c52');
+            spx(sctx, anchorX - 2, anchorY, 4, 2, '#5a3d27'); spx(sctx, anchorX - 1, anchorY - 1, 2, 1, '#e8c45a');
+          } else if (hStyle === 'merchant') {
+            fillStoneWall(sctx, anchorX + 8, anchorY - 20, 3, 14, fac, true);
+            drawTexturedBlock(sctx, anchorX - 18, anchorY + 5, 13, 9, 5, fac, { style: 'timber', windows: true, warm: true, sideW: 4 });
+            drawGableWing(sctx, anchorX - 4, anchorY + 6, 15, 13, 8, 7, fac, { windowRows: 2, warm: true, door: true });
+            for (let dx = -2; dx <= 7; dx += 2) spx(sctx, anchorX + dx, anchorY, 2, 3, ((dx + 2) / 2) % 2 === 0 ? fac.banner1 : '#ece4d0');
+            spx(sctx, anchorX - 14, anchorY + 4, 3, 3, '#8c6239');
+          } else if (hStyle === 'tavern') {
+            fillStoneWall(sctx, anchorX - 12, anchorY - 19, 3, 13, fac, false);
+            fillStoneWall(sctx, anchorX + 8, anchorY - 18, 3, 12, fac, true);
+            drawTexturedBlock(sctx, anchorX - 14, anchorY + 5, 20, 8, 0, fac, { style: 'stone', windows: true, warm: true, door: true, sideW: 7 });
+            drawTexturedBlock(sctx, anchorX - 16, anchorY - 3, 22, 8, 7, fac, { style: 'timber', windows: true, warm: true, sideW: 8 });
+            spx(sctx, anchorX + 9, anchorY - 1, 5, 1, '#2b241f');
+            spx(sctx, anchorX + 12, anchorY, 3, 3, '#d9b35b');
+            spx(sctx, anchorX - 11, anchorY + 4, 3, 3, '#6e4a2b');
+          } else {
+            // blacksmith
+            fillStoneWall(sctx, anchorX - 11, anchorY - 19, 5, 19, fac, false);
+            drawTexturedBlock(sctx, anchorX - 9, anchorY + 5, 15, 9, 6, fac, {
+              style: 'stone', windows: true, warm: true, door: true, sideW: 6,
+              roofLight: '#6b6762', roofMid: '#4f4c48', roofDark: '#2f2d2b',
+            });
+            spx(sctx, anchorX + 9, anchorY - 3, 9, 2, '#593d28');
+            spx(sctx, anchorX + 16, anchorY - 1, 1, 6, '#4a3322');
+            spx(sctx, anchorX + 10, anchorY + 1, 4, 4, '#2b2624');
+            spx(sctx, anchorX + 11, anchorY + 2, 2, 3, '#ff9d3b');
+            spx(sctx, anchorX + 14, anchorY + 3, 3, 2, '#7d878f');
+          }
         } else if (type === 'farm') {
           // Cuadrículas de cultivo doradas + caminos de tierra + casa de campo con entramado
           const drawCrop = (pxC, pyTop, hw, hh, kind, seed) => {
@@ -1815,6 +1910,10 @@
         spiesTraining: [],   // { ticksLeft }
         playerCastle: null,  // { gx, gy, h, styleId }
         buildings: [],       // { id, owner:'player'|rebelId, type, gx, gy, h, facId, styleId?, dir?, hp?, maxHp?, anim }
+        roads: new Map(),    // Map<"gx,gy", { gx, gy, h, kind:'cobble'|'dirt'|'bridge', owner }>
+        roadDraft: [],       // Borrador vivo de casillas mientras el jugador dibuja un camino
+        roadStrokes: [],     // Longitudes previas para poder deshacer trazo por trazo
+        roadPanMode: false,  // Alterna entre Dibujar camino vs Mover mapa en celulares
         citizens: [],        // { id, name, job, happiness, gx, gy, targetGx, targetGy, workBuildingId }
         rebels: [],          // { id, name, facId, castleStyle, gx, gy, h, relation, martyr, allied, profile, pressure, countermeasures[], strength, hiddenStrength, spied }
         agents: [],          // Unidades viajando: fleeing_rebel | spy | army
@@ -1949,6 +2048,260 @@
         }
       }
 
+      // =========================================================================
+      // 5B. RED DE CAMINOS ADAPTATIVOS AL RELIEVE + CRECIMIENTO ORGÁNICO DE CIUDADES
+      // =========================================================================
+      function roadKey(gx, gy) { return `${gx},${gy}`; }
+
+      function hasBridgeNear(gx, gy, radius = 2.0) {
+        const rk = roadKey(Math.floor(gx), Math.floor(gy));
+        const rd = state.roads.get(rk);
+        if (rd && rd.kind === 'bridge') return true;
+        for (const b of state.buildings) {
+          if (b.type === 'bridge' && Math.hypot(b.gx + 0.5 - gx, b.gy + 0.5 - gy) <= radius) return true;
+        }
+        return false;
+      }
+
+      function hasRoadNear(gx, gy) {
+        const ix = Math.floor(gx), iy = Math.floor(gy);
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            if (state.roads.has(roadKey(ix + dx, iy + dy))) return true;
+          }
+        }
+        return false;
+      }
+
+      // A* ligero que adapta el camino a montañas, pendientes suaves, caminos existentes y cruces estrechos de agua
+      function traceTerrainRoad(ax, ay, bx, by, allowWater = true, maxExpand = 520) {
+        ax |= 0; ay |= 0; bx |= 0; by |= 0;
+        if (ax === bx && ay === by) {
+          const s = sampleTerrain(ax + 0.5, ay + 0.5);
+          return [{ gx: ax, gy: ay, h: s.h, isWater: s.isWater }];
+        }
+        const distEst = Math.abs(bx - ax) + Math.abs(by - ay);
+        if (distEst > 75) {
+          // Para trazos muy largos, subdividir suavemente para mantener 60 FPS instantáneos
+          const mx = Math.round((ax + bx) * 0.5), my = Math.round((ay + by) * 0.5);
+          const p1 = traceTerrainRoad(ax, ay, mx, my, allowWater, maxExpand);
+          const p2 = traceTerrainRoad(mx, my, bx, by, allowWater, maxExpand);
+          return p1.concat(p2.slice(1));
+        }
+
+        const startK = roadKey(ax, ay), goalK = roadKey(bx, by);
+        const startS = sampleTerrain(ax + 0.5, ay + 0.5);
+        const open = [{ gx: ax, gy: ay, h: startS.h, isWater: startS.isWater, g: 0, f: distEst }];
+        const gScore = new Map([[startK, 0]]);
+        const cameFrom = new Map();
+        const nodeInfo = new Map([[startK, { gx: ax, gy: ay, h: startS.h, isWater: startS.isWater }]]);
+        const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+        let bestNode = open[0], bestH = distEst, expanded = 0;
+
+        while (open.length > 0 && expanded < maxExpand) {
+          let bi = 0;
+          for (let i = 1; i < open.length; i++) if (open[i].f < open[bi].f) bi = i;
+          const cur = open.splice(bi, 1)[0];
+          const curK = roadKey(cur.gx, cur.gy);
+          if (curK === goalK) { bestNode = cur; break; }
+          const hGoal = Math.abs(bx - cur.gx) + Math.abs(by - cur.gy);
+          if (hGoal < bestH) { bestH = hGoal; bestNode = cur; }
+          expanded++;
+
+          for (const [dx, dy] of dirs) {
+            const nx = cur.gx + dx, ny = cur.gy + dy;
+            const nk = roadKey(nx, ny);
+            const ns = sampleTerrain(nx + 0.5, ny + 0.5);
+            if (ns.isWater && !allowWater) continue;
+            if (ns.isWater && ns.shoreDist > 14) continue;
+            const dh = Math.abs(ns.h - cur.h);
+            // Penalizar acantilados fuertes para que el camino rodee crestas y busque pasos suaves de montaña
+            let stepCost = ns.isWater ? 4.8 : (1.0 + dh * 2.4 + (dh > 1.8 ? 6.5 : 0) + (ns.h > 14 ? 1.8 : 0));
+            if (state.roads.has(nk)) stepCost *= 0.35;
+            const tentG = cur.g + stepCost;
+            if (tentG < (gScore.get(nk) ?? Infinity)) {
+              gScore.set(nk, tentG);
+              cameFrom.set(nk, curK);
+              nodeInfo.set(nk, { gx: nx, gy: ny, h: ns.h, isWater: ns.isWater });
+              open.push({ gx: nx, gy: ny, h: ns.h, isWater: ns.isWater, g: tentG, f: tentG + (Math.abs(bx - nx) + Math.abs(by - ny)) * 1.15 });
+            }
+          }
+        }
+
+        const path = [];
+        let k = roadKey(bestNode.gx, bestNode.gy);
+        while (k && nodeInfo.has(k)) {
+          path.push(nodeInfo.get(k));
+          k = cameFrom.get(k);
+        }
+        path.reverse();
+        return path;
+      }
+
+      function addRoadTile(gx, gy, owner = 'player', kind = 'dirt', facId = 'royal', dirHint = 0) {
+        const k = roadKey(gx, gy);
+        const s = sampleTerrain(gx + 0.5, gy + 0.5);
+        if (s.isWater) {
+          state.roads.set(k, { gx, gy, h: 0.12, kind: 'bridge', owner });
+          // Si aún no hay un puente físico aquí, colocamos un puente arqueado orientado en la dirección del camino!
+          const hasB = state.buildings.some(b => b.type === 'bridge' && b.gx === gx && b.gy === gy);
+          if (!hasB) {
+            state.buildings.push({ id: state.nextId++, owner, type: 'bridge', gx, gy, h: 0.12, facId, dir: dirHint, anim: 0.9 });
+          }
+          return;
+        }
+        const prev = state.roads.get(k);
+        // No degradar una calle empedrada a tierra
+        const finalKind = (prev && prev.kind === 'cobble') ? 'cobble' : kind;
+        state.roads.set(k, { gx, gy, h: s.h, kind: finalKind, owner });
+      }
+
+      // Conecta automáticamente cualquier edificio nuevo a la red de caminos/calles más cercana (como en Atrapanieblas!)
+      function connectRoadToNetwork(gx, gy, owner = 'player', facId = 'royal') {
+        let target = null, bestD = 22;
+        for (const rd of state.roads.values()) {
+          if (rd.owner !== owner) continue;
+          const d = Math.hypot(rd.gx - gx, rd.gy - gy);
+          if (d > 0.5 && d < bestD) { bestD = d; target = rd; }
+        }
+        if (!target) {
+          for (const b of state.buildings) {
+            if (b.owner !== owner || (b.gx === gx && b.gy === gy)) continue;
+            const d = Math.hypot(b.gx - gx, b.gy - gy);
+            if (d < bestD) { bestD = d; target = b; }
+          }
+        }
+        const center = owner === 'player' ? state.playerCastle : state.rebels.find(r => r.id === owner);
+        const isUrban = center ? (Math.hypot(center.gx - gx, center.gy - gy) <= 9.5) : false;
+        const kind = isUrban ? 'cobble' : 'dirt';
+        if (!target) {
+          addRoadTile(gx, gy + 1, owner, kind, facId);
+          return;
+        }
+        const path = traceTerrainRoad(gx, gy, target.gx, target.gy, false, 240);
+        for (const pt of path) {
+          const urbanPt = center ? (Math.hypot(center.gx - pt.gx, center.gy - pt.gy) <= 8.5) : false;
+          addRoadTile(pt.gx, pt.gy, owner, urbanPt ? 'cobble' : 'dirt', facId);
+        }
+      }
+
+      // Crecimiento orgánico automático de casas y calles alrededor del castillo (jugador y reinos rebeldes)
+      function growOrganicCity(owner, center, facId) {
+        if (!center) return false;
+        const ownedHouses = state.buildings.filter(b => b.owner === owner && b.type === 'house');
+        const maxHouses = owner === 'player' ? Math.min(20, 4 + state.citizens.length * 2) : 6;
+        if (ownedHouses.length >= maxHouses) return false;
+
+        // Reunir calles existentes del dueño para que las casas crezcan formando barrios ordenados junto a las calles
+        const ownerRoads = [];
+        for (const rd of state.roads.values()) {
+          if (rd.owner === owner && rd.kind !== 'bridge' && Math.hypot(rd.gx - center.gx, rd.gy - center.gy) <= 13) {
+            ownerRoads.push(rd);
+          }
+        }
+
+        for (let attempt = 0; attempt < 30; attempt++) {
+          let gx, gy;
+          if (ownerRoads.length > 0 && attempt < 20) {
+            const anchor = ownerRoads[Math.floor(Math.random() * ownerRoads.length)];
+            const offs = [[2,0],[-2,0],[0,2],[0,-2],[1,1],[-1,1],[1,-1],[-1,-1]];
+            const [dx, dy] = offs[Math.floor(Math.random() * offs.length)];
+            gx = anchor.gx + dx; gy = anchor.gy + dy;
+          } else {
+            const ang = Math.random() * Math.PI * 2;
+            const dist = 2.6 + Math.random() * 6.5;
+            gx = Math.round(center.gx + Math.cos(ang) * dist);
+            gy = Math.round(center.gy + Math.sin(ang) * dist);
+          }
+          const s = sampleTerrain(gx + 0.5, gy + 0.5);
+          if (s.isWater || s.h > 14.5 || isCellOccupied(gx, gy, 'house')) continue;
+          if (state.roads.has(roadKey(gx, gy))) continue;
+
+          // Elegir el estilo de casa según edificios cercanos (barrio comercial, agrícola, militar o residencial)
+          let styleIdx = Math.floor(Math.random() * 3); // 0 peasant, 1 tudor, 2 stone
+          const nearMkt = state.buildings.some(b => b.owner === owner && b.type === 'market' && Math.hypot(b.gx - gx, b.gy - gy) < 5);
+          const nearBar = state.buildings.some(b => b.owner === owner && b.type === 'barracks' && Math.hypot(b.gx - gx, b.gy - gy) < 5);
+          const nearFarm = state.buildings.some(b => b.owner === owner && b.type === 'farm' && Math.hypot(b.gx - gx, b.gy - gy) < 5);
+          if (nearMkt) styleIdx = Math.random() < 0.65 ? 3 : 4;       // Mansión Mercader / Posada
+          else if (nearBar) styleIdx = Math.random() < 0.65 ? 5 : 2;  // Herrero / Piedra
+          else if (nearFarm) styleIdx = 0;                            // Cabaña Campesina
+          else if (Math.hypot(center.gx - gx, center.gy - gy) < 4.8) styleIdx = [1, 2, 4][Math.floor(Math.random() * 3)];
+
+          state.buildings.push({
+            id: state.nextId++, owner, type: 'house', gx, gy, h: s.h,
+            facId, dir: styleIdx, organic: true, anim: 1.0,
+          });
+          connectRoadToNetwork(gx, gy, owner, facId);
+          if (owner === 'player') {
+            logEvent(`🏠 Creció una ${HOUSE_STYLES[styleIdx].name} con su calle en tu ciudad.`, 'good');
+          }
+          return true;
+        }
+        return false;
+      }
+
+      // Herramienta interactiva "Dibujar Camino": añade un tramo adaptativo al relieve al borrador
+      function getRoadDraftCost() {
+        let landCount = 0, waterCount = 0;
+        const seen = new Set();
+        for (const pt of state.roadDraft) {
+          const k = roadKey(pt.gx, pt.gy);
+          if (seen.has(k) || state.roads.has(k)) continue;
+          seen.add(k);
+          if (pt.isWater) waterCount++; else landCount++;
+        }
+        return { landCount, waterCount, wood: landCount * 1 + waterCount * 8, gold: waterCount * 5 };
+      }
+
+      function appendRoadDraftTo(gx, gy) {
+        gx |= 0; gy |= 0;
+        const s = sampleTerrain(gx + 0.5, gy + 0.5);
+        if (s.isWater && s.shoreDist > 14) return;
+        if (state.roadDraft.length === 0) {
+          state.roadDraft.push({ gx, gy, h: s.h, isWater: s.isWater });
+          refreshBuildHint();
+          return;
+        }
+        const last = state.roadDraft[state.roadDraft.length - 1];
+        if (last.gx === gx && last.gy === gy) return;
+        const seg = traceTerrainRoad(last.gx, last.gy, gx, gy, true, 380);
+        for (let i = 1; i < seg.length; i++) {
+          const pt = seg[i];
+          const prev = state.roadDraft[state.roadDraft.length - 1];
+          if (!prev || prev.gx !== pt.gx || prev.gy !== pt.gy) state.roadDraft.push(pt);
+        }
+        refreshBuildHint();
+      }
+
+      function confirmRoadDraft() {
+        if (state.roadDraft.length === 0) return;
+        const cost = getRoadDraftCost();
+        if (cost.landCount + cost.waterCount === 0) {
+          state.roadDraft = []; state.roadStrokes = []; refreshBuildHint(); return;
+        }
+        if (state.wood < cost.wood || state.gold < cost.gold) {
+          logEvent(`Necesitas ${cost.wood} madera${cost.gold ? ` y ${cost.gold} oro` : ''} para este camino.`, 'alert');
+          return;
+        }
+        state.wood -= cost.wood; state.gold -= cost.gold;
+        const c = state.playerCastle;
+        for (let i = 0; i < state.roadDraft.length; i++) {
+          const pt = state.roadDraft[i];
+          const prev = state.roadDraft[Math.max(0, i - 1)];
+          const next = state.roadDraft[Math.min(state.roadDraft.length - 1, i + 1)];
+          const dx = Math.abs(next.gx - prev.gx), dy = Math.abs(next.gy - prev.gy);
+          const bridgeDir = dy > dx ? 1 : 0;
+          const urban = c ? (Math.hypot(c.gx - pt.gx, c.gy - pt.gy) <= 8.5) : false;
+          addRoadTile(pt.gx, pt.gy, 'player', urban ? 'cobble' : 'dirt', 'royal', bridgeDir);
+        }
+        state.playerProfile.exp += Math.min(8, Math.ceil((cost.landCount + cost.waterCount) / 4));
+        logEvent(`🛤️ Camino trazado (${cost.landCount} tramos${cost.waterCount ? ` y ${cost.waterCount} puentes` : ''}).`, 'good');
+        state.roadDraft = [];
+        state.roadStrokes = [];
+        updateHud();
+        refreshBuildHint();
+      }
+
       function placeBuilding(type, gx, gy) {
         const check = canPlaceBuilding(type, gx, gy);
         if (!check.ok) { logEvent(check.reason, 'alert'); return false; }
@@ -1968,14 +2321,22 @@
         state.playerProfile.exp += cfg.axis.exp;
 
         // La expansión rápida genera ligera fricción en los ciudadanos (Hipótesis Reina Roja)
-        if (type !== 'wall') {
+        if (type !== 'wall' && type !== 'house') {
           for (const cit of state.citizens) {
             cit.happiness = clamp(cit.happiness - (type === 'barracks' || type === 'catapult' ? 4 : 2), 0, 100);
           }
         }
 
+        // Conectar automáticamente el nuevo edificio a la red de calles/caminos!
+        if (type !== 'wall' && type !== 'bridge') {
+          connectRoadToNetwork(gx, gy, 'player', 'royal');
+        } else if (type === 'bridge') {
+          state.roads.set(roadKey(gx, gy), { gx, gy, h: 0.12, kind: 'bridge', owner: 'player' });
+        }
+
         autoAssignJobs();
-        logEvent(`Construiste ${cfg.name} en (${gx}, ${gy}).`, 'good');
+        const styleLbl = type === 'house' ? ` (${HOUSE_STYLES[b.dir % HOUSE_STYLES.length].name})` : '';
+        logEvent(`Construiste ${cfg.name}${styleLbl} en (${gx}, ${gy}).`, 'good');
         updateHud();
         renderSideDrawer();
         return true;
@@ -2105,6 +2466,7 @@
             const dx = gx - rebel.gx, dy = gy - rebel.gy;
             const dir = type === 'wall' ? (Math.abs(dx) > Math.abs(dy) ? 1 : 0) : type === 'catapult' ? (dx < 0 ? 1 : 0) : 0;
             state.buildings.push({ id: state.nextId++, owner: rebel.id, type, gx, gy, h: s.h, facId: rebel.facId, dir, anim: 1.0 });
+            if (type !== 'wall') connectRoadToNetwork(gx, gy, rebel.id, rebel.facId);
             if (type === 'war_camp') {
               rebel.hiddenStrength = (rebel.hiddenStrength || 0) + 12;
             } else {
@@ -2130,12 +2492,14 @@
         const foodBase = 3, foodJobs = +(farmWorkers * 2.6).toFixed(1), foodCons = +(state.citizens.length * 1.15).toFixed(1);
         const woodBase = 2, woodJobs = +(sawmillWorkers * 2.4).toFixed(1);
         const goldBase = 3, marketGold = +(marketWorkers * 3.2).toFixed(1);
+        const playerHouses = state.buildings.filter(b => b.owner === 'player' && b.type === 'house');
+        const houseGold = +(playerHouses.reduce((s, h) => s + (h.dir === 3 ? 0.8 : 0.25), 0)).toFixed(1);
         let allyGold = 0, guerrillaLoss = 0;
         for (const r of state.rebels) {
           if (r.allied) allyGold += 4;
           if (r.countermeasures.includes('guerrilla') && !r.allied) guerrillaLoss += 2.5;
         }
-        const grossGold = Math.max(0, goldBase + taxGold + marketGold + allyGold - guerrillaLoss);
+        const grossGold = Math.max(0, goldBase + taxGold + marketGold + houseGold + allyGold - guerrillaLoss);
         const spyUpkeep = Math.round((grossGold * state.spyBudgetPct) / 100);
         return {
           foodBase, foodJobs, foodCons, netFood: +(foodBase + foodJobs - foodCons).toFixed(1),
@@ -2182,6 +2546,11 @@
         }
         state.citizens = survivors;
 
+        // 2B) Crecimiento orgánico automático de casas y calles en tu ciudad (cuando hay comida)
+        if (state.turn % 3 === 0 && !starving && state.playerCastle) {
+          growOrganicCity('player', state.playerCastle, 'royal');
+        }
+
         // 3) Entrenamiento de espías (Sección 6)
         const stillTraining = [];
         for (const tr of state.spiesTraining) {
@@ -2207,8 +2576,9 @@
         else if (p.def >= p.eco && p.def >= p.mil) dominantAxis = 'def';
 
         for (const r of state.rebels) {
-          // Crecimiento periódico del reino rebelde y despliegue de ejércitos rebeldes en el mapa
+          // Crecimiento periódico del reino rebelde, casas orgánicas y ejércitos rebeldes en el mapa
           if (state.turn % 4 === 0) rebelBuildNearby(r);
+          if (state.turn % 5 === 0) growOrganicCity(r.id, r, r.facId);
           if (state.turn % 7 === 0) spawnRebelArmy(r);
           r.strength += r.martyr ? 2.2 : 1.0;
 
@@ -2618,12 +2988,13 @@
             b.owner === a.owner && (b.type === 'war_camp' || b.type === 'castle') &&
             Math.hypot(b.gx - a.gx, b.gy - a.gy) <= (b.type === 'castle' ? 9.5 : 6.5)
           );
+          const onRoadNow = hasRoadNear(a.gx, a.gy);
           if (nearCamp) {
             a.supply = Math.min(100, a.supply + 16 * sdt);
             a.morale = Math.min(100, a.morale + 7 * sdt);
           } else if (tile.biome === 2 || tile.biome === 3) {
-            // Desierto Helado / Desierto Dorado desgastan suministros lejos de Carpas de Guerra
-            a.supply = Math.max(10, a.supply - 1.5 * sdt);
+            // Desierto Helado / Desierto Dorado desgastan suministros (65% menos si marchan por caminos!)
+            a.supply = Math.max(10, a.supply - (onRoadNow ? 0.5 : 1.5) * sdt);
           } else {
             a.supply = Math.min(100, a.supply + 0.8 * sdt);
           }
@@ -2633,7 +3004,7 @@
           a.hidden = (a.formation === 'ambush' && (inWoods || nearCamp)) || (nearCamp && a.waypoints.length === 0 && state.buildings.some(b => b.owner === a.owner && b.type === 'war_camp' && Math.hypot(b.gx - a.gx, b.gy - a.gy) <= 5.5));
           if (a.hidden) a.ambushReady = true;
 
-          // Avanzar hacia el siguiente waypoint de la ruta
+          // Avanzar hacia el siguiente waypoint (PROHIBIDO cruzar agua sin puente; bono 1.35x en caminos!)
           if (a.waypoints.length > 0) {
             const wp = a.waypoints[0];
             const dx = wp.gx - a.gx, dy = wp.gy - a.gy, dist = Math.hypot(dx, dy);
@@ -2644,17 +3015,42 @@
                 const reb = state.rebels.find(r => r.id === a.owner);
                 if (reb) {
                   const ang = Math.random() * Math.PI * 2;
-                  a.waypoints.push({ gx: reb.gx + Math.cos(ang) * (5 + Math.random() * 8), gy: reb.gy + Math.sin(ang) * (5 + Math.random() * 8) });
+                  const tgx = reb.gx + Math.cos(ang) * (5 + Math.random() * 8), tgy = reb.gy + Math.sin(ang) * (5 + Math.random() * 8);
+                  if (!sampleTerrain(tgx, tgy).isWater) a.waypoints.push({ gx: tgx, gy: tgy });
                 }
               }
             } else {
-              const onBridge = state.buildings.some(b => b.type === 'bridge' && Math.hypot(b.gx - a.gx, b.gy - a.gy) <= 2.2);
-              const terrainMult = onBridge ? 1.18 : tile.isWater ? 0.42 : tile.h > 12 ? 0.72 : 1.05;
+              const onBridge = hasBridgeNear(a.gx, a.gy, 2.2);
+              const terrainMult = onBridge ? 1.22 : onRoadNow ? 1.35 : tile.h > 12 ? 0.68 : 1.0;
               const stats = armyCombatStats(a, false);
               const step = Math.min(dist, stats.speed * terrainMult * sdt);
-              a.gx += (dx / dist) * step;
-              a.gy += (dy / dist) * step;
-              a.angle = Math.atan2(dy, dx);
+              const baseAng = Math.atan2(dy, dx);
+              const canEnter = (nx, ny) => {
+                const ns = sampleTerrain(nx, ny);
+                return !ns.isWater || hasBridgeNear(nx, ny, 2.2);
+              };
+
+              let moved = false;
+              const tryAngles = [0, 0.55, -0.55, 1.05, -1.05];
+              for (const off of tryAngles) {
+                const ang = baseAng + off;
+                const nx = a.gx + Math.cos(ang) * step;
+                const ny = a.gy + Math.sin(ang) * step;
+                if (canEnter(nx, ny)) {
+                  a.gx = nx; a.gy = ny; a.angle = ang; moved = true;
+                  a.waterBlockedMsg = false;
+                  break;
+                }
+              }
+              if (!moved) {
+                // Bloqueado por río o mar sin puente!
+                a.waypoints = [];
+                if (a.owner === 'player' && !a.waterBlockedMsg) {
+                  a.waterBlockedMsg = true;
+                  logEvent(`🌊 "${a.name}" se detuvo ante el agua. Dibuja un Camino o construye un Puente para cruzar.`, 'alert');
+                  renderArmyBar();
+                }
+              }
             }
           }
         }
@@ -2833,6 +3229,7 @@
       }
 
       function getDirLabel(type, dir) {
+        if (type === 'house') return HOUSE_STYLES[dir % HOUSE_STYLES.length]?.name || 'Casa';
         if (type === 'bridge') return dir === 0 ? 'NO-SE (\\)' : 'NE-SO (/)';
         if (type === 'wall') return dir === 0 ? 'NO-SE (\\)' : dir === 1 ? 'NE-SO (/)' : 'Esquina';
         if (type === 'catapult') return dir === 0 ? 'Hacia Este' : 'Hacia Oeste';
@@ -2864,11 +3261,18 @@
         const hint = document.getElementById('build-hint');
         const txt = document.getElementById('build-hint-text');
         const placeCtrl = document.getElementById('place-ctrl');
+        const nudgePad = document.getElementById('pc-nudge-pad');
         const pcTitle = document.getElementById('pc-title');
         const btnConfirm = document.getElementById('btn-confirm-build');
         const btnRot = document.getElementById('btn-rotate-build');
+        const btnRoadPan = document.getElementById('btn-road-pan');
+        const btnRoadUndo = document.getElementById('btn-road-undo');
         const btnAuto = document.getElementById('btn-auto-castle');
         const btnCancel = document.getElementById('btn-cancel-build');
+
+        if (btnRoadPan && btnRoadPan.style) btnRoadPan.style.display = 'none';
+        if (btnRoadUndo && btnRoadUndo.style) btnRoadUndo.style.display = 'none';
+        if (nudgePad && nudgePad.style) nudgePad.style.display = '';
 
         if (state.placingCastle) {
           const pend = state.pendingBuildTile;
@@ -2893,6 +3297,42 @@
               }
             }
           }
+        } else if (state.activeBuild === 'road') {
+          const cost = getRoadDraftCost();
+          const hasDraft = (cost.landCount + cost.waterCount) > 0;
+          const canAfford = state.wood >= cost.wood && state.gold >= cost.gold;
+          txt.innerHTML = state.roadPanMode
+            ? `✋ Modo <strong>Mover mapa</strong> — vuelve a ✏️ Dibujar para continuar el camino`
+            : `✏️ <strong>Desliza o toca</strong> el mapa para dibujar el camino (rodea montañas y crea puentes en ríos)`;
+          btnAuto.style.display = 'none';
+          btnCancel.style.display = '';
+          hint.classList.add('show');
+          viewport.classList.toggle('building', !state.roadPanMode);
+          if (placeCtrl) {
+            placeCtrl.classList.add('show');
+            if (nudgePad) nudgePad.style.display = 'none';
+            if (btnRot) btnRot.style.display = 'none';
+            if (btnRoadPan) {
+              btnRoadPan.style.display = '';
+              btnRoadPan.classList.toggle('active', state.roadPanMode);
+              btnRoadPan.textContent = state.roadPanMode ? '✏️ Dibujar' : '✋ Mover';
+            }
+            if (btnRoadUndo) btnRoadUndo.style.display = state.roadDraft.length > 0 ? '' : 'none';
+            if (pcTitle) {
+              pcTitle.textContent = hasDraft
+                ? `🛤️ ${cost.landCount} tramos${cost.waterCount ? ` + ${cost.waterCount} puentes` : ''}`
+                : `🛤️ Dibujar Camino`;
+            }
+            if (btnConfirm) {
+              const costHtml = `${cost.wood}${svgIco('wood')}${cost.gold ? ` ${cost.gold}${svgIco('gold')}` : ''}`;
+              btnConfirm.classList.toggle('invalid', !hasDraft || !canAfford);
+              btnConfirm.innerHTML = !hasDraft
+                ? `✏️ Dibuja sobre el mapa`
+                : canAfford
+                  ? `✅ Confirmar camino <span class="cta-cost">${costHtml}</span>`
+                  : `⚠️ Faltan recursos <span class="cta-cost">${costHtml}</span>`;
+            }
+          }
         } else if (state.activeBuild) {
           const cfg = BUILDINGS_CATALOG[state.activeBuild];
           const costHtml = `${cfg.wood}${svgIco('wood')}${cfg.gold ? ` ${cfg.gold}${svgIco('gold')}` : ''}`;
@@ -2911,6 +3351,7 @@
             if (pend) {
               if (pcTitle) pcTitle.textContent = `${cfg.name}${dirTxt}`;
               btnRot.style.display = cfg.dirs > 1 ? '' : 'none';
+              btnRot.textContent = state.activeBuild === 'house' ? '🔄 Estilo' : '🔄 Rotar';
               if (btnConfirm) {
                 btnConfirm.classList.toggle('invalid', !(check && check.ok));
                 btnConfirm.innerHTML = (check && check.ok)
@@ -2921,6 +3362,9 @@
           }
         } else {
           state.pendingBuildTile = null;
+          state.roadDraft = [];
+          state.roadStrokes = [];
+          state.roadPanMode = false;
           hint.classList.remove('show');
           if (placeCtrl) placeCtrl.classList.remove('show');
           viewport.classList.remove('building');
@@ -2928,6 +3372,10 @@
       }
 
       function confirmPendingBuild() {
+        if (state.activeBuild === 'road') {
+          confirmRoadDraft();
+          return;
+        }
         const t = state.pendingBuildTile;
         if (!t) return;
         if (state.placingCastle) {
@@ -3324,6 +3772,10 @@
           gx, gy, h, facId: 'royal', styleId: state.castleStyle, dir: 0, anim: 1.0,
         });
         for (let i = 0; i < 6; i++) spawnCitizen('idle');
+        // Plaza inicial de calles empedradas frente al castillo para iniciar el crecimiento urbano
+        for (const [dx, dy] of [[0,1],[1,1],[0,2]]) {
+          if (!sampleTerrain(gx + dx + 0.5, gy + dy + 0.5).isWater) addRoadTile(gx + dx, gy + dy, 'player', 'cobble', 'royal');
+        }
         // Guardia inicial lista para probar formaciones, división y rutas desde el primer momento
         createArmy('player', 'royal', gx + 2.2, gy + 1.4, { infantry: 2, archers: 1, cavalry: 0, siege: 0 }, 'Guardia Real', 'line');
         const wp = isoToWorld(gx, gy, h);
@@ -3427,15 +3879,26 @@
       }
 
       const pointers = new Map();
-      let lastPinchDist = 0, lastPinchMid = null, lastPX = 0, lastPY = 0, downX = 0, downY = 0, movedDist = 0, isDragging = false;
+      let lastPinchDist = 0, lastPinchMid = null, lastPX = 0, lastPY = 0, downX = 0, downY = 0, movedDist = 0, isDragging = false, isPaintingRoad = false;
 
       viewport.addEventListener('pointerdown', (e) => {
         viewport.setPointerCapture(e.pointerId);
         pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (pointers.size === 1) {
           downX = lastPX = e.clientX; downY = lastPY = e.clientY; movedDist = 0; isDragging = false;
-          if (e.pointerType !== 'touch') updateHoverAt(e.clientX, e.clientY);
+          // Si está en modo Dibujar Camino (con botón izq o toque y sin modo Mover), comienza un trazo!
+          if (state.activeBuild === 'road' && !state.roadPanMode && e.button !== 2) {
+            isPaintingRoad = true;
+            state.roadStrokes.push(state.roadDraft.length);
+            const { wx, wy } = screenToWorld(e.clientX, e.clientY);
+            const tile = pickTileAtWorld(wx, wy);
+            if (tile) appendRoadDraftTo(tile.gx, tile.gy);
+          } else {
+            isPaintingRoad = false;
+            if (e.pointerType !== 'touch') updateHoverAt(e.clientX, e.clientY);
+          }
         } else if (pointers.size === 2) {
+          isPaintingRoad = false;
           const pts = [...pointers.values()];
           lastPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
           lastPinchMid = { x: (pts[0].x + pts[1].x) * 0.5, y: (pts[0].y + pts[1].y) * 0.5 };
@@ -3446,6 +3909,12 @@
       viewport.addEventListener('pointermove', (e) => {
         if (pointers.has(e.pointerId)) {
           pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          if (pointers.size === 1 && isPaintingRoad) {
+            const { wx, wy } = screenToWorld(e.clientX, e.clientY);
+            const tile = pickTileAtWorld(wx, wy);
+            if (tile) { hoveredTile = tile; appendRoadDraftTo(tile.gx, tile.gy); }
+            return;
+          }
           if (pointers.size === 1) {
             const dx = e.clientX - lastPX, dy = e.clientY - lastPY;
             movedDist = Math.hypot(e.clientX - downX, e.clientY - downY);
@@ -3485,6 +3954,9 @@
         }
         if (!state.started) return;
 
+        if (state.activeBuild === 'road') {
+          return;
+        }
         if (state.activeBuild) {
           setPendingBuildAt(tile.gx, tile.gy);
           return;
@@ -3514,13 +3986,15 @@
 
       function releasePointer(e) {
         const wasSingle = pointers.size === 1;
+        const wasPainting = isPaintingRoad;
         pointers.delete(e.pointerId);
         if (pointers.size < 2) { lastPinchDist = 0; lastPinchMid = null; }
         if (pointers.size === 1) {
           const only = [...pointers.values()][0]; lastPX = only.x; lastPY = only.y;
         } else if (pointers.size === 0) {
           viewport.classList.remove('dragging');
-          if (wasSingle && !isDragging && movedDist <= 10) onTap(downX, downY, e.pointerType);
+          isPaintingRoad = false;
+          if (!wasPainting && wasSingle && !isDragging && movedDist <= 10) onTap(downX, downY, e.pointerType);
           isDragging = false;
         }
       }
@@ -3576,6 +4050,12 @@
       document.getElementById('btn-auto-castle').onclick = startKingdom;
       document.getElementById('btn-confirm-build').onclick = confirmPendingBuild;
       document.getElementById('btn-rotate-build').onclick = rotateBuild;
+      document.getElementById('btn-road-pan').onclick = () => { state.roadPanMode = !state.roadPanMode; refreshBuildHint(); };
+      document.getElementById('btn-road-undo').onclick = () => {
+        const prevLen = state.roadStrokes.length ? state.roadStrokes.pop() : 0;
+        state.roadDraft.length = Math.min(state.roadDraft.length, prevLen);
+        refreshBuildHint();
+      };
       document.getElementById('btn-cancel-build').onclick = () => setBuildMode(null);
       document.getElementById('btn-cancel-place').onclick = () => {
         if (state.placingCastle) { state.pendingBuildTile = null; refreshBuildHint(); }
@@ -3903,7 +4383,78 @@
         }
       }
 
+      // Renderiza la red de calles empedradas, caminos de tierra/montaña y el borrador vivo al dibujar caminos
+      function drawRoadsOnMap(activeLod, t) {
+        if (state.roads.size === 0 && state.roadDraft.length === 0) return;
+        const dirs = [[1,0],[0,1],[-1,0],[0,-1]];
+
+        for (const rd of state.roads.values()) {
+          if (rd.kind === 'bridge') continue; // Los puentes físicos ya se dibujan como sprites arqueados
+          const p = isoToWorld(rd.gx + 0.5, rd.gy + 0.5, rd.h);
+          const x = Math.round(p.x), y = Math.round(p.y);
+          const isCobble = rd.kind === 'cobble';
+          const mainCol = isCobble ? '#b8b19f' : '#c2b086';
+          const hiCol   = isCobble ? '#d4cdc0' : '#d9c99e';
+          const edgeCol = isCobble ? '#7d776a' : '#8f7d58';
+
+          // Conectar suavemente hacia cada casilla vecina con camino o puente (calles continuas estilo Atrapanieblas)
+          ctx.lineCap = 'round';
+          for (const [dx, dy] of dirs) {
+            const nb = state.roads.get(roadKey(rd.gx + dx, rd.gy + dy));
+            if (!nb) continue;
+            // Evitar dibujar dos veces la misma arista (solo dx>0 o dy>0)
+            if (dx < 0 || dy < 0) continue;
+            const p2 = isoToWorld(nb.gx + 0.5, nb.gy + 0.5, nb.h);
+            ctx.beginPath();
+            ctx.moveTo(x, y); ctx.lineTo(Math.round(p2.x), Math.round(p2.y));
+            ctx.strokeStyle = edgeCol;
+            ctx.lineWidth = activeLod === 0 ? 3.2 : (isCobble ? 6.4 : 5.4);
+            ctx.stroke();
+            ctx.strokeStyle = mainCol;
+            ctx.lineWidth = activeLod === 0 ? 2.0 : (isCobble ? 4.4 : 3.6);
+            ctx.stroke();
+          }
+
+          // Textura pixel-art en el nodo de la calle / escalones en pendientes de montaña
+          if (activeLod >= 1) {
+            ctx.fillStyle = edgeCol; ctx.fillRect(x - 3, y - 1, 6, 4);
+            ctx.fillStyle = mainCol; ctx.fillRect(x - 2, y - 1, 5, 3);
+            ctx.fillStyle = hiCol;
+            if (((rd.gx + rd.gy) & 1) === 0) ctx.fillRect(x - 1, y - 1, 2, 1);
+            else ctx.fillRect(x, y, 2, 1);
+          } else {
+            ctx.fillStyle = mainCol; ctx.fillRect(x - 1, y - 1, 3, 2);
+          }
+        }
+
+        // Vista previa viva mientras el jugador dibuja un camino
+        if (state.roadDraft.length > 0) {
+          const pulse = 0.65 + Math.sin(t * 7) * 0.25;
+          ctx.save();
+          ctx.lineCap = 'round';
+          for (let i = 0; i < state.roadDraft.length; i++) {
+            const pt = state.roadDraft[i];
+            const p = isoToWorld(pt.gx + 0.5, pt.gy + 0.5, pt.isWater ? 0.15 : pt.h + 0.08);
+            if (i > 0) {
+              const prev = state.roadDraft[i - 1];
+              const p0 = isoToWorld(prev.gx + 0.5, prev.gy + 0.5, prev.isWater ? 0.15 : prev.h + 0.08);
+              ctx.beginPath();
+              ctx.moveTo(p0.x, p0.y); ctx.lineTo(p.x, p.y);
+              ctx.strokeStyle = (pt.isWater || prev.isWater)
+                ? `rgba(128, 218, 240, ${pulse.toFixed(2)})`
+                : `rgba(247, 220, 126, ${pulse.toFixed(2)})`;
+              ctx.lineWidth = 4.6;
+              ctx.stroke();
+            }
+            ctx.fillStyle = pt.isWater ? '#9cecff' : '#fff0a8';
+            ctx.fillRect(Math.round(p.x) - 2, Math.round(p.y) - 1, 4, 3);
+          }
+          ctx.restore();
+        }
+      }
+
       function drawWorldEntities(activeLod, t) {
+        drawRoadsOnMap(activeLod, t);
         drawArmyRoutes(t);
         // Recolectar todos los edificios + ciudadanos + ejércitos + agentes para orden pintor 3D exacto
         const drawables = [];
@@ -4039,7 +4590,7 @@
           ctx.globalAlpha = valid ? 0.84 : 0.35;
           ctx.drawImage(spr.canvas, Math.round(p.x) - spr.anchorX, Math.round(p.y) - spr.anchorY);
           ctx.restore();
-        } else if (state.activeBuild) {
+        } else if (state.activeBuild && state.activeBuild !== 'road') {
           const p = isoToWorld(gx + 0.5, gy + 0.5, targetTile.isWater ? 0.12 : targetTile.h);
           const spr = getBuildingSprite(state.activeBuild, 'royal', 'bastion', state.buildDir);
           ctx.save();
