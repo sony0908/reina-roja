@@ -6885,7 +6885,7 @@
       });
       for (let i = 1; i < pts.length - 1; i++) this.tri(first, first + i, first + i + 1);
     }
-    // Caja apoyada en y0, centrada en (x,z) — opt.all cierra también la cara inferior (ideal para personajes/extremidades!)
+    // Caja apoyada en y0, centrada en (x,z) — cierra automáticamente la cara inferior en piezas elevadas (cero voladizos huecos!)
     box(x, y0, z, w, h, d, c, layer = T.PLAIN, opt) {
       const x0 = x - w / 2, x1 = x + w / 2, z0 = z - d / 2, z1 = z + d / 2, y1 = y0 + h;
       this.face([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], c, layer, opt);
@@ -6893,7 +6893,9 @@
       this.face([[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], c, layer, opt);
       this.face([[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], c, layer, opt);
       this.face([[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], c, layer, opt);
-      if (opt && opt.all) this.face([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], mul(col(c), 0.78), layer, opt);
+      if ((opt && opt.all) || (y0 + this.m[1]) > 0.05) {
+        this.face([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], mul(col(c), 0.72), layer, opt);
+      }
     }
     // Cilindro / cono truncado
     cyl(x, y0, z, r0, r1, h, c, layer = T.PLAIN, seg = 10, opt = {}) {
@@ -8357,18 +8359,27 @@
     if (isJetty) {
       const h1 = h * 0.48, h2 = h - h1;
       const w2 = w + 0.56, d2 = d + 0.56;
-      b.box(0, 0.35, 0, w, h1 - 0.35, d, o.baseWall || fac.stoneMid, o.baseLayer ?? T.STONE);
-      // Ménsulas diagonales de madera sosteniendo el segundo piso en voladizo (jettying medieval!)
+      b.box(0, 0.35, 0, w, h1 - 0.30, d, o.baseWall || fac.stoneMid, o.baseLayer ?? T.STONE);
+      // Forjado sólido de madera oscura bajo el voladizo del 2.º piso (sella 100% el alero visto desde abajo!)
+      b.box(0, h1 - 0.14, 0, w2 + 0.10, 0.22, d2 + 0.10, '#462e1b', T.PLANK, { all: true });
+      // Ménsulas diagonales de madera en los 4 costados sosteniendo el segundo piso en voladizo!
       for (const sx of [-w * 0.42, -w * 0.14, w * 0.14, w * 0.42]) {
-        addTube(b, [sx, h1 - 0.55, d / 2], [sx, h1 + 0.04, d2 / 2], 0.075, 0.075, 4, dark, T.PLANK);
-        addTube(b, [sx, h1 - 0.55, -d / 2], [sx, h1 + 0.04, -d2 / 2], 0.075, 0.075, 4, dark, T.PLANK);
+        addTube(b, [sx, h1 - 0.58, d / 2 - 0.04], [sx, h1 - 0.04, d2 / 2 - 0.02], 0.08, 0.08, 4, dark, T.PLANK);
+        addTube(b, [sx, h1 - 0.58, -d / 2 + 0.04], [sx, h1 - 0.04, -d2 / 2 + 0.02], 0.08, 0.08, 4, dark, T.PLANK);
       }
-      b.box(0, h1, 0, w2, h2, d2, o.wall, o.wallLayer ?? T.PLASTER);
+      for (const sz of [-d * 0.32, 0, d * 0.32]) {
+        addTube(b, [w / 2 - 0.04, h1 - 0.58, sz], [w2 / 2 - 0.02, h1 - 0.04, sz], 0.08, 0.08, 4, dark, T.PLANK);
+        addTube(b, [-w / 2 + 0.04, h1 - 0.58, sz], [-w2 / 2 + 0.02, h1 - 0.04, sz], 0.08, 0.08, 4, dark, T.PLANK);
+      }
+      b.box(0, h1, 0, w2, h2, d2, o.wall, o.wallLayer ?? T.PLASTER, { all: true });
       for (const sz of [d2 / 2 + 0.02, -d2 / 2 - 0.02]) {
-        for (const xx of [-w2 / 2 + 0.1, -w2 / 6, w2 / 6, w2 / 2 - 0.1]) b.box(xx, h1, sz, 0.15, h2, 0.08, dark, T.PLANK);
-        for (const yy of [h1, h - 0.16]) b.box(0, yy, sz, w2 + 0.04, 0.16, 0.10, dark, T.PLANK);
+        for (const xx of [-w2 / 2 + 0.08, -w2 / 6, w2 / 6, w2 / 2 - 0.08]) b.box(xx, h1, sz, 0.16, h2, 0.09, dark, T.PLANK);
+        for (const yy of [h1 - 0.02, h - 0.16]) b.box(0, yy, sz, w2 + 0.12, 0.18, 0.12, dark, T.PLANK);
       }
-      for (const sx of [w2 / 2 + 0.02, -w2 / 2 - 0.02]) for (const yy of [h1, h - 0.16]) b.box(sx, yy, 0, 0.10, 0.16, d2, dark, T.PLANK);
+      for (const sx of [w2 / 2 + 0.02, -w2 / 2 - 0.02]) {
+        for (const zz of [-d2 / 2 + 0.08, 0, d2 / 2 - 0.08]) b.box(sx, h1, zz, 0.09, h2, 0.16, dark, T.PLANK);
+        for (const yy of [h1 - 0.02, h - 0.16]) b.box(sx, yy, 0, 0.12, 0.18, d2 + 0.12, dark, T.PLANK);
+      }
       curvedGable(b, 0, h, 0, w2, d2, roofH, o.roof, o.wall, o.wallLayer ?? T.PLASTER, o.roofLayer ?? T.ROOF);
       // Ventanas piso 1 y piso 2 en voladizo
       for (const s of [-1, 1]) {
@@ -9676,11 +9687,42 @@
   }
 
   // ===========================================================================
-  // JUGADOR
+  // JUGADOR, MOVIMIENTO REALISTA, INVENTARIO (E) Y ARMAS/OBJETOS EN MANO 3D
   // ===========================================================================
-  const player = { x: 0, y: 0, z: 0, vy: 0, yaw: 0, pitch: 0, bob: 0 };
+  const player = {
+    x: 0, y: 0, z: 0, vy: 0, yaw: 0, pitch: 0,
+    bob: 0, bobAmp: 0, runFactor: 0, strafeTilt: 0, landDip: 0,
+    swayX: 0, swayY: 0,
+    swingT: 0, bowPull: 0, blocking: false, blockT: 0,
+  };
   const keys = new Set();
   const stick = { x: 0, y: 0 };
+
+  // Catálogo del inventario en primera persona (equipable en mano derecha / izquierda o desplegable!)
+  const INV_ITEMS = [
+    { id: 'sword',    name: 'Espada Real',          icon: '⚔️', slot: 'right', desc: 'Hoja de acero templado. Clic izquierdo para dar un tajo.', craft: { wood: 4, gold: 8, qty: 1 } },
+    { id: 'bow',      name: 'Arco Largo',           icon: '🏹', slot: 'right', desc: 'Dispara flechas reales con física de parábola (usa ➶ Flechas).', craft: { wood: 6, gold: 4, qty: 1 } },
+    { id: 'arrows',   name: 'Flechas (Carcaj)',     icon: '➶',  slot: 'ammo',  desc: 'Munición para el Arco Largo.', craft: { wood: 4, gold: 0, qty: 12 } },
+    { id: 'shield',   name: 'Escudo Real',          icon: '🛡️', slot: 'left',  desc: 'Se equipa en la mano izquierda. Clic derecho o Q para cubrirte.', craft: { wood: 5, gold: 5, qty: 1 } },
+    { id: 'torch',    name: 'Antorcha de Mano',     icon: '🔥', slot: 'both',  desc: 'Ilumina calles y bosques de noche. Puede ir en mano derecha o izquierda.', craft: { wood: 2, gold: 0, qty: 2 } },
+    { id: 'tent',     name: 'Tienda de Campaña',    icon: '⛺', slot: 'right', desc: 'Clic izquierdo sobre terreno libre para plantar un campamento real.', craft: { wood: 12, gold: 4, qty: 1 } },
+    { id: 'catapult', name: 'Catapulta Desmontada', icon: '☄️', slot: 'right', desc: 'Clic izquierdo sobre terreno libre para desplegar una catapulta de asedio.', craft: { wood: 24, gold: 14, qty: 1 } },
+  ];
+  const INV_BY_ID = Object.fromEntries(INV_ITEMS.map(it => [it.id, it]));
+  const HOTBAR_IDS = ['sword', 'bow', 'shield', 'torch', 'tent', 'catapult'];
+  const inv = {
+    open: false,
+    right: 'sword',
+    left: 'shield',
+    counts: { sword: 1, bow: 1, arrows: 24, shield: 1, torch: 3, tent: 1, catapult: 1 },
+  };
+  const fpArrows = [];
+  let toastText = '', toastTimer = 0;
+
+  function showToast(msg) {
+    toastText = msg; toastTimer = 2.6;
+    if (elToast) { elToast.textContent = msg; elToast.style.display = 'block'; }
+  }
 
   function solidAt(x, z, rad) {
     const gx = x / TILE, gy = z / TILE, tk = tileKey(Math.floor(gx), Math.floor(gy));
@@ -9702,6 +9744,12 @@
   }
 
   function movePlayer(dt) {
+    if (inv.open) {
+      player.bobAmp = lerp(player.bobAmp, 0, Math.min(1, dt * 10));
+      player.runFactor = lerp(player.runFactor, 0, Math.min(1, dt * 8));
+      player.strafeTilt = lerp(player.strafeTilt, 0, Math.min(1, dt * 10));
+      return;
+    }
     let f = -stick.y, s = stick.x;
     if (keys.has('w') || keys.has('arrowup')) f += 1;
     if (keys.has('s') || keys.has('arrowdown')) f -= 1;
@@ -9709,23 +9757,410 @@
     if (keys.has('a')) s -= 1;
     if (keys.has('arrowleft')) player.yaw -= dt * 2.2;
     if (keys.has('arrowright')) player.yaw += dt * 2.2;
+
     const len = Math.hypot(f, s);
+    const wantsRun = (keys.has('shift') || len > 1.3) && f > 0.25 && !player.blocking;
+    const onGround = player.vy === 0;
+    let movedSpeed = 0;
+
     if (len > 0.05) {
-      const k = Math.min(1, len) / len;
-      let speed = (keys.has('shift') || len > 1.3) ? 13 : 5.2;
+      // Velocidad direccional realista: avanzar es lo más rápido, caminar de lado (A/D) y hacia atrás (S) es notablemente más lento!
+      const cf = clamp(f, -1, 1), csIn = clamp(s, -1, 1);
+      const fwdSpd = cf >= 0 ? (wantsRun ? 10.6 : 5.2) : 3.2;
+      const sideSpd = wantsRun ? 4.8 : 3.35; // caminar lateral: ~35% más lento que caminar de frente!
+      let vf = cf * fwdSpd, vs = csIn * sideSpd;
+      const curMag = Math.hypot(vf, vs), capMag = Math.max(Math.abs(vf), Math.abs(vs));
+      if (curMag > capMag && curMag > 0.001) { const sc = capMag / curMag; vf *= sc; vs *= sc; }
+
+      let mult = player.blocking ? 0.65 : 1.0;
       const onBr = bridgeTiles.has(tileKey(Math.floor(player.x / TILE), Math.floor(player.z / TILE)));
-      if (!onBr && terrainY(player.x / TILE, player.z / TILE) < WATER_Y && player.y < 0.6) speed *= 0.55;
+      if (!onBr && terrainY(player.x / TILE, player.z / TILE) < WATER_Y && player.y < 0.6) mult *= 0.55;
+      vf *= mult; vs *= mult;
+
       const sn = Math.sin(player.yaw), cs = Math.cos(player.yaw);
-      const dx = (sn * f + cs * s) * k * speed * dt, dz = (-cs * f + sn * s) * k * speed * dt;
+      const dx = (sn * vf + cs * vs) * dt, dz = (-cs * vf + sn * vs) * dt;
+      const oldX = player.x, oldZ = player.z;
       const stuck = solidAt(player.x, player.z, 0.35);
       if (stuck || !solidAt(player.x + dx, player.z, 0.35)) player.x += dx;
       if (stuck || !solidAt(player.x, player.z + dz, 0.35)) player.z += dz;
-      player.bob += dt * speed * 1.7;
+      movedSpeed = Math.hypot(player.x - oldX, player.z - oldZ) / Math.max(dt, 0.001);
     }
+
+    const moving = movedSpeed > 0.35 && onGround;
+    const isRunning = moving && wantsRun && movedSpeed > 6.2;
+    player.runFactor = lerp(player.runFactor, isRunning ? 1 : 0, Math.min(1, dt * 7.5));
+    player.bobAmp = lerp(player.bobAmp, moving ? (isRunning ? 1.0 : clamp(movedSpeed / 5.2, 0.35, 0.72)) : 0, Math.min(1, dt * 10));
+    if (moving) player.bob += dt * (isRunning ? 7.2 : 4.7) * clamp(movedSpeed / (isRunning ? 9.2 : 4.6), 0.65, 1.35);
+    player.strafeTilt = lerp(player.strafeTilt, clamp(-s, -1, 1) * 0.026, Math.min(1, dt * 9));
+    player.swayX = lerp(player.swayX, 0, Math.min(1, dt * 10));
+    player.swayY = lerp(player.swayY, 0, Math.min(1, dt * 10));
+    player.landDip = lerp(player.landDip, 0, Math.min(1, dt * 11));
+    player.blockT = lerp(player.blockT, (player.blocking && inv.left === 'shield') ? 1 : 0, Math.min(1, dt * 12));
+    if (player.swingT > 0) player.swingT = Math.max(0, player.swingT - dt * 3.1);
+    if (player.bowPull > 0) player.bowPull = Math.max(0, player.bowPull - dt * 2.8);
+
+    // Física de flechas disparadas por el jugador en 1ª persona
+    for (let i = fpArrows.length - 1; i >= 0; i--) {
+      const a = fpArrows[i];
+      a.life -= dt;
+      if (a.life <= 0) { fpArrows.splice(i, 1); continue; }
+      if (!a.stuck) {
+        a.vy -= 17.5 * dt;
+        a.x += a.vx * dt; a.y += a.vy * dt; a.z += a.vz * dt;
+        const gy = floorY(a.x / TILE, a.z / TILE);
+        if (a.y <= gy + 0.06 || solidAt(a.x, a.z, 0.08)) {
+          a.y = Math.max(a.y, gy + 0.05);
+          a.stuck = true;
+          a.life = Math.min(a.life, 6.0);
+        }
+      }
+    }
+    if (toastTimer > 0) {
+      toastTimer -= dt;
+      if (toastTimer <= 0 && elToast) elToast.style.display = 'none';
+    }
+
+    const prevVy = player.vy;
     const floor = floorY(player.x / TILE, player.z / TILE);
     player.vy -= 18 * dt;
     player.y += player.vy * dt;
-    if (player.y <= floor || (player.vy <= 0 && player.y - floor < 0.45)) { player.y = floor; player.vy = 0; }
+    if (player.y <= floor || (player.vy <= 0 && player.y - floor < 0.45)) {
+      if (prevVy < -3.5) player.landDip = Math.min(0.16, -prevVy * 0.015);
+      player.y = floor; player.vy = 0;
+    }
+  }
+
+  function deployFromInventory(itemId) {
+    if ((inv.counts[itemId] || 0) <= 0) { showToast('No te quedan unidades en el inventario.'); return; }
+    const dist = itemId === 'catapult' ? 9.5 : 8.2;
+    const wx = player.x + Math.sin(player.yaw) * dist, wz = player.z - Math.cos(player.yaw) * dist;
+    const gx = Math.floor(wx / TILE), gy = Math.floor(wz / TILE);
+    const s = sampleTerrain(gx + 0.5, gy + 0.5);
+    if (s.isWater) { showToast('No puedes desplegar esto sobre el agua.'); return; }
+    if (blocked.has(tileKey(gx, gy)) || state.buildings.some(b => Math.hypot(b.gx - gx, b.gy - gy) < 1.6)) {
+      showToast('Terreno ocupado: busca un espacio libre frente a ti.');
+      return;
+    }
+    const bType = itemId === 'catapult' ? 'catapult' : 'war_camp';
+    const dir = Math.abs(Math.sin(player.yaw)) > Math.abs(Math.cos(player.yaw)) ? 1 : 0;
+    state.buildings.push({
+      id: state.nextId++, owner: 'player', type: bType,
+      gx, gy, h: s.h, facId: 'royal', dir, anim: 1.0,
+    });
+    inv.counts[itemId]--;
+    if (inv.counts[itemId] <= 0 && inv.right === itemId) inv.right = inv.counts.sword > 0 ? 'sword' : null;
+    worldSig = '';
+    scanWorld();
+    placeBuildings();
+    renderHotbar();
+    if (inv.open) renderInventory();
+    const label = bType === 'catapult' ? '🪵 ¡Catapulta desplegada en el campo!' : '⛺ ¡Tienda de campaña instalada!';
+    RR.logEvent(label, 'good');
+    showToast(label);
+  }
+
+  function useRightHand() {
+    if (inv.open) return;
+    const id = inv.right;
+    if (!id) { if (target?.open) interact(); return; }
+    if (id === 'sword') {
+      if (player.swingT > 0.2) return;
+      player.swingT = 1.0;
+    } else if (id === 'bow') {
+      if (player.bowPull > 0.2) return;
+      if ((inv.counts.arrows || 0) <= 0) { showToast('Sin flechas — pulsa E para fabricar más con madera.'); return; }
+      inv.counts.arrows--;
+      player.bowPull = 1.0;
+      const cy = Math.cos(player.yaw), sy = Math.sin(player.yaw), cp = Math.cos(player.pitch), sp = Math.sin(player.pitch);
+      const fwd = [sy * cp, sp, -cy * cp], right = [cy, 0, sy];
+      const spd = 34;
+      fpArrows.push({
+        x: player.x + right[0] * 0.16 + fwd[0] * 0.65,
+        y: Math.max(player.y + EYE, WATER_Y + 0.9) - 0.08 + fwd[1] * 0.65,
+        z: player.z + right[2] * 0.16 + fwd[2] * 0.65,
+        vx: fwd[0] * spd, vy: fwd[1] * spd + 2.2, vz: fwd[2] * spd,
+        stuck: false, life: 9.0,
+      });
+      renderHotbar();
+    } else if (id === 'torch') {
+      player.swingT = 0.75;
+    } else if (id === 'tent' || id === 'catapult') {
+      deployFromInventory(id);
+    }
+  }
+
+  function equipItem(id, hand = null) {
+    const it = INV_BY_ID[id];
+    if (!it || it.slot === 'ammo' || (inv.counts[id] || 0) <= 0) return;
+    const targetHand = hand || (it.slot === 'left' ? 'left' : 'right');
+    if (targetHand === 'left') {
+      inv.left = inv.left === id ? null : id;
+      if (inv.left && inv.right === inv.left && (inv.counts[id] || 0) < 2) inv.right = null;
+    } else {
+      inv.right = id;
+      if (id === 'bow' && inv.left === 'shield') inv.left = null; // El arco usa ambas manos
+      if (inv.left === id && (inv.counts[id] || 0) < 2) inv.left = null;
+    }
+    renderHotbar();
+    if (inv.open) renderInventory();
+  }
+
+  function craftItem(id) {
+    const it = INV_BY_ID[id];
+    if (!it?.craft) return;
+    const { wood, gold, qty } = it.craft;
+    if (state.wood < wood || state.gold < gold) {
+      showToast(`Necesitas ${wood ? wood + ' 🪵 ' : ''}${gold ? gold + ' 🪙' : ''} para fabricar ${it.name}.`);
+      return;
+    }
+    state.wood -= wood; state.gold -= gold;
+    inv.counts[id] = (inv.counts[id] || 0) + qty;
+    showToast(`⚒️ Fabricado: +${qty} ${it.name}`);
+    renderHotbar();
+    if (inv.open) renderInventory();
+  }
+
+  function toggleInventory(force) {
+    const next = force !== undefined ? force : !inv.open;
+    if (next === inv.open) return;
+    inv.open = next;
+    if (inv.open) {
+      document.exitPointerLock?.();
+      keys.clear();
+      player.blocking = false;
+      renderInventory();
+      elInv.style.display = 'flex';
+    } else {
+      elInv.style.display = 'none';
+    }
+  }
+
+  function renderHotbar() {
+    if (!elHotbar) return;
+    elHotbar.innerHTML = HOTBAR_IDS.map((id, i) => {
+      const it = INV_BY_ID[id];
+      const cnt = inv.counts[id] || 0;
+      const isR = inv.right === id, isL = inv.left === id;
+      const badge = id === 'bow' ? `➶${inv.counts.arrows || 0}` : (cnt > 1 || id === 'tent' || id === 'catapult' || id === 'torch') ? `×${cnt}` : '';
+      return `<button class="fp-slot${isR ? ' active-r' : ''}${isL ? ' active-l' : ''}${cnt <= 0 ? ' empty' : ''}" data-id="${id}" title="${it.name}">
+        <span class="sk">${i + 1}</span>
+        <span class="si">${it.icon}</span>
+        ${badge ? `<span class="sc">${badge}</span>` : ''}
+        ${isR ? '<span class="sh r">D</span>' : isL ? '<span class="sh l">I</span>' : ''}
+      </button>`;
+    }).join('');
+    elHotbar.querySelectorAll('.fp-slot').forEach(btn => {
+      btn.onclick = (e) => { e.stopPropagation(); equipItem(btn.dataset.id); };
+    });
+  }
+
+  function renderInventory() {
+    if (!elInv) return;
+    const rIt = inv.right ? INV_BY_ID[inv.right] : null;
+    const lIt = inv.left ? INV_BY_ID[inv.left] : null;
+    const eqHtml = `
+      <div class="inv-eq-card"><span>Mano Derecha</span><strong>${rIt ? `${rIt.icon} ${rIt.name}` : '— Vacía —'}</strong></div>
+      <div class="inv-eq-card"><span>Mano Izquierda</span><strong>${lIt ? `${lIt.icon} ${lIt.name}` : '— Vacía —'}</strong></div>
+      <div class="inv-eq-card"><span>Carcaj</span><strong>➶ ${inv.counts.arrows || 0} flechas</strong></div>`;
+    const gridHtml = INV_ITEMS.map(it => {
+      const cnt = inv.counts[it.id] || 0;
+      const isR = inv.right === it.id, isL = inv.left === it.id;
+      const canCraft = state.wood >= it.craft.wood && state.gold >= it.craft.gold;
+      const costTxt = [it.craft.wood ? `${it.craft.wood}🪵` : '', it.craft.gold ? `${it.craft.gold}🪙` : ''].filter(Boolean).join(' ');
+      let acts = '';
+      if (it.slot === 'right' || it.slot === 'both') {
+        acts += `<button class="inv-btn${isR ? ' on' : ''}" data-act="eqR" data-id="${it.id}" ${cnt <= 0 ? 'disabled' : ''}>${isR ? '✓ Mano Der.' : 'Equipar Der.'}</button>`;
+      }
+      if (it.slot === 'left' || it.slot === 'both') {
+        acts += `<button class="inv-btn${isL ? ' on-l' : ''}" data-act="eqL" data-id="${it.id}" ${cnt <= 0 ? 'disabled' : ''}>${isL ? '✓ Mano Izq.' : 'Equipar Izq.'}</button>`;
+      }
+      acts += `<button class="inv-btn craft" data-act="craft" data-id="${it.id}" ${!canCraft ? 'disabled' : ''}>⚒️ +${it.craft.qty} (${costTxt})</button>`;
+      return `<div class="inv-item${isR || isL ? ' equipped' : ''}">
+        <div class="inv-ico">${it.icon}</div>
+        <div class="inv-info">
+          <div class="inv-head"><strong>${it.name}</strong><span class="inv-qty">×${cnt}</span></div>
+          <div class="inv-desc">${it.desc}</div>
+          <div class="inv-acts">${acts}</div>
+        </div>
+      </div>`;
+    }).join('');
+    elInv.querySelector('#fp-inv-eq').innerHTML = eqHtml;
+    elInv.querySelector('#fp-inv-grid').innerHTML = gridHtml;
+    elInv.querySelector('#fp-inv-res').textContent = `🪵 Madera: ${Math.floor(state.wood)} · 🪙 Oro: ${Math.floor(state.gold)}`;
+    elInv.querySelectorAll('button[data-act]').forEach(b => {
+      b.onclick = () => {
+        const { act, id } = b.dataset;
+        if (act === 'eqR') equipItem(id, 'right');
+        else if (act === 'eqL') equipItem(id, 'left');
+        else if (act === 'craft') craftItem(id);
+      };
+    });
+  }
+
+  // ===========================================================================
+  // MODELOS 3D PIXEL-ART EN PRIMERA PERSONA (ESPADA, ARCO, ESCUDO, ANTORCHA, TIENDA, CATAPULTA)
+  // ===========================================================================
+  function getVmMesh(id) {
+    if (id === 'sword') return mesh('vm:sword:v1', b => {
+      // Pomo dorado + empuñadura de cuero + guarda curva + hoja de acero con acanaladura!
+      addLathe(b, 0, -0.22, 0, [[0.036,0.036,0],[0.044,0.044,0.03],[0.024,0.024,0.06]], 8, '#d8b562', T.PLAIN);
+      addLathe(b, 0, -0.16, 0, [[0.024,0.028,0],[0.026,0.030,0.16]], 8, '#54341e', T.PLANK);
+      b.box(0, 0.0, 0, 0.24, 0.038, 0.045, '#d8b562', T.PLAIN, { all: true });
+      addOval(b, -0.125, 0.018, 0, 0.024, 0.024, 0.026, 6, 4, '#f0d47c', T.PLAIN);
+      addOval(b,  0.125, 0.018, 0, 0.024, 0.024, 0.026, 6, 4, '#f0d47c', T.PLAIN);
+      // Hoja afilada biselada en 2 tramos
+      addLathe(b, 0, 0.038, 0, [[0.044,0.014,0],[0.038,0.012,0.52],[0.024,0.008,0.68],[0.002,0.002,0.80]], 6, '#dce5ec', T.PLAIN);
+      b.box(0, 0.06, 0, 0.014, 0.44, 0.020, '#96a5b2', T.PLAIN, { all: true });
+    });
+    if (id === 'bow') return mesh('vm:bow:v1', b => {
+      // Arco largo recurvo de tejo + cuerda tensa + flecha lista para disparar!
+      const pts = [
+        [0, -0.52, -0.16], [0, -0.34, -0.02], [0, -0.16, 0.06], [0, 0, 0.09],
+        [0, 0.16, 0.06], [0, 0.34, -0.02], [0, 0.52, -0.16],
+      ];
+      for (let i = 0; i < pts.length - 1; i++) {
+        const r0 = 0.026 - Math.abs(i - 3) * 0.004, r1 = 0.026 - Math.abs(i - 2) * 0.004;
+        addTube(b, pts[i], pts[i + 1], r0, r1, 6, i === 2 || i === 3 ? '#5c3b20' : '#8c5d32', T.PLANK);
+      }
+      addTube(b, pts[0], [0, 0, -0.18], 0.006, 0.006, 4, '#e6ddc4', T.CLOTH);
+      addTube(b, pts[6], [0, 0, -0.18], 0.006, 0.006, 4, '#e6ddc4', T.CLOTH);
+      // Flecha montada apuntando hacia +Z (adelante en espacio del modelo)
+      addTube(b, [0.028, 0.02, -0.22], [0.028, 0.02, 0.48], 0.010, 0.009, 5, '#b88f5a', T.PLANK);
+      b.box(0.028, 0.005, 0.49, 0.026, 0.026, 0.08, '#d4dde6', T.PLAIN, { all: true });
+      b.box(0.028, -0.01, -0.17, 0.008, 0.065, 0.10, '#c73730', T.CLOTH, { all: true });
+    });
+    if (id === 'shield') return mesh('vm:shield:v1', b => {
+      // Escudo heráldico real curvado con borde de hierro y cruz dorada!
+      b.box(0, -0.32, 0, 0.46, 0.58, 0.045, '#b83732', T.CLOTH, { all: true });
+      b.box(0, -0.42, 0, 0.34, 0.12, 0.045, '#b83732', T.CLOTH, { all: true });
+      b.box(0, -0.49, 0, 0.18, 0.08, 0.045, '#b83732', T.CLOTH, { all: true });
+      // Marco metálico
+      b.box(0, 0.24, 0.006, 0.49, 0.042, 0.052, '#69727c', T.PLAIN, { all: true });
+      b.box(-0.23, -0.32, 0.006, 0.04, 0.58, 0.052, '#69727c', T.PLAIN, { all: true });
+      b.box( 0.23, -0.32, 0.006, 0.04, 0.58, 0.052, '#69727c', T.PLAIN, { all: true });
+      // Emblema dorado real
+      b.box(0, -0.28, -0.028, 0.075, 0.42, 0.018, '#e3be5b', T.PLAIN, { all: true });
+      b.box(0, -0.02, -0.028, 0.30, 0.075, 0.018, '#e3be5b', T.PLAIN, { all: true });
+      addOval(b, 0, 0.02, -0.04, 0.068, 0.068, 0.032, 8, 4, '#f0d47c', T.PLAIN);
+    });
+    if (id === 'torch') return mesh('vm:torch:v1', b => {
+      // Antorcha medieval tallada con cesto de hierro y llama viva emisiva!
+      addLathe(b, 0, -0.26, 0, [[0.022,0.022,0],[0.032,0.032,0.44]], 7, '#6b4526', T.BARK);
+      addLathe(b, 0, 0.14, 0, [[0.044,0.044,0],[0.058,0.058,0.09]], 8, '#383a40', T.PLAIN);
+      b.blob(0, 0.25, 0, 0.052, 0.042, 0.052, '#3a2216', T.STONE, 3, 0.2, 0);
+      addLathe(b, 0, 0.26, 0, [[0.048,0.048,0],[0.064,0.064,0.08],[0.038,0.038,0.18],[0.004,0.004,0.28]], 7, '#ff9824', T.PLAIN, { fx: -1 });
+      addLathe(b, 0, 0.27, 0, [[0.028,0.028,0],[0.036,0.036,0.07],[0.004,0.004,0.17]], 6, '#fff08a', T.PLAIN, { fx: -1 });
+    });
+    if (id === 'tent') return mesh('vm:tent:v1', b => {
+      // Lona real enrollada con correas de cuero y estacas de madera
+      addTube(b, [-0.18, 0.02, 0], [0.18, 0.02, 0], 0.095, 0.095, 8, '#e6dcc4', T.CLOTH);
+      addTube(b, [-0.14, 0.02, 0], [-0.06, 0.02, 0], 0.099, 0.099, 8, '#b83732', T.CLOTH);
+      addTube(b, [0.06, 0.02, 0], [0.14, 0.02, 0], 0.099, 0.099, 8, '#b83732', T.CLOTH);
+      for (const sx of [-0.11, 0.11]) b.box(sx, -0.08, 0, 0.024, 0.20, 0.20, '#5a3a20', T.PLANK, { all: true });
+      addTube(b, [-0.22, -0.06, 0.07], [0.22, -0.06, 0.07], 0.018, 0.018, 5, '#7a5230', T.PLANK);
+    });
+    if (id === 'catapult') return mesh('vm:catapult:v1', b => {
+      // Maqueta compacta de kit de asedio (vigas, rueda y brazo de catapulta listos para desplegar!)
+      for (const sx of [-0.11, 0.11]) b.box(sx, -0.04, 0, 0.045, 0.055, 0.34, '#6e4c2e', T.PLANK, { all: true });
+      b.box(0, 0.01, -0.03, 0.26, 0.16, 0.045, '#5c3f26', T.PLANK, { all: true });
+      addTube(b, [0, 0.02, 0.04], [0, 0.20, -0.18], 0.022, 0.018, 6, '#8c643f', T.PLANK);
+      addOval(b, 0, 0.22, -0.19, 0.048, 0.040, 0.048, 6, 4, '#9c968b', T.STONE);
+      for (const sx of [-0.15, 0.15]) for (const sz of [-0.10, 0.10]) addOval(b, sx, -0.04, sz, 0.025, 0.06, 0.06, 7, 4, '#543822', T.PLANK);
+    });
+    return mesh('vm:arrow:v1', b => {
+      addTube(b, [0, 0, -0.42], [0, 0, 0.42], 0.016, 0.014, 5, '#b88f5a', T.PLANK);
+      b.box(0, -0.02, 0.43, 0.04, 0.04, 0.12, '#dce5ec', T.PLAIN, { all: true });
+      b.box(0, -0.04, -0.34, 0.012, 0.09, 0.14, '#c73730', T.CLOTH, { all: true });
+    });
+  }
+
+  // Matriz de cámara->mundo para renderizar el objeto en mano con balanceo, inercia y animación
+  function makeCamSpaceMat(cam, lx, ly, lz, rx, ry, rz, sc = 1) {
+    const cx = Math.cos(rx), sx = Math.sin(rx), cy = Math.cos(ry), sy = Math.sin(ry), cz = Math.cos(rz), sz = Math.sin(rz);
+    // Rotación local R = Ry * Rx * Rz
+    const m00 = (cy * cz + sy * sx * sz) * sc, m01 = (cy * -sz + sy * sx * cz) * sc, m02 = (sy * cx) * sc;
+    const m10 = (cx * sz) * sc,                m11 = (cx * cz) * sc,                 m12 = (-sx) * sc;
+    const m20 = (-sy * cz + cy * sx * sz) * sc,m21 = (sy * sz + cy * sx * cz) * sc,  m22 = (cy * cx) * sc;
+    const R = cam.rightUnit, U = cam.upUnit, F = cam.fwd, E = cam.eye;
+    const bx = [R[0]*m00 + U[0]*m10 + F[0]*m20, R[1]*m00 + U[1]*m10 + F[1]*m20, R[2]*m00 + U[2]*m10 + F[2]*m20];
+    const by = [R[0]*m01 + U[0]*m11 + F[0]*m21, R[1]*m01 + U[1]*m11 + F[1]*m21, R[2]*m01 + U[2]*m11 + F[2]*m21];
+    const bz = [R[0]*m02 + U[0]*m12 + F[0]*m22, R[1]*m02 + U[1]*m12 + F[1]*m22, R[2]*m02 + U[2]*m12 + F[2]*m22];
+    const px = E[0] + R[0]*lx + U[0]*ly + F[0]*lz;
+    const py = E[1] + R[1]*lx + U[1]*ly + F[1]*lz;
+    const pz = E[2] + R[2]*lx + U[2]*ly + F[2]*lz;
+    return new Float32Array([bx[0], bx[1], bx[2], 0, by[0], by[1], by[2], 0, bz[0], bz[1], bz[2], 0, px, py, pz, 1]);
+  }
+
+  function drawViewmodels(cam, t) {
+    // Flechas volando en el mundo
+    if (fpArrows.length) {
+      const aMesh = getVmMesh('arrow');
+      for (const a of fpArrows) {
+        const yaw = Math.atan2(a.vx, a.vz);
+        const horiz = Math.hypot(a.vx, a.vz) || 0.001;
+        const pitch = -Math.atan2(a.vy, horiz);
+        const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+        const mat = new Float32Array([
+          cy, 0, -sy, 0,
+          sy * sp, cp, cy * sp, 0,
+          sy * cp, -sp, cy * cp, 0,
+          a.x, a.y, a.z, 1,
+        ]);
+        draw(aMesh, mat);
+      }
+    }
+
+    // Objetos equipados en mano izquierda y derecha usando depthRange(0, 0.06):
+    // NUNCA atraviesan paredes y mantienen contornos pixel-art 1px nítidos!
+    gl.depthRange(0.0, 0.06);
+    const amp = player.bobAmp;
+    const bx = Math.cos(player.bob) * (0.022 + player.runFactor * 0.036) * amp;
+    const by = -Math.abs(Math.sin(player.bob)) * (0.028 + player.runFactor * 0.042) * amp - player.landDip * 0.35;
+    const runTilt = player.runFactor * 0.22;
+
+    if (inv.right) {
+      const id = inv.right;
+      const m = getVmMesh(id);
+      let lx = 0.32 + bx + player.swayX, ly = -0.33 + by + player.swayY, lz = 0.62;
+      let rx = -0.26 - runTilt * 0.6, ry = -0.22 + runTilt, rz = 0.14;
+      let sc = 0.48;
+      if (id === 'sword') {
+        const sw = Math.sin(player.swingT * Math.PI);
+        lx -= sw * 0.28; ly -= sw * 0.12; lz += sw * 0.10;
+        rx += sw * 1.15; ry += sw * 0.65; rz += sw * 0.85;
+      } else if (id === 'bow') {
+        const pl = Math.sin(player.bowPull * Math.PI);
+        lx = 0.28 + bx * 0.8 + player.swayX; ly = -0.22 + by * 0.8 + player.swayY; lz = 0.64 - pl * 0.10;
+        rx = 0.04 + pl * 0.10; ry = 0.06; rz = -0.15; sc = 0.54;
+      } else if (id === 'torch') {
+        lx = 0.35 + bx + player.swayX; ly = -0.32 + by + player.swayY; lz = 0.60;
+        rx = -0.16 + Math.sin(t * 9) * 0.02 + Math.sin(player.swingT * Math.PI) * 0.35;
+        ry = 0.10; rz = -0.10; sc = 0.52;
+      } else if (id === 'tent' || id === 'catapult') {
+        lx = 0.31 + bx + player.swayX; ly = -0.28 + by + player.swayY; lz = 0.58;
+        rx = 0.22; ry = 0.45 + Math.sin(t * 2.0) * 0.04; rz = 0.05; sc = 0.62;
+      }
+      draw(m, makeCamSpaceMat(cam, lx, ly, lz, rx, ry, rz, sc));
+    }
+
+    if (inv.left) {
+      const id = inv.left;
+      const m = getVmMesh(id);
+      if (id === 'shield') {
+        const bl = player.blockT;
+        const lx = lerp(-0.39, -0.15, bl) - bx * 0.7 + player.swayX * 0.7;
+        const ly = lerp(-0.31, -0.10, bl) + by * 0.7 + player.swayY * 0.7;
+        const lz = lerp(0.58, 0.48, bl);
+        const rx = lerp(-0.08, 0.04, bl), ry = lerp(0.56, 0.08, bl), rz = lerp(-0.10, -0.02, bl);
+        draw(m, makeCamSpaceMat(cam, lx, ly, lz, rx, ry, rz, 0.48));
+      } else if (id === 'torch') {
+        const lx = -0.35 - bx * 0.85 + player.swayX;
+        const ly = -0.32 + by * 0.85 + player.swayY;
+        const lz = 0.60;
+        draw(m, makeCamSpaceMat(cam, lx, ly, lz, -0.16 + Math.sin(t * 8.5) * 0.02, -0.10, 0.10, 0.52));
+      }
+    }
+    gl.depthRange(0.0, 1.0);
   }
 
   function spawn() {
@@ -9744,29 +10179,68 @@
   }
 
   // ===========================================================================
-  // INTERFAZ
+  // INTERFAZ (HUD + HOTBAR 1-6 + INVENTARIO PIXEL-ART CON TECLA E!)
   // ===========================================================================
-  let root, elRes, elNews, elPrompt, elHelp, elMap, elTime, elPx, elLoading, elStick, mapCtx;
+  let root, elRes, elNews, elPrompt, elHelp, elMap, elTime, elPx, elInvBtn, elHotbar, elInv, elToast, elLoading, elStick, mapCtx;
   let target = null, mapTimer = 0, scanTimer = 0, frameNo = 0;
 
   const CSS = `
     #fp-root{position:fixed;inset:0;z-index:30;display:none;touch-action:none;user-select:none;-webkit-user-select:none;font-family:system-ui,sans-serif;color:#f4eedf}
     #fp-root canvas#fp-view{position:absolute;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
-    .fp-box{position:absolute;background:rgba(18,26,32,.82);border:1px solid #d8b562;border-radius:8px;padding:6px 10px;font-size:13px;pointer-events:none}
+    .fp-box{position:absolute;background:rgba(18,26,32,.84);border:1px solid #d8b562;border-radius:8px;padding:6px 10px;font-size:13px;pointer-events:none}
     #fp-res{left:10px;top:10px;font-weight:600}
     #fp-news{left:10px;top:52px;max-width:min(430px,60vw);font-size:12px;opacity:.9}
-    #fp-prompt{left:50%;top:62%;transform:translateX(-50%);white-space:nowrap;display:none}
-    #fp-help{left:50%;bottom:12px;transform:translateX(-50%);font-size:12px;text-align:center;width:max-content;max-width:94vw}
+    #fp-prompt{left:50%;top:60%;transform:translateX(-50%);white-space:nowrap;display:none}
+    #fp-toast{left:50%;top:22%;transform:translateX(-50%);white-space:nowrap;display:none;background:rgba(24,36,42,.94);border:2px solid #f0d47c;font-weight:600;z-index:36}
+    #fp-help{left:50%;bottom:8px;transform:translateX(-50%);font-size:11px;text-align:center;width:max-content;max-width:96vw;opacity:.9}
     #fp-cross{position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 3px #000;pointer-events:none}
     #fp-map{position:absolute;right:10px;top:56px;width:150px;height:150px;border:2px solid #d8b562;border-radius:50%;pointer-events:none;background:#283a46}
-    #fp-btns{position:absolute;right:10px;top:10px;display:flex;gap:6px}
+    #fp-btns{position:absolute;right:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
     #fp-btns button,.fp-act{background:rgba(18,26,32,.88);color:#f4eedf;border:1px solid #d8b562;border-radius:8px;padding:7px 11px;font:600 13px system-ui,sans-serif;cursor:pointer}
+    #fp-btns button:hover{background:rgba(46,62,72,.95)}
     .fp-act{position:absolute;right:18px;width:64px;height:64px;border-radius:50%;display:none}
     #fp-loading{left:50%;top:40%;transform:translateX(-50%)}
     #fp-stick{position:absolute;width:110px;height:110px;margin:-55px;border:2px solid rgba(255,255,255,.4);border-radius:50%;display:none;pointer-events:none}
     #fp-stick i{position:absolute;left:35px;top:35px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.45)}
-    @media (pointer:coarse){.fp-act{display:block}#fp-help{display:none}#fp-map{width:104px;height:104px}}
-    @media (max-width:560px){#fp-res{font-size:11px;max-width:calc(100vw - 205px);line-height:1.5}#fp-news{top:66px;max-width:calc(100vw - 140px)}#fp-map{top:66px}}
+    #fp-hotbar{position:absolute;left:50%;bottom:40px;transform:translateX(-50%);display:flex;gap:6px;padding:5px;background:rgba(15,22,28,.82);border:2px solid #d8b562;border-radius:10px;z-index:32}
+    .fp-slot{position:relative;width:54px;height:54px;border-radius:7px;border:2px solid rgba(216,181,98,.38);background:rgba(28,38,46,.9);color:#f4eedf;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;transition:transform .08s}
+    .fp-slot:hover{border-color:#f0d47c;transform:translateY(-2px)}
+    .fp-slot.active-r{border-color:#f7d572;background:rgba(130,86,32,.55);box-shadow:0 0 10px rgba(247,213,114,.38)}
+    .fp-slot.active-l{border-color:#72b8f7;background:rgba(36,74,116,.55);box-shadow:0 0 10px rgba(114,184,247,.35)}
+    .fp-slot.empty{opacity:.42}
+    .fp-slot .sk{position:absolute;left:4px;top:2px;font-size:10px;opacity:.7;font-weight:700}
+    .fp-slot .si{font-size:24px;line-height:1}
+    .fp-slot .sc{position:absolute;right:4px;bottom:2px;font-size:10px;font-weight:700;color:#ffe699;text-shadow:0 1px 2px #000}
+    .fp-slot .sh{position:absolute;right:4px;top:2px;font-size:9px;font-weight:800;padding:0 3px;border-radius:3px}
+    .fp-slot .sh.r{background:#d8a33a;color:#1b1307}
+    .fp-slot .sh.l{background:#4a93d4;color:#0a1622}
+    #fp-inv{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(10,15,20,.72);z-index:35;backdrop-filter:blur(2px)}
+    .inv-panel{width:min(760px,94vw);max-height:86vh;overflow-y:auto;background:rgba(20,28,34,.96);border:2px solid #d8b562;border-radius:12px;padding:16px 18px;box-shadow:0 18px 48px rgba(0,0,0,.65)}
+    .inv-top{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid rgba(216,181,98,.35);padding-bottom:10px;margin-bottom:12px}
+    .inv-top h3{margin:0;font-size:18px;color:#f7dc7e}
+    #fp-inv-res{font-size:13px;color:#dfd4b8;font-weight:600}
+    #fp-inv-close{background:#7d2622;color:#fff;border:1px solid #d8b562;border-radius:7px;padding:5px 11px;font-weight:700;cursor:pointer}
+    #fp-inv-eq{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+    .inv-eq-card{background:rgba(32,44,54,.92);border:1px solid rgba(216,181,98,.45);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:3px}
+    .inv-eq-card span{font-size:11px;color:#b9c4cc;text-transform:uppercase;letter-spacing:.4px}
+    .inv-eq-card strong{font-size:14px;color:#fff3d1}
+    #fp-inv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px}
+    .inv-item{display:flex;gap:12px;background:rgba(28,39,48,.92);border:1px solid rgba(216,181,98,.30);border-radius:9px;padding:10px}
+    .inv-item.equipped{border-color:#f7d572;background:rgba(52,50,36,.92)}
+    .inv-ico{width:52px;height:52px;flex:0 0 52px;display:flex;align-items:center;justify-content:center;font-size:28px;background:rgba(14,20,26,.85);border:1px solid rgba(216,181,98,.4);border-radius:8px}
+    .inv-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+    .inv-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+    .inv-qty{font-size:12px;font-weight:700;color:#ffe48f;background:rgba(0,0,0,.35);padding:1px 6px;border-radius:5px}
+    .inv-desc{font-size:12px;color:#c7d0d6;line-height:1.35}
+    .inv-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+    .inv-btn{background:#2d404e;color:#f4eedf;border:1px solid #8ea2b0;border-radius:6px;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer}
+    .inv-btn:hover:not(:disabled){background:#3d5668}
+    .inv-btn.on{background:#b88424;color:#171005;border-color:#ffe48f}
+    .inv-btn.on-l{background:#3473ad;color:#fff;border-color:#93ccf9}
+    .inv-btn.craft{background:#2c4d34;border-color:#68b376}
+    .inv-btn:disabled{opacity:.4;cursor:not-allowed}
+    @media (pointer:coarse){.fp-act{display:block}#fp-help{display:none}#fp-map{width:104px;height:104px}#fp-hotbar{bottom:14px}}
+    @media (max-width:560px){#fp-res{font-size:11px;max-width:calc(100vw - 205px);line-height:1.5}#fp-news{top:66px;max-width:calc(100vw - 140px)}#fp-map{top:66px}#fp-inv-eq{grid-template-columns:1fr}.fp-slot{width:46px;height:46px}}
   `;
 
   function initDom() {
@@ -9775,33 +10249,48 @@
     root.innerHTML = `<canvas id="fp-view"></canvas><div id="fp-cross"></div>
       <div class="fp-box" id="fp-res"></div><div class="fp-box" id="fp-news"></div>
       <div class="fp-box" id="fp-prompt"></div>
-      <div class="fp-box" id="fp-help">Clic: mirar con el ratón · WASD: caminar · Shift: correr · Espacio: saltar · E: interactuar · P: pixel art · N: hora · V: volver al mapa</div>
+      <div class="fp-box" id="fp-toast"></div>
+      <div id="fp-hotbar"></div>
+      <div class="fp-box" id="fp-help">WASD: caminar · Shift: correr · Espacio: saltar · Clic izq.: usar objeto · Clic der./Q: escudo · E: inventario · F: interactuar · 1-6: equipo · P: pixel art · N: hora · V: mapa</div>
       <div class="fp-box" id="fp-loading">Construyendo el mundo…</div>
       <canvas id="fp-map" width="150" height="150"></canvas>
-      <div id="fp-btns"><button id="fp-px"></button><button id="fp-time"></button><button id="fp-exit">🗺️ Mapa</button></div>
-      <button class="fp-act" id="fp-use" style="bottom:100px">✋</button><button class="fp-act" id="fp-jump" style="bottom:24px">⤒</button>
+      <div id="fp-btns"><button id="fp-inv-btn">🎒 [E]</button><button id="fp-px"></button><button id="fp-time"></button><button id="fp-exit">🗺️ Mapa</button></div>
+      <div id="fp-inv"><div class="inv-panel">
+        <div class="inv-top"><h3>🎒 Inventario del Caballero</h3><span id="fp-inv-res"></span><button id="fp-inv-close">✕ Cerrar [E]</button></div>
+        <div id="fp-inv-eq"></div>
+        <div id="fp-inv-grid"></div>
+      </div></div>
+      <button class="fp-act" id="fp-use" style="bottom:100px">⚔️</button><button class="fp-act" id="fp-jump" style="bottom:24px">⤒</button>
       <div id="fp-stick"><i></i></div>`;
     document.body.appendChild(root);
     canvas = root.querySelector('#fp-view');
     elRes = root.querySelector('#fp-res'); elNews = root.querySelector('#fp-news'); elPrompt = root.querySelector('#fp-prompt');
     elHelp = root.querySelector('#fp-help'); elMap = root.querySelector('#fp-map'); elTime = root.querySelector('#fp-time');
-    elPx = root.querySelector('#fp-px');
+    elPx = root.querySelector('#fp-px'); elInvBtn = root.querySelector('#fp-inv-btn');
+    elHotbar = root.querySelector('#fp-hotbar'); elInv = root.querySelector('#fp-inv'); elToast = root.querySelector('#fp-toast');
     elLoading = root.querySelector('#fp-loading'); elStick = root.querySelector('#fp-stick');
     mapCtx = elMap.getContext('2d');
     elPx.textContent = PX_MODES[pxModeIdx].label;
     elPx.onclick = cyclePxMode;
+    elInvBtn.onclick = () => toggleInventory();
+    elInv.querySelector('#fp-inv-close').onclick = () => toggleInventory(false);
+    elInv.addEventListener('click', (e) => { if (e.target === elInv) toggleInventory(false); });
     elTime.textContent = TIMES[timeIdx].name;
     elTime.onclick = cycleTime;
     root.querySelector('#fp-exit').onclick = exit;
-    root.querySelector('#fp-use').onclick = interact;
+    root.querySelector('#fp-use').onclick = () => { if (target?.open && !inv.right) interact(); else useRightHand(); };
     root.querySelector('#fp-jump').onclick = jump;
+    renderHotbar();
 
     // Mirar: ratón capturado, arrastre o dedo derecho. Caminar en táctil: dedo izquierdo.
     const fingers = new Map();
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('pointerdown', (e) => {
+      if (inv.open) return;
       if (e.pointerType === 'mouse') {
+        if (e.button === 2) { player.blocking = true; return; }
         if (document.pointerLockElement !== canvas) canvas.requestPointerLock?.()?.catch?.(() => {});
-        else interact();
+        else useRightHand();
       }
       const isStick = e.pointerType === 'touch' && e.clientX < innerWidth * 0.42 && ![...fingers.values()].some(f => f.stick);
       fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, stick: isStick });
@@ -9819,37 +10308,59 @@
       f.x = e.clientX; f.y = e.clientY;
     });
     const up = (e) => {
+      if (e.button === 2) player.blocking = false;
       const f = fingers.get(e.pointerId);
       if (f?.stick) { stick.x = stick.y = 0; elStick.style.display = 'none'; elStick.firstChild.style.transform = ''; }
       fingers.delete(e.pointerId);
     };
     canvas.addEventListener('pointerup', up);
     canvas.addEventListener('pointercancel', up);
-    document.addEventListener('mousemove', (e) => { if (api.active && document.pointerLockElement === canvas) look(e.movementX, e.movementY); });
+    window.addEventListener('mouseup', (e) => { if (e.button === 2) player.blocking = false; });
+    canvas.addEventListener('wheel', (e) => {
+      if (!api.active || inv.open) return;
+      const dir = Math.sign(e.deltaY);
+      if (!dir) return;
+      const idx = Math.max(0, HOTBAR_IDS.indexOf(inv.right));
+      const next = HOTBAR_IDS[(idx + dir + HOTBAR_IDS.length) % HOTBAR_IDS.length];
+      equipItem(next);
+    }, { passive: true });
+    document.addEventListener('mousemove', (e) => { if (api.active && !inv.open && document.pointerLockElement === canvas) look(e.movementX, e.movementY); });
 
     window.addEventListener('keydown', (e) => {
       if (!api.active) return;
       const k = e.key.toLowerCase();
-      if (k === 'v' && !e.repeat && !e.defaultPrevented) return exit(); // la V que abre el modo no lo cierra
+      if (k === 'v' && !e.repeat && !e.defaultPrevented && !inv.open) return exit();
       if (k === 'escape') {
-        if (state.selectedBuildingId || state.selectedRebelId) RR.closeModals();
+        if (inv.open) toggleInventory(false);
+        else if (state.selectedBuildingId || state.selectedRebelId) RR.closeModals();
         else if (document.pointerLockElement !== canvas) exit();
         return;
       }
-      if (k === 'e' && !e.repeat) interact();
+      if (k === 'e' && !e.repeat) { toggleInventory(); e.preventDefault(); return; }
+      if (inv.open) return;
+      if (k === 'f' && !e.repeat) interact();
+      if (k === 'q') player.blocking = true;
+      if (k >= '1' && k <= '6' && !e.repeat) equipItem(HOTBAR_IDS[Number(k) - 1]);
       if (k === 'p' && !e.repeat) cyclePxMode();
       if (k === 'n' && !e.repeat) cycleTime();
       if (k === ' ') { jump(); e.preventDefault(); }
       if (k.startsWith('arrow')) e.preventDefault();
       keys.add(k);
     });
-    window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
-    window.addEventListener('blur', () => keys.clear());
+    window.addEventListener('keyup', (e) => {
+      const k = e.key.toLowerCase();
+      if (k === 'q') player.blocking = false;
+      keys.delete(k);
+    });
+    window.addEventListener('blur', () => { keys.clear(); player.blocking = false; });
   }
 
   function look(dx, dy) {
     player.yaw += dx * 0.0023;
     player.pitch = clamp(player.pitch - dy * 0.0023, -1.35, 1.35);
+    // Inercia suave del objeto en mano al girar la cámara
+    player.swayX = clamp(player.swayX - dx * 0.00028, -0.055, 0.055);
+    player.swayY = clamp(player.swayY + dy * 0.00024, -0.045, 0.045);
   }
   function jump() { if (player.vy === 0) { player.vy = 6; player.y += 0.5; } }
   function cycleTime() { timeIdx = (timeIdx + 1) % TIMES.length; elTime.textContent = TIMES[timeIdx].name; }
@@ -9892,8 +10403,8 @@
       return { text: `${a.owner === 'player' ? '' : '🏴 '}${a.name} · ${n} tropas · moral ${Math.round(a.morale)}%` };
     });
     target = best ? best() : null;
-    elPrompt.style.display = target ? 'block' : 'none';
-    if (target) elPrompt.textContent = target.open ? `${touch ? '✋' : '[E]'} ${target.text}` : target.text;
+    elPrompt.style.display = (target && !inv.open) ? 'block' : 'none';
+    if (target) elPrompt.textContent = target.open ? `${touch ? '✋' : '[F]'} ${target.text}` : target.text;
   }
 
   const mapColors = new Map();
@@ -9930,18 +10441,29 @@
   // BUCLE DE DIBUJO
   // ===========================================================================
   function matrices(aspect) {
-    const fov = aspect < 1 ? 1.35 : 1.12, f = 1 / Math.tan(fov / 2), near = 0.15, far = 1400;
+    const fov = (aspect < 1 ? 1.35 : 1.12) + player.runFactor * 0.085, f = 1 / Math.tan(fov / 2), near = 0.15, far = 1400;
     const cy = Math.cos(player.yaw), sy = Math.sin(player.yaw), cp = Math.cos(player.pitch), sp = Math.sin(player.pitch);
-    const fwd = [sy * cp, sp, -cy * cp], right = [cy, 0, sy], up = [-sy * sp, cp, cy * sp];
-    const bob = player.vy === 0 ? Math.sin(player.bob) * 0.045 : 0;
-    const eye = [player.x, Math.max(player.y + EYE + bob, WATER_Y + 0.9), player.z];
+    const fwd = [sy * cp, sp, -cy * cp], r0 = [cy, 0, sy], u0 = [-sy * sp, cp, cy * sp];
+    // Balanceo natural al caminar y correr (cadencia en figura de 8 + inclinación lateral al dar pasos y strafe!)
+    const amp = player.bobAmp;
+    const bobY = Math.sin(player.bob * 2.0) * (0.044 + player.runFactor * 0.062) * amp - player.landDip;
+    const bobX = Math.cos(player.bob) * (0.028 + player.runFactor * 0.048) * amp;
+    const roll = player.strafeTilt + Math.cos(player.bob) * (0.008 + player.runFactor * 0.015) * amp;
+    const cr = Math.cos(roll), sr = Math.sin(roll);
+    const right = [r0[0] * cr + u0[0] * sr, r0[1] * cr + u0[1] * sr, r0[2] * cr + u0[2] * sr];
+    const up = [u0[0] * cr - r0[0] * sr, u0[1] * cr - r0[1] * sr, u0[2] * cr - r0[2] * sr];
+    const eye = [
+      player.x + right[0] * bobX,
+      Math.max(player.y + EYE + bobY, WATER_Y + 0.9),
+      player.z + right[2] * bobX,
+    ];
     const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
     const view = [right[0], up[0], -fwd[0], 0, right[1], up[1], -fwd[1], 0, right[2], up[2], -fwd[2], 0, -dot(right, eye), -dot(up, eye), dot(fwd, eye), 1];
     const proj = [f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0];
     const vp = new Float32Array(16);
     for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) vp[c * 4 + r] += proj[k * 4 + r] * view[c * 4 + k];
     const th = Math.tan(fov / 2);
-    return { vp, eye, fwd, right: right.map(v => v * th * aspect), up: up.map(v => v * th), f };
+    return { vp, eye, fwd, rightUnit: right, upUnit: up, right: right.map(v => v * th * aspect), up: up.map(v => v * th), f };
   }
 
   function frustum(vp) {
@@ -9997,14 +10519,26 @@
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.depthMask(true);
 
-    // Las ocho luces cálidas más cercanas
+    // Las ocho luces cálidas más cercanas (la antorcha en mano del jugador tiene prioridad en ranura 0!)
+    const hasTorch = inv.right === 'torch' || inv.left === 'torch';
     const lights = new Float32Array(24).fill(1e6);
+    let lSlot = 0;
+    if (hasTorch) {
+      const side = inv.right === 'torch' ? 0.35 : -0.35;
+      const flick = Math.sin(t * 17) * 0.06 + Math.cos(t * 11) * 0.04;
+      lights.set([
+        cam.eye[0] + cam.rightUnit[0] * side + cam.fwd[0] * 0.75,
+        cam.eye[1] + 0.12 + flick,
+        cam.eye[2] + cam.rightUnit[2] * side + cam.fwd[2] * 0.75,
+      ], 0);
+      lSlot = 1;
+    }
     if (env.night > 0) {
       placed.filter(p => p.b.type !== 'bridge' && p.b.type !== 'wall' && RR.isBuildingActive(p.b))
         .sort((a, b) => Math.hypot(a.x - player.x, a.z - player.z) - Math.hypot(b.x - player.x, b.z - player.z))
-        .slice(0, 8).forEach((p, i) => {
+        .slice(0, 8 - lSlot).forEach((p, i) => {
           const off = p.b.type === 'castle' ? 8.6 : 3;
-          lights.set([p.x + p.s * off, p.y + 2.2, p.z + p.c * off], i * 3);
+          lights.set([p.x + p.s * off, p.y + 2.2, p.z + p.c * off], (i + lSlot) * 3);
         });
     }
 
@@ -10037,6 +10571,14 @@
     gl.drawElements(gl.TRIANGLES, waterMesh.count, gl.UNSIGNED_SHORT, 0);
 
     drawParticles(cam.vp, t, h * 0.5 * cam.f);
+
+    // Modelos 3D del jugador en 1ª persona (espada, arco, escudo, antorcha, tienda, catapulta y flechas!)
+    gl.disable(gl.BLEND);
+    gl.enable(gl.DEPTH_TEST);
+    gl.useProgram(P.p);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, texArray);
+    drawViewmodels(cam, t);
     gl.bindVertexArray(null);
 
     // Pase de post-proceso 100% Pixel Art (contornos 1px por profundidad + Bayer 4x4 + paleta retro!)
@@ -10109,6 +10651,8 @@
   function exit() {
     if (!api.active) return;
     api.active = false;
+    toggleInventory(false);
+    player.blocking = false;
     document.exitPointerLock?.();
     keys.clear();
     RR.closeModals();
@@ -10116,7 +10660,7 @@
     RR.centerOn(player.x / TILE, player.z / TILE);
   }
 
-  const api = window.PrimeraPersona = { active: false, enter, exit, frame, player };
+  const api = window.PrimeraPersona = { active: false, enter, exit, frame, player, inv, toggleInventory, equipItem };
   document.getElementById('btn-fp').onclick = (e) => { e.currentTarget.blur(); enter(); };
 })();
   </script>
