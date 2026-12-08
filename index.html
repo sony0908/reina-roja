@@ -2833,19 +2833,43 @@
         refreshBuildHint();
       }
 
-      function placeBuilding(type, gx, gy) {
+      function canPlaceRoadTile(gx, gy) {
+        if (state.wood < 1) return { ok: false, reason: 'Necesitas 1 de madera' };
+        const s = sampleTerrain(gx + 0.5, gy + 0.5);
+        if (s.isWater) return { ok: false, reason: 'Usa un Puente sobre el agua' };
+        if (s.h > 21.0) return { ok: false, reason: 'Cumbre demasiado escarpada' };
+        if (state.roads.has(roadKey(gx, gy))) return { ok: false, reason: 'Ya hay un camino aquí' };
+        if (isCellOccupied(gx, gy, 'road')) return { ok: false, reason: 'Espacio ocupado por un edificio' };
+        return { ok: true, h: s.h };
+      }
+
+      function placeRoadTile(gx, gy) {
+        const check = canPlaceRoadTile(gx, gy);
+        if (!check.ok) { logEvent(check.reason, 'alert'); return false; }
+        state.wood -= 1;
+        state.roads.set(roadKey(gx, gy), { gx, gy, h: check.h, kind: 'road', owner: 'player' });
+        state.playerProfile.eco += 1;
+        state.playerProfile.exp += 1;
+        markTerritoryDirty();
+        updateHud();
+        renderSideDrawer();
+        return true;
+      }
+
+      function placeBuilding(type, gx, gy, dirOverride = null) {
         const check = canPlaceBuilding(type, gx, gy);
         if (!check.ok) { logEvent(check.reason, 'alert'); return false; }
         const cfg = BUILDINGS_CATALOG[type];
         state.wood -= cfg.wood;
         state.gold -= cfg.gold;
+        const useDir = dirOverride !== null ? dirOverride : state.buildDir;
         const tileBiome = sampleTerrain(gx + 0.5, gy + 0.5).biome;
         const b = {
           id: state.nextId++, owner: 'player', type, gx, gy, h: check.h,
-          facId: 'royal', dir: cfg.dirs > 1 ? state.buildDir : 0, anim: 1.0,
+          facId: 'royal', dir: cfg.dirs > 1 ? useDir : 0, anim: 1.0,
         };
         if (type === 'castle') {
-          b.styleId = CASTLE_STYLES[(state.buildDir || 0) % CASTLE_STYLES.length].id;
+          b.styleId = CASTLE_STYLES[(useDir || 0) % CASTLE_STYLES.length].id;
           b.cityName = pickPlayerCityName(tileBiome);
           b.isCapital = false;
           b.cityPopGrowth = 0;
@@ -7000,8 +7024,9 @@
       // Puente de solo lectura hacia el modo en primera persona (primera-persona.js)
       window.ReinaRoja = {
         state, sampleTerrain, groundRamp, pickTree, hash2D, smoothNoise, fbm, WORLD_SEED,
-        RAMPS, FACTIONS, TREE_PALETTES, HOUSE_STYLES, BIOMES, BUILDINGS_CATALOG, UNIT_TYPES,
+        RAMPS, FACTIONS, TREE_PALETTES, HOUSE_STYLES, CASTLE_STYLES, BIOMES, BUILDINGS_CATALOG, UNIT_TYPES,
         isBuildingActive, openBuildingModal, openRebelModal, logEvent, createArmy,
+        canPlaceBuilding, placeBuilding, canPlaceRoadTile, placeRoadTile, updateHud, renderSideDrawer,
         closeModals: () => { closeBuildingModal(); closeRebelModal(); },
         clearKeys: () => keysDown.clear(),
         // Casilla que está al centro de la pantalla isométrica
@@ -7270,6 +7295,7 @@
     uniform sampler2DArray uTex;
     uniform vec3 uEye, uSunDir, uSunCol, uSkyAmb, uGndAmb, uFog; uniform float uFogDen, uNight;
     uniform vec3 uLights[8];
+    uniform vec4 uGhost;
     out vec4 o;
     ${NOISE_GLSL}
     void main(){
@@ -7339,7 +7365,12 @@
       c = mix(c, tx.rgb * vec3(1.38,.96,.44), vEmit * uNight);
       float f = 1. - exp(-pow(dist*uFogDen, 2.));
       float fStep = clamp(floor(f * 12.0 + b4) / 12.0, 0.0, 1.0);
-      o = vec4(mix(c, uFog, fStep), 1.);
+      vec3 finalC = mix(c, uFog, fStep);
+      if (uGhost.a > 0.01) {
+        if (b4 > 0.64) discard;
+        finalC = mix(finalC, uGhost.rgb, uGhost.a);
+      }
+      o = vec4(finalC, 1.);
     }`;
 
   const SKY_VS = `#version 300 es
@@ -10514,6 +10545,7 @@
     troopsModalOpen = next;
     if (troopsModalOpen) {
       if (inv.open) toggleInventory(false);
+      if (fpBuild.open) toggleBuildModal(false);
       document.exitPointerLock?.();
       keys.clear();
       player.blocking = false;
@@ -10572,7 +10604,7 @@
   }
 
   function movePlayer(dt) {
-    if (inv.open || troopsModalOpen) {
+    if (inv.open || troopsModalOpen || fpBuild.open) {
       player.bobAmp = lerp(player.bobAmp, 0, Math.min(1, dt * 10));
       player.runFactor = lerp(player.runFactor, 0, Math.min(1, dt * 8));
       player.strafeTilt = lerp(player.strafeTilt, 0, Math.min(1, dt * 10));
@@ -10701,7 +10733,8 @@
   }
 
   function useRightHand() {
-    if (inv.open) return;
+    if (inv.open || troopsModalOpen || fpBuild.open) return;
+    if (fpBuild.active) { confirmFpBuild(); return; }
     const id = inv.right;
     if (!id) { if (target?.open) interact(); return; }
     if (id === 'sword') {
@@ -10766,6 +10799,7 @@
     if (next === inv.open) return;
     inv.open = next;
     if (inv.open) {
+      if (fpBuild.open) toggleBuildModal(false);
       document.exitPointerLock?.();
       keys.clear();
       player.blocking = false;
@@ -10827,7 +10861,7 @@
     }).join('');
     elInv.querySelector('#fp-inv-eq').innerHTML = eqHtml;
     elInv.querySelector('#fp-inv-grid').innerHTML = gridHtml;
-    elInv.querySelector('#fp-inv-res').textContent = `🪵 Madera: ${Math.floor(state.wood)} · 🪙 Oro: ${Math.floor(state.gold)}`;
+    elInv.querySelector('#fp-inv-res').textContent = `🌲 Madera: ${Math.floor(state.wood)} · 💰 Oro: ${Math.floor(state.gold)}`;
     elInv.querySelectorAll('button[data-act]').forEach(b => {
       b.onclick = () => {
         const { act, id } = b.dataset;
@@ -10835,6 +10869,278 @@
         else if (act === 'eqL') equipItem(id, 'left');
         else if (act === 'craft') craftItem(id);
       };
+    });
+  }
+
+  // ===========================================================================
+  // CONSTRUCCIÓN EN PRIMERA PERSONA (MENÚ [B] + PREVISUALIZACIÓN 3D HOLOGRÁFICA!)
+  // ===========================================================================
+  const FP_BUILD_GROUPS = [
+    {
+      title: '🏘️ Ciudad y Caminos',
+      items: [
+        { type: 'house',  icon: '🏠', desc: 'Aumenta la población (8 estilos con [R]).' },
+        { type: 'castle', icon: '🏰', desc: 'Funda una nueva ciudad con colonos (6 estilos con [R]).' },
+        { type: 'road',   icon: '🛣️', desc: 'Traza calzadas de adoquines casilla por casilla.' },
+        { type: 'bridge', icon: '🌉', desc: 'Cruza ríos y bahías sobre el agua u orillas.' },
+      ],
+    },
+    {
+      title: '🌾 Economía y Recursos',
+      items: [
+        { type: 'farm',    icon: '🌾', desc: 'Campos de trigo: producen comida cada año.' },
+        { type: 'sawmill', icon: '🌲', desc: 'Aserradero: produce madera para obras y tropas.' },
+        { type: 'market',  icon: '🏪', desc: 'Mercado: genera oro anual para el tesoro.' },
+      ],
+    },
+    {
+      title: '⚔️ Ejército y Defensas',
+      items: [
+        { type: 'barracks',   icon: '⚔️', desc: 'Cuartel militar para entrenar legiones.' },
+        { type: 'watchtower', icon: '🗼', desc: 'Torre vigía: defiende y vigila el perímetro.' },
+        { type: 'wall',       icon: '🛡️', desc: 'Muralla defensiva de piedra (3 tramos con [R]).' },
+        { type: 'catapult',   icon: '☄️', desc: 'Catapulta de defensa fija (2 ángulos con [R]).' },
+        { type: 'war_camp',   icon: '⛺', desc: 'Campamento de guerra para acampar tropas.' },
+      ],
+    },
+  ];
+  const FP_BUILD_BY_TYPE = Object.fromEntries(FP_BUILD_GROUPS.flatMap(g => g.items).map(i => [i.type, i]));
+
+  const fpBuild = {
+    open: false,    // Modal selector [B] abierto
+    active: false,  // Modo colocación 3D activo (holograma en el terreno)
+    type: null,     // Clave de BUILDINGS_CATALOG
+    dir: 0,         // Rotación / estilo actual ([R])
+    aim: null,      // { gx, gy, y, ok, reason }
+  };
+
+  function getFpBuildStyleLabel(type, dir) {
+    if (type === 'house') return RR.HOUSE_STYLES[dir % RR.HOUSE_STYLES.length]?.name || '';
+    if (type === 'castle') return RR.CASTLE_STYLES[dir % RR.CASTLE_STYLES.length]?.name || '';
+    if (type === 'wall') return dir % 3 === 0 ? 'NO-SE (\\)' : dir % 3 === 1 ? 'NE-SO (/)' : 'Esquina';
+    if (type === 'bridge') return dir % 2 === 0 ? 'NO-SE (\\)' : 'NE-SO (/)';
+    if (type === 'catapult') return dir % 2 === 0 ? 'Hacia Este' : 'Hacia Oeste';
+    return '';
+  }
+
+  function raycastBuildTile(cam) {
+    const type = fpBuild.type;
+    if (!type) return null;
+    const isCastle = type === 'castle';
+    const isRoad = type === 'road';
+    const isBridge = type === 'bridge';
+    const dMin = isCastle ? 15 : isRoad ? 3.5 : 8.2;
+    const dMax = isCastle ? 52 : isRoad ? 24 : 38;
+    let hx = null, hz = null;
+    for (let d = dMin; d <= dMax; d += 0.45) {
+      const px = cam.eye[0] + cam.fwd[0] * d;
+      const py = cam.eye[1] + cam.fwd[1] * d;
+      const pz = cam.eye[2] + cam.fwd[2] * d;
+      const gxT = px / TILE, gzT = pz / TILE;
+      const s = sampleTerrain(gxT, gzT);
+      const surfY = isBridge && s.isWater ? WATER_Y : floorY(gxT, gzT);
+      if (py <= surfY + 0.15) { hx = px; hz = pz; break; }
+    }
+    if (hx === null) {
+      // Si el jugador mira al horizonte/arriba, proyectamos frente a él a distancia cómoda
+      const dDef = isCastle ? 22 : isRoad ? 10 : 14;
+      hx = player.x + Math.sin(player.yaw) * dDef;
+      hz = player.z - Math.cos(player.yaw) * dDef;
+    }
+    const gx = Math.floor(hx / TILE), gy = Math.floor(hz / TILE);
+    const check = isRoad ? RR.canPlaceRoadTile(gx, gy) : RR.canPlaceBuilding(type, gx, gy);
+    let ok = check.ok, reason = check.reason || '';
+    if (ok && !isRoad && !isBridge) {
+      const cx = (gx + 0.5) * TILE, cz = (gy + 0.5) * TILE;
+      const minSelf = isCastle ? 9.5 : 3.2;
+      if (Math.hypot(cx - player.x, cz - player.z) < minSelf) {
+        ok = false; reason = 'Aléjate un paso para construir aquí';
+      }
+    }
+    const sTile = sampleTerrain(gx + 0.5, gy + 0.5);
+    const y = isBridge ? BRIDGE_Y : Math.max(0.6, (check.h !== undefined ? check.h : sTile.h) * HM);
+    return { gx, gy, y, ok, reason };
+  }
+
+  function getGhostFrameMesh(spanTiles, isRoad) {
+    return mesh(`fp:ghost-frame:${spanTiles}:${isRoad ? 1 : 0}`, b => {
+      const half = spanTiles * TILE * 0.5 - 0.12;
+      const bar = 0.18, hBar = 0.22;
+      // Marco luminoso en el suelo alrededor de la parcela
+      b.box(0, 0.08, -half, half * 2, hBar, bar, '#ffffff', T.PLAIN, { all: true });
+      b.box(0, 0.08,  half, half * 2, hBar, bar, '#ffffff', T.PLAIN, { all: true });
+      b.box(-half, 0.08, 0, bar, hBar, half * 2, '#ffffff', T.PLAIN, { all: true });
+      b.box( half, 0.08, 0, bar, hBar, half * 2, '#ffffff', T.PLAIN, { all: true });
+      if (isRoad) {
+        // Losa central translúcida para caminos
+        b.box(0, 0.06, 0, TILE - 0.35, 0.14, TILE - 0.35, '#e8dcc0', T.ROAD, { all: true });
+      } else {
+        // 4 jalones de esquina de carpintero/agrimensor
+        const pH = spanTiles > 1 ? 3.2 : 1.45;
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+          b.box(sx * half, 0.08, sz * half, 0.22, pH, 0.22, '#ffffff', T.PLAIN, { all: true });
+        }
+      }
+    });
+  }
+
+  function drawBuildGhost(cam, t) {
+    if (!fpBuild.active || !fpBuild.type || fpBuild.open || inv.open || troopsModalOpen) {
+      fpBuild.aim = null;
+      return;
+    }
+    const aim = raycastBuildTile(cam);
+    fpBuild.aim = aim;
+    if (!aim) return;
+
+    const P = progs.main;
+    const pulse = 0.07 * Math.sin(t * 6.5);
+    if (aim.ok) gl.uniform4f(P.u.uGhost, 0.28, 0.96, 0.56, 0.44 + pulse);
+    else gl.uniform4f(P.u.uGhost, 1.00, 0.26, 0.22, 0.54 + pulse);
+
+    const x = (aim.gx + 0.5) * TILE, z = (aim.gy + 0.5) * TILE;
+    const type = fpBuild.type;
+    const span = type === 'castle' ? 3 : 1;
+    const frameY = type === 'bridge' ? BRIDGE_Y : floorY(aim.gx + 0.5, aim.gy + 0.5);
+    draw(getGhostFrameMesh(span, type === 'road'), modelMatrix(x, frameY, z, 0));
+
+    if (type !== 'road') {
+      if (type === 'bridge') {
+        const deck = { y00: BRIDGE_Y, y10: BRIDGE_Y, y11: BRIDGE_Y, y01: BRIDGE_Y, avg: BRIDGE_Y };
+        const dirMask = (fpBuild.dir % 2 === 0) ? 12 : 3;
+        const m = buildBridgeMesh('royal', dirMask, deck, 'active', false);
+        draw(m.mesh, modelMatrix(x, 0, z, 0));
+      } else {
+        const style = type === 'castle' ? (RR.CASTLE_STYLES[fpBuild.dir % RR.CASTLE_STYLES.length]?.id || 'bastion') : '';
+        const dir = type === 'castle' ? 0 : fpBuild.dir;
+        const m = buildModel(type, 'royal', style, dir, 'active');
+        const yaw = buildingYaw({ type, gx: aim.gx, gy: aim.gy });
+        draw(m.mesh, modelMatrix(x, aim.y, z, yaw));
+      }
+    }
+    gl.uniform4f(P.u.uGhost, 0, 0, 0, 0);
+  }
+
+  function updateBuildBar() {
+    if (!elBuildBar) return;
+    if (!fpBuild.active || !fpBuild.type || fpBuild.open || inv.open || troopsModalOpen) {
+      elBuildBar.style.display = 'none';
+      return;
+    }
+    const cfg = RR.BUILDINGS_CATALOG[fpBuild.type];
+    const meta = FP_BUILD_BY_TYPE[fpBuild.type];
+    const aim = fpBuild.aim;
+    const styleTxt = getFpBuildStyleLabel(fpBuild.type, fpBuild.dir);
+    const costTxt = [cfg.wood ? `${cfg.wood} madera` : '', cfg.gold ? `${cfg.gold} oro` : ''].filter(Boolean).join(' · ');
+    const stHtml = !aim ? '' : aim.ok
+      ? `<span style="color:#7ef2a6;font-weight:700">✓ Listo (${aim.gx},${aim.gy})</span>`
+      : `<span style="color:#ff847c;font-weight:700">✕ ${aim.reason}</span>`;
+    const rotHint = cfg.dirs > 1 ? ' · [R] Estilo/Rotar' : '';
+    elBuildBar.innerHTML = `<strong>${meta?.icon || '🔨'} ${cfg.name}${styleTxt ? ` (${styleTxt})` : ''}</strong> · ${costTxt} · ${stHtml}<div style="font-size:11px;opacity:.85;margin-top:2px">[Clic izq.] Construir${rotHint} · [B] Cambiar obra · [Clic der./Esc] Salir</div>`;
+    elBuildBar.style.display = 'block';
+  }
+
+  function selectFpBuild(type) {
+    if (!RR.BUILDINGS_CATALOG[type]) return;
+    fpBuild.type = type;
+    fpBuild.dir = 0;
+    fpBuild.active = true;
+    toggleBuildModal(false);
+    const cfg = RR.BUILDINGS_CATALOG[type];
+    showToast(`🔨 Plano activo: ${cfg.name} — apunta al suelo y haz clic para construir`);
+    updateBuildBar();
+  }
+
+  function cancelFpBuild(silent = false) {
+    if (!fpBuild.active) return;
+    fpBuild.active = false;
+    fpBuild.aim = null;
+    if (elBuildBar) elBuildBar.style.display = 'none';
+    if (!silent) showToast('Modo construcción cerrado.');
+  }
+
+  function rotateFpBuild() {
+    if (!fpBuild.active || !fpBuild.type) return;
+    const cfg = RR.BUILDINGS_CATALOG[fpBuild.type];
+    if (!cfg || cfg.dirs <= 1) { showToast(`${cfg?.name || 'Esta obra'} no tiene más estilos.`); return; }
+    fpBuild.dir = (fpBuild.dir + 1) % cfg.dirs;
+    const lbl = getFpBuildStyleLabel(fpBuild.type, fpBuild.dir);
+    showToast(`🔄 ${cfg.name}: ${lbl}`);
+    updateBuildBar();
+  }
+
+  function confirmFpBuild() {
+    if (!fpBuild.active || !fpBuild.type || !fpBuild.aim) return false;
+    const { gx, gy, ok, reason } = fpBuild.aim;
+    if (!ok) { showToast(`✕ ${reason || 'No puedes construir aquí'}`); return false; }
+    const type = fpBuild.type;
+    const placedOk = type === 'road'
+      ? RR.placeRoadTile(gx, gy)
+      : RR.placeBuilding(type, gx, gy, fpBuild.dir);
+    if (!placedOk) return false;
+    worldSig = '';
+    scanWorld();
+    placeBuildings();
+    updateChunks(12);
+    detail.x = 1e9;
+    mapColors.clear();
+    const cfg = RR.BUILDINGS_CATALOG[type];
+    const st = getFpBuildStyleLabel(type, fpBuild.dir);
+    showToast(`🔨 ¡Construido: ${cfg.name}${st ? ` (${st})` : ''}!`);
+    updateBuildBar();
+    return true;
+  }
+
+  function toggleBuildModal(force) {
+    const next = force !== undefined ? force : !fpBuild.open;
+    if (next === fpBuild.open) return;
+    fpBuild.open = next;
+    if (fpBuild.open) {
+      if (inv.open) toggleInventory(false);
+      if (troopsModalOpen) toggleTroopsModal(false);
+      document.exitPointerLock?.();
+      keys.clear();
+      player.blocking = false;
+      renderBuildModal();
+      elBuildModal.style.display = 'flex';
+    } else {
+      elBuildModal.style.display = 'none';
+    }
+    updateBuildBar();
+  }
+
+  function renderBuildModal() {
+    if (!elBuildModal) return;
+    elBuildModal.querySelector('#fp-bld-res').textContent = `Madera: ${Math.floor(state.wood)} · Oro: ${Math.floor(state.gold)}`;
+    const exitBtn = elBuildModal.querySelector('#fp-bld-cancel');
+    if (exitBtn) exitBtn.style.display = fpBuild.active ? 'inline-block' : 'none';
+    const body = elBuildModal.querySelector('#fp-bld-body');
+    body.innerHTML = FP_BUILD_GROUPS.map(grp => `
+      <div class="bld-grp">
+        <h4>${grp.title}</h4>
+        <div class="bld-grid">
+          ${grp.items.map(it => {
+            const cfg = RR.BUILDINGS_CATALOG[it.type];
+            const afford = state.wood >= cfg.wood && state.gold >= cfg.gold;
+            const sel = fpBuild.active && fpBuild.type === it.type;
+            const costs = [
+              cfg.wood ? `<span style="color:${state.wood >= cfg.wood ? '#d8e3b0' : '#ff8c84'}">${cfg.wood} mad.</span>` : '',
+              cfg.gold ? `<span style="color:${state.gold >= cfg.gold ? '#f7dc7e' : '#ff8c84'}">${cfg.gold} oro</span>` : '',
+            ].filter(Boolean).join(' · ');
+            return `<button class="bld-card${sel ? ' sel' : ''}${afford ? '' : ' lack'}" data-btype="${it.type}">
+              <span class="bld-ico">${it.icon}</span>
+              <span class="bld-txt">
+                <strong>${cfg.name}</strong>
+                <span class="bld-cost">${costs}</span>
+                <span class="bld-desc">${it.desc}</span>
+              </span>
+            </button>`;
+          }).join('')}
+        </div>
+      </div>
+    `).join('');
+    body.querySelectorAll('button[data-btype]').forEach(btn => {
+      btn.onclick = () => selectFpBuild(btn.dataset.btype);
     });
   }
 
@@ -11068,7 +11374,7 @@
   // ===========================================================================
   // INTERFAZ (HUD + HOTBAR 1-6 + INVENTARIO PIXEL-ART CON TECLA E!)
   // ===========================================================================
-  let root, elRes, elNews, elPrompt, elHelp, elMap, elTime, elPx, elInvBtn, elTroopsBtn, elHorseBtn, elHotbar, elInv, elTroops, elToast, elLoading, elStick, mapCtx;
+  let root, elRes, elNews, elPrompt, elHelp, elMap, elTime, elPx, elInvBtn, elTroopsBtn, elHorseBtn, elBuildBtn, elHotbar, elInv, elTroops, elBuildModal, elBuildBar, elToast, elLoading, elStick, mapCtx;
   let target = null, mapTimer = 0, scanTimer = 0, frameNo = 0;
 
   const CSS = `
@@ -11078,6 +11384,7 @@
     #fp-res{left:10px;top:10px;font-weight:600}
     #fp-news{left:10px;top:52px;max-width:min(430px,60vw);font-size:12px;opacity:.9}
     #fp-prompt{left:50%;top:60%;transform:translateX(-50%);white-space:nowrap;display:none}
+    #fp-build-bar{left:50%;bottom:112px;transform:translateX(-50%);text-align:center;max-width:94vw;display:none;background:rgba(16,24,30,.92);border:2px solid #f0d47c;padding:7px 14px;z-index:33}
     #fp-toast{left:50%;top:22%;transform:translateX(-50%);white-space:nowrap;display:none;background:rgba(24,36,42,.94);border:2px solid #f0d47c;font-weight:600;z-index:36}
     #fp-help{left:50%;bottom:8px;transform:translateX(-50%);font-size:11px;text-align:center;width:max-content;max-width:96vw;opacity:.9}
     #fp-cross{position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 3px #000;pointer-events:none}
@@ -11085,6 +11392,7 @@
     #fp-btns{position:absolute;right:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
     #fp-btns button,.fp-act{background:rgba(18,26,32,.88);color:#f4eedf;border:1px solid #d8b562;border-radius:8px;padding:7px 11px;font:600 13px system-ui,sans-serif;cursor:pointer}
     #fp-btns button:hover{background:rgba(46,62,72,.95)}
+    #fp-btns button.active-bld{background:#8c6322;border-color:#ffe48f;color:#fff7dc}
     .fp-act{position:absolute;right:18px;width:64px;height:64px;border-radius:50%;display:none}
     #fp-loading{left:50%;top:40%;transform:translateX(-50%)}
     #fp-stick{position:absolute;width:110px;height:110px;margin:-55px;border:2px solid rgba(255,255,255,.4);border-radius:50%;display:none;pointer-events:none}
@@ -11101,12 +11409,24 @@
     .fp-slot .sh{position:absolute;right:4px;top:2px;font-size:9px;font-weight:800;padding:0 3px;border-radius:3px}
     .fp-slot .sh.r{background:#d8a33a;color:#1b1307}
     .fp-slot .sh.l{background:#4a93d4;color:#0a1622}
-    #fp-inv,#fp-troops{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(10,15,20,.72);z-index:35;backdrop-filter:blur(2px)}
+    #fp-inv,#fp-troops,#fp-build{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(10,15,20,.72);z-index:35;backdrop-filter:blur(2px)}
     .inv-panel{width:min(760px,94vw);max-height:86vh;overflow-y:auto;background:rgba(20,28,34,.96);border:2px solid #d8b562;border-radius:12px;padding:16px 18px;box-shadow:0 18px 48px rgba(0,0,0,.65)}
     .inv-top{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid rgba(216,181,98,.35);padding-bottom:10px;margin-bottom:12px}
     .inv-top h3{margin:0;font-size:18px;color:#f7dc7e}
-    #fp-inv-res,#fp-tr-sum{font-size:13px;color:#dfd4b8;font-weight:600}
-    #fp-inv-close,#fp-tr-close{background:#7d2622;color:#fff;border:1px solid #d8b562;border-radius:7px;padding:5px 11px;font-weight:700;cursor:pointer}
+    #fp-inv-res,#fp-tr-sum,#fp-bld-res{font-size:13px;color:#dfd4b8;font-weight:600}
+    #fp-inv-close,#fp-tr-close,#fp-bld-close{background:#7d2622;color:#fff;border:1px solid #d8b562;border-radius:7px;padding:5px 11px;font-weight:700;cursor:pointer}
+    .bld-grp{margin-bottom:13px}
+    .bld-grp h4{margin:0 0 8px;font-size:13px;color:#f7dc7e;text-transform:uppercase;letter-spacing:.4px}
+    .bld-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+    .bld-card{display:flex;gap:10px;align-items:flex-start;text-align:left;background:rgba(28,39,48,.92);color:#f4eedf;border:1px solid rgba(216,181,98,.32);border-radius:9px;padding:9px 10px;cursor:pointer;transition:border-color .1s,transform .08s}
+    .bld-card:hover{border-color:#f7d572;background:rgba(42,56,66,.96);transform:translateY(-1px)}
+    .bld-card.sel{border-color:#7ef2a6;background:rgba(28,62,46,.92);box-shadow:0 0 10px rgba(126,242,166,.26)}
+    .bld-card.lack{opacity:.68}
+    .bld-ico{width:38px;height:38px;flex:0 0 38px;display:flex;align-items:center;justify-content:center;font-size:22px;background:rgba(14,20,26,.85);border:1px solid rgba(216,181,98,.35);border-radius:7px}
+    .bld-txt{display:flex;flex-direction:column;gap:2px;min-width:0}
+    .bld-txt strong{font-size:13px;color:#fff4d6}
+    .bld-cost{font-size:11px;font-weight:700}
+    .bld-desc{font-size:11px;color:#c2ccd2;line-height:1.3}
     .tr-bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
     .tr-rec{border-top:1px solid rgba(216,181,98,.3);padding-top:12px;margin-top:12px}
     .tr-rec h4{margin:0 0 8px;font-size:13px;color:#f7dc7e;text-transform:uppercase;letter-spacing:.4px}
@@ -11140,12 +11460,17 @@
     root.innerHTML = `<canvas id="fp-view"></canvas><div id="fp-cross"></div>
       <div class="fp-box" id="fp-res"></div><div class="fp-box" id="fp-news"></div>
       <div class="fp-box" id="fp-prompt"></div>
+      <div class="fp-box" id="fp-build-bar"></div>
       <div class="fp-box" id="fp-toast"></div>
       <div id="fp-hotbar"></div>
-      <div class="fp-box" id="fp-help">WASD: mover · Shift: correr/galopar · M: montar caballo · T: amarrar caballo · H: silbar · G: tropas · E: inventario · F: interactuar · Clic der./Q: escudo · 1-6: equipo · N: hora · V: mapa</div>
+      <div class="fp-box" id="fp-help">WASD: mover · Shift: correr · B: construir · R: rotar obra · M: caballo · T: amarrar · G: tropas · E: inventario · F: interactuar · 1-6: equipo · N: hora · V: mapa</div>
       <div class="fp-box" id="fp-loading">Construyendo el mundo…</div>
       <canvas id="fp-map" width="150" height="150"></canvas>
-      <div id="fp-btns"><button id="fp-horse-btn">🐎 [M]</button><button id="fp-troops-btn">🎺 [G]</button><button id="fp-inv-btn">🎒 [E]</button><button id="fp-px"></button><button id="fp-time"></button><button id="fp-exit">🗺️ Mapa</button></div>
+      <div id="fp-btns"><button id="fp-build-btn">🔨 [B]</button><button id="fp-horse-btn">🐎 [M]</button><button id="fp-troops-btn">🎺 [G]</button><button id="fp-inv-btn">🎒 [E]</button><button id="fp-px"></button><button id="fp-time"></button><button id="fp-exit">🗺️ Mapa</button></div>
+      <div id="fp-build"><div class="inv-panel">
+        <div class="inv-top"><h3>🔨 Construir en Primera Persona</h3><span id="fp-bld-res"></span><div style="display:flex;gap:6px"><button class="inv-btn" id="fp-bld-cancel" style="display:none">Salir modo obra</button><button id="fp-bld-close">✕ Cerrar [B]</button></div></div>
+        <div id="fp-bld-body"></div>
+      </div></div>
       <div id="fp-inv"><div class="inv-panel">
         <div class="inv-top"><h3>🎒 Inventario del Caballero</h3><span id="fp-inv-res"></span><button id="fp-inv-close">✕ Cerrar [E]</button></div>
         <div id="fp-inv-eq"></div>
@@ -11177,8 +11502,8 @@
     elRes = root.querySelector('#fp-res'); elNews = root.querySelector('#fp-news'); elPrompt = root.querySelector('#fp-prompt');
     elHelp = root.querySelector('#fp-help'); elMap = root.querySelector('#fp-map'); elTime = root.querySelector('#fp-time');
     elPx = root.querySelector('#fp-px'); elInvBtn = root.querySelector('#fp-inv-btn');
-    elTroopsBtn = root.querySelector('#fp-troops-btn'); elHorseBtn = root.querySelector('#fp-horse-btn');
-    elHotbar = root.querySelector('#fp-hotbar'); elInv = root.querySelector('#fp-inv'); elTroops = root.querySelector('#fp-troops'); elToast = root.querySelector('#fp-toast');
+    elTroopsBtn = root.querySelector('#fp-troops-btn'); elHorseBtn = root.querySelector('#fp-horse-btn'); elBuildBtn = root.querySelector('#fp-build-btn');
+    elHotbar = root.querySelector('#fp-hotbar'); elInv = root.querySelector('#fp-inv'); elTroops = root.querySelector('#fp-troops'); elBuildModal = root.querySelector('#fp-build'); elBuildBar = root.querySelector('#fp-build-bar'); elToast = root.querySelector('#fp-toast');
     elLoading = root.querySelector('#fp-loading'); elStick = root.querySelector('#fp-stick');
     mapCtx = elMap.getContext('2d');
     elPx.textContent = PX_MODES[pxModeIdx].label;
@@ -11186,6 +11511,10 @@
     elInvBtn.onclick = () => toggleInventory();
     elTroopsBtn.onclick = () => toggleTroopsModal();
     elHorseBtn.onclick = () => toggleMountHorse();
+    elBuildBtn.onclick = () => toggleBuildModal();
+    elBuildModal.querySelector('#fp-bld-close').onclick = () => toggleBuildModal(false);
+    elBuildModal.querySelector('#fp-bld-cancel').onclick = () => { cancelFpBuild(); toggleBuildModal(false); };
+    elBuildModal.addEventListener('click', (e) => { if (e.target === elBuildModal) toggleBuildModal(false); });
     elInv.querySelector('#fp-inv-close').onclick = () => toggleInventory(false);
     elInv.addEventListener('click', (e) => { if (e.target === elInv) toggleInventory(false); });
     elTroops.querySelector('#fp-tr-close').onclick = () => toggleTroopsModal(false);
@@ -11207,7 +11536,7 @@
     elTime.textContent = curEnv.label;
     elTime.onclick = cycleTime;
     root.querySelector('#fp-exit').onclick = exit;
-    root.querySelector('#fp-use').onclick = () => { if (target?.open && !inv.right) interact(); else useRightHand(); };
+    root.querySelector('#fp-use').onclick = () => { if (fpBuild.active) confirmFpBuild(); else if (target?.open && !inv.right) interact(); else useRightHand(); };
     root.querySelector('#fp-jump').onclick = jump;
     renderHotbar();
 
@@ -11215,9 +11544,13 @@
     const fingers = new Map();
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('pointerdown', (e) => {
-      if (inv.open || troopsModalOpen) return;
+      if (inv.open || troopsModalOpen || fpBuild.open) return;
       if (e.pointerType === 'mouse') {
-        if (e.button === 2) { player.blocking = true; return; }
+        if (e.button === 2) {
+          if (fpBuild.active) { cancelFpBuild(); return; }
+          player.blocking = true;
+          return;
+        }
         if (document.pointerLockElement !== canvas) canvas.requestPointerLock?.()?.catch?.(() => {});
         else useRightHand();
       }
@@ -11246,35 +11579,41 @@
     canvas.addEventListener('pointercancel', up);
     window.addEventListener('mouseup', (e) => { if (e.button === 2) player.blocking = false; });
     canvas.addEventListener('wheel', (e) => {
-      if (!api.active || inv.open || troopsModalOpen) return;
+      if (!api.active || inv.open || troopsModalOpen || fpBuild.open) return;
       const dir = Math.sign(e.deltaY);
       if (!dir) return;
+      if (fpBuild.active) { rotateFpBuild(); return; }
       const idx = Math.max(0, HOTBAR_IDS.indexOf(inv.right));
       const next = HOTBAR_IDS[(idx + dir + HOTBAR_IDS.length) % HOTBAR_IDS.length];
       equipItem(next);
     }, { passive: true });
-    document.addEventListener('mousemove', (e) => { if (api.active && !inv.open && !troopsModalOpen && document.pointerLockElement === canvas) look(e.movementX, e.movementY); });
+    document.addEventListener('mousemove', (e) => { if (api.active && !inv.open && !troopsModalOpen && !fpBuild.open && document.pointerLockElement === canvas) look(e.movementX, e.movementY); });
 
     window.addEventListener('keydown', (e) => {
       if (!api.active) return;
       const k = e.key.toLowerCase();
-      if (k === 'v' && !e.repeat && !e.defaultPrevented && !inv.open && !troopsModalOpen) return exit();
+      if (k === 'v' && !e.repeat && !e.defaultPrevented && !inv.open && !troopsModalOpen && !fpBuild.open) return exit();
       if (k === 'escape') {
-        if (inv.open) toggleInventory(false);
+        if (fpBuild.open) toggleBuildModal(false);
+        else if (inv.open) toggleInventory(false);
         else if (troopsModalOpen) toggleTroopsModal(false);
+        else if (fpBuild.active) cancelFpBuild();
         else if (state.selectedBuildingId || state.selectedRebelId) RR.closeModals();
         else if (document.pointerLockElement !== canvas) exit();
         return;
       }
-      if (k === 'e' && !e.repeat) { if (troopsModalOpen) toggleTroopsModal(false); toggleInventory(); e.preventDefault(); return; }
-      if (k === 'g' && !e.repeat) { toggleTroopsModal(); e.preventDefault(); return; }
-      if (inv.open || troopsModalOpen) return;
+      if (k === 'b' && !e.repeat) { toggleBuildModal(); e.preventDefault(); return; }
+      if (k === 'e' && !e.repeat) { if (troopsModalOpen) toggleTroopsModal(false); if (fpBuild.open) toggleBuildModal(false); toggleInventory(); e.preventDefault(); return; }
+      if (k === 'g' && !e.repeat) { if (fpBuild.open) toggleBuildModal(false); toggleTroopsModal(); e.preventDefault(); return; }
+      if (inv.open || troopsModalOpen || fpBuild.open) return;
+      if (k === 'r' && !e.repeat && fpBuild.active) { rotateFpBuild(); e.preventDefault(); return; }
+      if (k === 'enter' && !e.repeat && fpBuild.active) { confirmFpBuild(); e.preventDefault(); return; }
       if (k === 'm' && !e.repeat) toggleMountHorse();
       if (k === 't' && !e.repeat) tieHorseHere();
       if (k === 'h' && !e.repeat) whistleHorse();
       if (k === 'f' && !e.repeat) interact();
       if (k === 'q') player.blocking = true;
-      if (k >= '1' && k <= '6' && !e.repeat) equipItem(HOTBAR_IDS[Number(k) - 1]);
+      if (k >= '1' && k <= '6' && !e.repeat) { if (fpBuild.active) cancelFpBuild(true); equipItem(HOTBAR_IDS[Number(k) - 1]); }
       if (k === 'p' && !e.repeat) cyclePxMode();
       if (k === 'n' && !e.repeat) cycleTime();
       if (k === ' ') { jump(); e.preventDefault(); }
@@ -11359,7 +11698,7 @@
       };
     });
     target = best ? best() : null;
-    elPrompt.style.display = (target && !inv.open && !troopsModalOpen) ? 'block' : 'none';
+    elPrompt.style.display = (target && !inv.open && !troopsModalOpen && !fpBuild.open && !fpBuild.active) ? 'block' : 'none';
     if (target) elPrompt.textContent = target.open ? `${touch ? '✋' : '[F]'} ${target.text}` : target.text;
   }
 
@@ -11517,6 +11856,7 @@
     gl.uniform3fv(P.u.uSkyAmb, env.sky); gl.uniform3fv(P.u.uGndAmb, env.gnd); gl.uniform3fv(P.u.uFog, env.fog);
     gl.uniform1f(P.u.uFogDen, fogDen); gl.uniform1f(P.u.uNight, env.night);
     gl.uniform3fv(P.u.uLights, lights);
+    gl.uniform4f(P.u.uGhost, 0, 0, 0, 0);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, texArray);
 
@@ -11526,6 +11866,7 @@
     draw(detail.mesh, identity);
     for (const p of placed) if (visible([p.x, p.y + 5, p.z], 18)) draw(p.model.mesh, modelMatrix(p.x, p.y, p.z, p.yaw));
     drawActors(t);
+    drawBuildGhost(cam, t);
 
     const W = progs.water;
     gl.useProgram(W.p);
@@ -11570,17 +11911,22 @@
     }
 
     findTarget();
+    updateBuildBar();
     mapTimer -= dt;
     if (mapTimer <= 0) {
       mapTimer = 0.25;
       drawMinimap();
       if (elTime) elTime.textContent = curEnv.label;
+      if (elBuildBtn) {
+        elBuildBtn.textContent = fpBuild.active ? '🔨 Obra ✓ [B]' : '🔨 [B]';
+        elBuildBtn.classList.toggle('active-bld', fpBuild.active);
+      }
       if (elHorseBtn) elHorseBtn.textContent = fpHorse.mounted ? '🐎 Bajar [M]' : fpHorse.tied ? '⛓️ Amarrado' : '🐎 [M]';
       if (elTroopsBtn) {
         const fc = state.armies.filter(a => a.owner === 'player' && followingArmies.has(a.id)).reduce((s, a) => s + a.units.infantry + a.units.archers + a.units.cavalry + a.units.siege, 0);
         elTroopsBtn.textContent = fc > 0 ? `🎺 ${fc} [G]` : '🎺 [G]';
       }
-      elRes.textContent = `👑 Año ${state.turn} · 🌾 ${Math.floor(state.food)} · 🪵 ${Math.floor(state.wood)} · 🪙 ${Math.floor(state.gold)} · 👥 ${state.citizens.length}${state.speed === 0 ? ' · ⏸' : ''}`;
+      elRes.textContent = `👑 Año ${state.turn} · 🌾 ${Math.floor(state.food)} · 🌲 ${Math.floor(state.wood)} · 💰 ${Math.floor(state.gold)} · 👥 ${state.citizens.length}${state.speed === 0 ? ' · ⏸' : ''}`;
       const news = document.getElementById('nt-msg')?.textContent || '';
       elNews.textContent = news; elNews.style.display = news ? 'block' : 'none';
     }
@@ -11626,6 +11972,8 @@
     api.active = false;
     toggleInventory(false);
     toggleTroopsModal(false);
+    toggleBuildModal(false);
+    cancelFpBuild(true);
     player.blocking = false;
     document.exitPointerLock?.();
     keys.clear();
@@ -11635,8 +11983,9 @@
   }
 
   const api = window.PrimeraPersona = {
-    active: false, enter, exit, frame, player, inv, fpHorse, followingArmies,
-    toggleInventory, toggleTroopsModal, equipItem, mountHorse, dismountHorse, tieHorseHere, whistleHorse, toggleArmyFollow,
+    active: false, enter, exit, frame, player, inv, fpHorse, followingArmies, fpBuild,
+    toggleInventory, toggleTroopsModal, toggleBuildModal, selectFpBuild, cancelFpBuild, rotateFpBuild, confirmFpBuild,
+    equipItem, mountHorse, dismountHorse, tieHorseHere, whistleHorse, toggleArmyFollow,
   };
   document.getElementById('btn-fp').onclick = (e) => { e.currentTarget.blur(); enter(); };
 })();
