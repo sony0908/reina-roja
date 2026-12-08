@@ -757,6 +757,11 @@
         <span class="d-ico"><svg class="px-ico" viewBox="0 0 16 16"><use href="#ico-gold"/></svg></span>
         <span class="d-txt">Tesoro</span>
       </button>
+      <button class="dock-btn" data-panel="budget" title="Presupuesto automático para granjas, aserraderos, herreros y ejército">
+        <span class="d-ico">📊</span>
+        <span class="d-txt">Presup.</span>
+        <span class="d-badge" id="badge-budget">0</span>
+      </button>
     </div>
     <div class="dock-group war">
       <div class="dock-lbl">Guerra</div>
@@ -2155,6 +2160,9 @@
         netFood: 0, netWood: 0, netGold: 0,
         taxLevel: 1,         // 0=Bajos, 1=Medios, 2=Altos
         spyBudgetPct: 10,    // 0..30% del oro dedicado a espionaje
+        budget: { farm: 2, sawmill: 1, smithy: 1, defense: 0, troops: 1, cavalry: 0, siege: 0 }, // 0..10 por sector
+        budgetProg: { farm: 0, sawmill: 0, smithy: 0, defense: 0, troops: 0, cavalry: 0, siege: 0 },
+        budgetBuilt: { farm: 0, sawmill: 0, smithy: 0, defense: 0, troops: 0, cavalry: 0, siege: 0 },
         spiesReady: 0,
         spiesTraining: [],   // { ticksLeft }
         playerCastle: null,  // { gx, gy, h, styleId }
@@ -3051,8 +3059,136 @@
       }
 
       // =========================================================================
-      // 6. BUCLE DE SIMULACIÓN ECONÓMICA + EVOLUCIÓN REINA ROJA (CADA TICK)
+      // 6. BUCLE DE SIMULACIÓN ECONÓMICA, PRESUPUESTO AUTÓNOMO + EVOLUCIÓN REINA ROJA
       // =========================================================================
+      const BUDGET_SECTORS = [
+        { id: 'farm',    icon: '🌾', name: 'Granjas',              cat: 'eco', goldPerLvl: 0.9, woodCost: 8,  foodCost: 0, baseSpd: 8,  perLvl: 5.8, bar: 'green', desc: 'Coloca granjas solas en praderas fértiles.' },
+        { id: 'sawmill', icon: '🌲', name: 'Aserraderos',          cat: 'eco', goldPerLvl: 0.9, woodCost: 6,  foodCost: 0, baseSpd: 8,  perLvl: 5.8, bar: '',      desc: 'Coloca aserraderos junto a bosques cercanos.' },
+        { id: 'smithy',  icon: '⚒️', name: 'Herreros y Mercados',  cat: 'eco', goldPerLvl: 1.2, woodCost: 10, foodCost: 0, baseSpd: 7,  perLvl: 5.2, bar: 'sky',   desc: 'Construye herrerías y mercados en tus calles.' },
+        { id: 'defense', icon: '🏰', name: 'Cuarteles y Defensas', cat: 'war', goldPerLvl: 1.4, woodCost: 12, foodCost: 0, baseSpd: 6,  perLvl: 4.8, bar: 'red',   desc: 'Levanta cuarteles, torres vigía y carpas.' },
+        { id: 'troops',  icon: '🛡️', name: 'Infantería y Arqueros',cat: 'war', goldPerLvl: 1.3, woodCost: 0,  foodCost: 5, baseSpd: 10, perLvl: 6.5, bar: 'red',   desc: 'Recluta infantería y arqueros automáticamente.' },
+        { id: 'cavalry', icon: '🐎', name: 'Caballería Real',      cat: 'war', goldPerLvl: 1.8, woodCost: 0,  foodCost: 6, baseSpd: 7,  perLvl: 5.2, bar: '',      desc: 'Entrena caballería para tus legiones.' },
+        { id: 'siege',   icon: '☄️', name: 'Asedio y Catapultas',  cat: 'war', goldPerLvl: 2.0, woodCost: 10, foodCost: 0, baseSpd: 6,  perLvl: 4.6, bar: 'red',   desc: 'Construye catapultas de campaña y defensa.' },
+      ];
+
+      function getBudgetGoldCost() {
+        let sum = 0;
+        for (const s of BUDGET_SECTORS) sum += (state.budget[s.id] || 0) * s.goldPerLvl;
+        return +sum.toFixed(1);
+      }
+
+      // Colocación orgánica inteligente para edificios financiados por el Presupuesto Real (igual que las casas automáticas!)
+      function autoPlaceBudgetBuilding(type, forcedDir = null, preferForest = false, ringMin = 4.5, ringMax = 15.5) {
+        const castles = getPlayerCastles();
+        if (!castles.length) return false;
+        const castle = castles[Math.floor(Math.random() * castles.length)];
+        const cfg = BUILDINGS_CATALOG[type];
+        if (!cfg) return false;
+        let best = null, bestScore = -Infinity;
+        for (let attempt = 0; attempt < 72; attempt++) {
+          const ang = Math.random() * Math.PI * 2;
+          const dist = ringMin + Math.random() * (ringMax - ringMin);
+          const gx = Math.round(castle.gx + Math.cos(ang) * dist);
+          const gy = Math.round(castle.gy + Math.sin(ang) * dist);
+          const s = sampleTerrain(gx + 0.5, gy + 0.5);
+          if (s.isWater || s.h > cfg.maxH) continue;
+          if (isCellOccupied(gx, gy, type)) continue;
+          if (state.roads.has(roadKey(gx, gy))) continue;
+          let score = 0;
+          if (type === 'farm') score += (s.h < 9 ? 4 : -2) + (1 - s.forestMask) * 3 - Math.abs(dist - 8) * 0.25;
+          else if (preferForest) score += s.forestMask * 6 - Math.abs(dist - 9) * 0.2;
+          else if (type === 'market' || type === 'house') score += (hasRoadNear(gx, gy) ? 6 : 0) - dist * 0.35;
+          else score += -Math.abs(dist - 10) * 0.3;
+          if (score > bestScore) { bestScore = score; best = { gx, gy, h: s.h }; }
+        }
+        if (!best) return false;
+        const dir = forcedDir !== null ? forcedDir : (cfg.dirs > 1 ? Math.floor(Math.random() * cfg.dirs) : 0);
+        const b = {
+          id: state.nextId++, owner: 'player', type,
+          gx: best.gx, gy: best.gy, h: best.h, facId: 'royal', dir, organic: true, anim: 1.0,
+        };
+        state.buildings.push(b);
+        clearRoadsUnderBuilding(type, best.gx, best.gy);
+        if (type !== 'wall' && type !== 'bridge') connectRoadToNetwork(best.gx, best.gy, 'player', 'royal');
+        state.playerProfile.eco += cfg.axis.eco * 0.5;
+        state.playerProfile.mil += cfg.axis.mil * 0.5;
+        state.playerProfile.def += cfg.axis.def * 0.5;
+        state.playerProfile.exp += cfg.axis.exp * 0.5;
+        autoAssignJobs();
+        markTerritoryDirty();
+        return b;
+      }
+
+      function autoRecruitBudgetUnit(unitKey) {
+        const castles = getPlayerCastles();
+        if (!castles.length) return false;
+        const pArmies = state.armies.filter(a => a.owner === 'player' && !a.inCampId);
+        // Suma a una legión existente con espacio (< 28 tropas), o funda una nueva junto a un castillo!
+        let target = pArmies.find(a => armyTotalUnits(a) < 28);
+        if (!target) {
+          const c = castles[Math.floor(Math.random() * castles.length)];
+          const sx = c.gx + 2.2 + (Math.random() - 0.5) * 2.5, sy = c.gy + 2.0 + (Math.random() - 0.5) * 2.5;
+          target = createArmy('player', 'royal', sx, sy, { infantry: 0, archers: 0, cavalry: 0, siege: 0 }, ARMY_NAMES[state.armies.length % ARMY_NAMES.length], 'line');
+        }
+        target.units[unitKey] = (target.units[unitKey] || 0) + 1;
+        state.playerProfile.mil += unitKey === 'siege' ? 8 : unitKey === 'cavalry' ? 6 : 4;
+        return target;
+      }
+
+      function processKingdomBudgets() {
+        for (const sec of BUDGET_SECTORS) {
+          const lvl = state.budget[sec.id] || 0;
+          if (lvl <= 0) continue;
+          const goldTick = lvl * sec.goldPerLvl;
+          if (state.gold < goldTick * 0.6) continue; // Espera a tener oro suficiente sin dejar el tesoro en negativo
+          const gain = sec.baseSpd + lvl * sec.perLvl;
+          state.budgetProg[sec.id] = clamp((state.budgetProg[sec.id] || 0) + gain, 0, 100);
+          if (state.budgetProg[sec.id] < 100) continue;
+          // Verificar pequeños insumos de madera/comida al completar la obra/reclutamiento
+          if (state.wood < sec.woodCost || state.food < sec.foodCost) continue;
+
+          let doneMsg = null;
+          const cnt = state.budgetBuilt[sec.id] || 0;
+          if (sec.id === 'farm') {
+            if (autoPlaceBudgetBuilding('farm', 0, false, 4.5, 16)) doneMsg = '🌾 Presupuesto Real: se fundó una nueva Granja orgánica.';
+          } else if (sec.id === 'sawmill') {
+            if (autoPlaceBudgetBuilding('sawmill', 0, true, 5.0, 17)) doneMsg = '🌲 Presupuesto Real: se levantó un nuevo Aserradero junto al bosque.';
+          } else if (sec.id === 'smithy') {
+            if (cnt % 2 === 0) {
+              if (autoPlaceBudgetBuilding('house', 5, false, 3.0, 11.5)) doneMsg = '⚒️ Presupuesto Real: se abrió una nueva Herrería con forja en tu ciudad.';
+            } else {
+              if (autoPlaceBudgetBuilding('market', 0, false, 3.5, 12.5)) doneMsg = '🏪 Presupuesto Real: se inauguró un nuevo Mercado comercial.';
+            }
+          } else if (sec.id === 'defense') {
+            const pick = ['barracks', 'watchtower', 'war_camp'][cnt % 3];
+            const b = autoPlaceBudgetBuilding(pick, 0, false, 5.5, 16);
+            if (b) doneMsg = `🏰 Presupuesto Real: se construyó ${BUILDINGS_CATALOG[pick].name} en el perímetro.`;
+          } else if (sec.id === 'troops') {
+            const uk = cnt % 3 === 2 ? 'archers' : 'infantry';
+            const a = autoRecruitBudgetUnit(uk);
+            if (a) doneMsg = `🛡️ Presupuesto Real: +1 ${UNIT_TYPES[uk].name} se unió a "${a.name}".`;
+          } else if (sec.id === 'cavalry') {
+            const a = autoRecruitBudgetUnit('cavalry');
+            if (a) doneMsg = `🐎 Presupuesto Real: +1 Caballería se unió a "${a.name}".`;
+          } else if (sec.id === 'siege') {
+            if (cnt % 2 === 0) {
+              const a = autoRecruitBudgetUnit('siege');
+              if (a) doneMsg = `☄️ Presupuesto Real: +1 Catapulta de Asedio se unió a "${a.name}".`;
+            } else {
+              if (autoPlaceBudgetBuilding('catapult', null, false, 6.0, 15)) doneMsg = '☄️ Presupuesto Real: se instaló una Catapulta defensiva junto al castillo.';
+            }
+          }
+
+          if (doneMsg) {
+            state.wood = Math.max(0, state.wood - sec.woodCost);
+            state.food = Math.max(0, state.food - sec.foodCost);
+            state.budgetProg[sec.id] = 0;
+            state.budgetBuilt[sec.id] = cnt + 1;
+            logEvent(doneMsg, 'good');
+          }
+        }
+      }
+
       function getEconomyBreakdown() {
         const taxRate = state.taxLevel === 0 ? 0.5 : state.taxLevel === 1 ? 1.5 : 3.2;
         const taxGold = +(state.citizens.length * taxRate).toFixed(1);
@@ -3067,7 +3203,7 @@
         const woodBase = 2, woodJobs = +(sawmillWorkers * 2.4).toFixed(1);
         const goldBase = 3 * castleCount, marketGold = +(marketWorkers * 3.2).toFixed(1);
         const playerHouses = state.buildings.filter(b => b.owner === 'player' && isBuildingActive(b) && b.type === 'house');
-        const houseGold = +(playerHouses.reduce((s, h) => s + (h.dir === 3 ? 0.8 : 0.25), 0)).toFixed(1);
+        const houseGold = +(playerHouses.reduce((s, h) => s + (h.dir === 3 ? 0.8 : h.dir === 5 ? 0.5 : 0.25), 0)).toFixed(1);
         let allyGold = 0, guerrillaLoss = 0;
         for (const r of state.rebels) {
           if (r.allied) allyGold += 4;
@@ -3075,11 +3211,12 @@
         }
         const grossGold = Math.max(0, goldBase + taxGold + marketGold + houseGold + allyGold - guerrillaLoss);
         const spyUpkeep = Math.round((grossGold * state.spyBudgetPct) / 100);
+        const budgetGold = getBudgetGoldCost();
         return {
           foodBase, foodJobs, foodCons, netFood: +(foodBase + foodJobs - foodCons).toFixed(1),
           woodBase, woodJobs, netWood: +(woodBase + woodJobs).toFixed(1),
-          goldBase, taxRate, taxGold, marketGold, allyGold, guerrillaLoss, spyUpkeep,
-          netGold: +(grossGold - spyUpkeep).toFixed(1),
+          goldBase, taxRate, taxGold, marketGold, allyGold, guerrillaLoss, spyUpkeep, budgetGold,
+          netGold: +(grossGold - spyUpkeep - budgetGold).toFixed(1),
           farmWorkers, sawmillWorkers, marketWorkers,
         };
       }
@@ -3288,6 +3425,9 @@
             }
           }
         }
+
+        // 2C) Presupuesto Real Autónomo: granjas, aserraderos, herreros, defensas y ejército crecen solos según tu inversión!
+        processKingdomBudgets();
 
         // 3) Entrenamiento de espías (Sección 6)
         const stillTraining = [];
@@ -4106,6 +4246,8 @@
         const pTroops = state.armies.filter(a => a.owner === 'player').reduce((s, a) => s + armyTotalUnits(a), 0);
         const badgeArm = document.getElementById('badge-armies');
         if (badgeArm) badgeArm.textContent = String(pTroops);
+        const badgeBudget = document.getElementById('badge-budget');
+        if (badgeBudget) badgeBudget.textContent = String(Object.values(state.budget || {}).filter(v => v > 0).length);
         document.getElementById('badge-spies').textContent = String(state.spiesReady);
         document.getElementById('badge-rebels').textContent = String(state.rebels.length);
         renderArmyBar();
@@ -4423,7 +4565,11 @@
           '<strong>Controles:</strong> Toca una legión → 🗺️ para trazar ruta, ✂️ para dividir, 🤝 para fusionar. Los puentes aceleran ríos y las carpas reabastecen en desiertos.',
         ],
         eco: [
-          '<strong>Tesoro:</strong> El oro proviene del Castillo, Impuestos, Mercados y Aliados. Se gasta en edificios, tropas y espías.',
+          '<strong>Tesoro:</strong> El oro proviene del Castillo, Impuestos, Mercados y Aliados. Se gasta en edificios, tropas, espías y presupuesto automático.',
+        ],
+        budget: [
+          '<strong>📊 Presupuesto Real:</strong> Asigna oro anual (0 a 10) a cada sector para que tu reino construya <strong>granjas, aserraderos, herrerías, mercados, cuarteles y tropas</strong> de forma autónoma alrededor de tus castillos.',
+          '<strong>Velocidad:</strong> Cuanto mayor sea el presupuesto de un sector, más rápido se llena su barra y más seguido brotan nuevas construcciones y refuerzos en el mapa 2D y 3D.',
         ],
         pop: [
           '<strong>👥 Pueblo:</strong> Tu población crece sola cuando mejoras las condiciones del reino: casas disponibles, comida abundante y buena felicidad (impuestos bajos/medios).',
@@ -4529,6 +4675,7 @@
               <div class="mini-bar-row"><span title="Impuestos">⚖️</span><div class="bar-track thin"><div class="bar-fill green" style="width:${Math.round(eco.taxGold/maxG*100)}%"></div></div><strong>+${eco.taxGold}</strong></div>
               <div class="mini-bar-row"><span title="Mercados">🏪</span><div class="bar-track thin"><div class="bar-fill sky" style="width:${Math.round(eco.marketGold/maxG*100)}%"></div></div><strong>+${eco.marketGold}</strong></div>
               ${eco.spyUpkeep ? `<div class="mini-bar-row"><span title="Espionaje">🕵️</span><div class="bar-track thin"><div class="bar-fill red" style="width:${Math.min(100, Math.round(eco.spyUpkeep/maxG*100))}%"></div></div><strong>-${eco.spyUpkeep}</strong></div>` : ''}
+              ${eco.budgetGold ? `<div class="mini-bar-row"><span title="Presupuesto Real">📊</span><div class="bar-track thin"><div class="bar-fill red" style="width:${Math.min(100, Math.round(eco.budgetGold/maxG*100))}%"></div></div><strong>-${eco.budgetGold}</strong></div>` : ''}
               <div class="row" style="margin-top:3px">
                 <button class="mini-btn ${state.taxLevel===0?'active':''}" data-tax="0">Bajos</button>
                 <button class="mini-btn ${state.taxLevel===1?'active':''}" data-tax="1">Medios</button>
@@ -4545,6 +4692,81 @@
           `;
           drawer.querySelector('#dr-eco-spy').onclick = trainSpy;
           drawer.querySelectorAll('[data-tax]').forEach(b => b.onclick = () => { state.taxLevel = Number(b.dataset.tax); updateHud(); renderSideDrawer(); });
+        } else if (state.activePanel === 'budget') {
+          const eco = getEconomyBreakdown();
+          const bTotal = eco.budgetGold;
+          const renderSec = (sec) => {
+            const lvl = state.budget[sec.id] || 0;
+            const prog = Math.round(state.budgetProg[sec.id] || 0);
+            const built = state.budgetBuilt[sec.id] || 0;
+            const costYr = +(lvl * sec.goldPerLvl).toFixed(1);
+            const yrs = lvl > 0 ? Math.max(1, Math.ceil(100 / (sec.baseSpd + lvl * sec.perLvl))) : 0;
+            const needsRes = lvl > 0 && prog >= 99 && (state.wood < sec.woodCost || state.food < sec.foodCost);
+            const waitGold = lvl > 0 && state.gold < costYr * 0.6;
+            const statusTxt = lvl === 0 ? 'Pausado' : waitGold ? 'Sin oro' : needsRes ? 'Falta insumo' : `~${yrs}a/obra`;
+            return `
+              <div style="display:flex;flex-direction:column;gap:4px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,0.07)">
+                <div class="row">
+                  <strong style="font-size:12px">${sec.icon} ${sec.name} ${built ? `<span class="tag ally">+${built}</span>` : ''}</strong>
+                  <span style="font-family:var(--mono);font-size:11px;color:${lvl ? '#f5d673' : 'var(--muted)'}">${lvl ? `-${costYr}${svgIco('gold')}/a` : `0${svgIco('gold')}`}</span>
+                </div>
+                <div class="row" style="gap:6px">
+                  <button class="mini-btn" data-bdec="${sec.id}">−</button>
+                  <input type="range" min="0" max="10" step="1" value="${lvl}" data-brange="${sec.id}" style="flex:1;accent-color:#d8b562;cursor:pointer">
+                  <button class="mini-btn" data-binc="${sec.id}">+</button>
+                  <strong style="font-family:var(--mono);width:20px;text-align:right;font-size:12px">${lvl}</strong>
+                </div>
+                <div class="mini-bar-row" style="grid-template-columns:64px 1fr 30px" title="${sec.desc}">
+                  <span style="font-size:10px;white-space:nowrap;color:var(--muted)">${statusTxt}</span>
+                  <div class="bar-track thin"><div class="bar-fill ${sec.bar}" style="width:${prog}%"></div></div>
+                  <strong style="font-size:10px">${prog}%</strong>
+                </div>
+              </div>
+            `;
+          };
+          drawer.innerHTML = `
+            ${drawerHeader('📊 Presupuesto Real', 'budget')}
+            <div class="box">
+              <div class="row">
+                <span>Inversión anual</span>
+                <strong style="font-family:var(--mono);color:#f5d673">-${bTotal} ${svgIco('gold')}/año</strong>
+              </div>
+              <div class="row">
+                <span class="sub">Balance de oro neto</span>
+                <strong style="font-family:var(--mono);color:${eco.netGold >= 0 ? '#98b569' : '#e0584d'}">${eco.netGold >= 0 ? '+' : ''}${eco.netGold} ${svgIco('gold')}/año</strong>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">
+                <button class="mini-btn" data-bpreset="agri">🌾 Agrícola</button>
+                <button class="mini-btn" data-bpreset="ind">⚒️ Industrial</button>
+                <button class="mini-btn" data-bpreset="mil">⚔️ Militar</button>
+                <button class="mini-btn" data-bpreset="bal">⚖️ Equilibrado</button>
+                <button class="mini-btn" data-bpreset="zero">⏸️ 0</button>
+              </div>
+            </div>
+            <div class="box">
+              <div class="row"><strong style="color:var(--accent)">🏘️ Economía y Obras</strong><span class="sub">Se construyen solas</span></div>
+              ${BUDGET_SECTORS.filter(s => s.cat === 'eco').map(renderSec).join('')}
+            </div>
+            <div class="box">
+              <div class="row"><strong style="color:#e58b84">⚔️ Ejército y Defensas</strong><span class="sub">Reclutamiento autónomo</span></div>
+              ${BUDGET_SECTORS.filter(s => s.cat === 'war').map(renderSec).join('')}
+            </div>
+          `;
+          const setLvl = (id, v) => { state.budget[id] = clamp(v, 0, 10); updateHud(); renderSideDrawer(); };
+          drawer.querySelectorAll('[data-brange]').forEach(inp => inp.oninput = () => setLvl(inp.dataset.brange, Number(inp.value)));
+          drawer.querySelectorAll('[data-binc]').forEach(b => b.onclick = () => setLvl(b.dataset.binc, (state.budget[b.dataset.binc] || 0) + 1));
+          drawer.querySelectorAll('[data-bdec]').forEach(b => b.onclick = () => setLvl(b.dataset.bdec, (state.budget[b.dataset.bdec] || 0) - 1));
+          const PRESETS = {
+            agri: { farm: 7, sawmill: 5, smithy: 2, defense: 0, troops: 1, cavalry: 0, siege: 0 },
+            ind:  { farm: 3, sawmill: 6, smithy: 7, defense: 2, troops: 1, cavalry: 0, siege: 0 },
+            mil:  { farm: 2, sawmill: 2, smithy: 1, defense: 5, troops: 7, cavalry: 5, siege: 4 },
+            bal:  { farm: 3, sawmill: 3, smithy: 3, defense: 2, troops: 3, cavalry: 1, siege: 1 },
+            zero: { farm: 0, sawmill: 0, smithy: 0, defense: 0, troops: 0, cavalry: 0, siege: 0 },
+          };
+          drawer.querySelectorAll('[data-bpreset]').forEach(b => b.onclick = () => {
+            Object.assign(state.budget, PRESETS[b.dataset.bpreset]);
+            updateHud(); renderSideDrawer();
+          });
         } else if (state.activePanel === 'pop') {
           const counts = { idle: 0, farm: 0, sawmill: 0, market: 0 };
           for (const c of state.citizens) counts[c.job] = (counts[c.job] || 0) + 1;
