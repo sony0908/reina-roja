@@ -266,6 +266,7 @@
     <button class="tab-btn active" data-cat="all">Todo el Catálogo</button>
     <button class="tab-btn" data-cat="personajes3d">🧑 Personajes 3D (1ª Persona)</button>
     <button class="tab-btn" data-cat="naturaleza3d">🌲 Árboles y Rocas 3D</button>
+    <button class="tab-btn" data-cat="castillos3d">🏰 Castillos 3D (1ª Persona)</button>
     <button class="tab-btn" data-cat="castillos">Castillos (6 Estilos)</button>
     <button class="tab-btn" data-cat="casas">Casas (6 Estilos)</button>
     <button class="tab-btn" data-cat="guerra">Guerra y Fortificación</button>
@@ -2195,6 +2196,37 @@
           title: 'Rocas Costeras Húmedas (3D)', axis: '🌊 Costa', axisClass: 'def',
           desc: 'Peñascos ribereños suavizados por el oleaje con base oscura húmeda, crestas grises secas y cantos rodados alrededor.',
         },
+        // --- CASTILLOS 3D REMODELADOS (6 ESTILOS ÚNICOS EN 1ª PERSONA) ---
+        {
+          id: 'c3d_bastion', cat: 'castillos3d', catLabel: '3D · Bastión', is3d: true, castle3d: 'bastion', wide: true, tall: true,
+          title: 'Bastión Amurallado (3D)', axis: '🏰 Imperial', axisClass: 'def',
+          desc: 'Barbacana con arco de dovelas y rastrillo, contrafuertes diagonales en murallas, torres con matacanes curvos, torrecillas colgantes (bartizans) y patio con fuente.',
+        },
+        {
+          id: 'c3d_alpine', cat: 'castillos3d', catLabel: '3D · Alpino', is3d: true, castle3d: 'alpine', wide: true, tall: true,
+          title: 'Alcázar Alpino (3D)', axis: '⛰️ Montaña', axisClass: 'def',
+          desc: 'Salón alpino en L con pisos superiores entramados en madera en voladizo, torre del reloj octogonal con aguja empinada y puente cubierto sobre la entrada.',
+        },
+        {
+          id: 'c3d_neuschwanstein', cat: 'castillos3d', catLabel: '3D · Ciudadela', is3d: true, castle3d: 'neuschwanstein', wide: true, tall: true,
+          title: 'Ciudadela del Arco (3D)', axis: '🏔️ Agujas', axisClass: '',
+          desc: 'Acrópolis escalonada con puente aéreo de piedra en arco, palacio gemelo de tejados escarpados y torre mirador esbelta de gran altura con galería circular.',
+        },
+        {
+          id: 'c3d_crown', cat: 'castillos3d', catLabel: '3D · Corona', is3d: true, castle3d: 'crown', wide: true, tall: true,
+          title: 'Palacio de la Corona (3D)', axis: '👑 Real', axisClass: 'eco',
+          desc: 'Rotonda imperial coronada por cúpula curva nervada con linterna dorada, arquería claustral en el patio, arco triunfal de entrada y torres con techos en bulbo.',
+        },
+        {
+          id: 'c3d_fairytale', cat: 'castillos3d', catLabel: '3D · Cuento', is3d: true, castle3d: 'fairytale', wide: true, tall: true,
+          title: 'Palacio de Cuento (3D)', axis: '✨ Fantasía', axisClass: 'spy',
+          desc: 'Torreón de piedra clara con rosetón gótico luminoso, balcón real, múltiples agujas cónicas cóncavas acampanadas y 4 torrecillas colgantes con estandartes.',
+        },
+        {
+          id: 'c3d_highland', cat: 'castillos3d', catLabel: '3D · Sierra', is3d: true, castle3d: 'highland', wide: true, tall: true,
+          title: 'Fortaleza de Sierra (3D)', axis: '🛡️ Inexpugnable', axisClass: 'def',
+          desc: 'Donjón monolítico escalonado de piedra oscura con contrafuertes masivos, matacanes almenados pesados, torres octogonales sin agujas y gran almenara de fuego.',
+        },
       ];
 
       // =========================================================================
@@ -3095,6 +3127,394 @@
       }
 
       // =========================================================================
+      // CASTILLOS 3D REMODELADOS (6 ARQUITECTURAS MEDIEVALES ÚNICAS CON CURVAS!)
+      // =========================================================================
+      function collectCastlePolys(style, fac, t) {
+        const quads = [];
+        const pushPoly = (pts, color, doubleSided = false) => {
+          const c = rgb3(color);
+          const a = pts[0], b = pts[1], d = pts[pts.length - 1];
+          const e1 = [b[0]-a[0], b[1]-a[1], b[2]-a[2]], e2 = [d[0]-a[0], d[1]-a[1], d[2]-a[2]];
+          const n = [e1[1]*e2[2]-e1[2]*e2[1], e1[2]*e2[0]-e1[0]*e2[2], e1[0]*e2[1]-e1[1]*e2[0]];
+          const l = Math.hypot(...n) || 1;
+          quads.push({ pts, n: [n[0]/l, n[1]/l, n[2]/l], c, doubleSided });
+        };
+        const addBox = (x, y0, z, w, h, d, color) => {
+          const x0 = x - w/2, x1 = x + w/2, z0 = z - d/2, z1 = z + d/2, y1 = y0 + h;
+          pushPoly([[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]], color);
+          pushPoly([[x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0]], color);
+          pushPoly([[x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1]], color);
+          pushPoly([[x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0]], color);
+          pushPoly([[x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[x0,y1,z0]], color);
+        };
+        const addLathe = (x, y0, z, rings, seg, color, capTop = true) => {
+          const ringPts = rings.map(([r, y]) => {
+            const arr = [];
+            for (let i = 0; i < seg; i++) {
+              const a = (i / seg) * Math.PI * 2;
+              arr.push([x + Math.cos(a) * r, y0 + y, z + Math.sin(a) * r]);
+            }
+            return arr;
+          });
+          for (let r = 0; r < rings.length - 1; r++) {
+            const A = ringPts[r], B = ringPts[r + 1];
+            for (let i = 0; i < seg; i++) {
+              const j = (i + 1) % seg;
+              pushPoly([A[i], B[i], B[j], A[j]], color);
+            }
+          }
+          if (capTop && rings[rings.length - 1][0] > 0.02) pushPoly(ringPts[rings.length - 1].slice().reverse(), color);
+        };
+        const addGable = (x, y, z, w, d, h, roofC, wallC, rotZ = false) => {
+          if (!rotZ) {
+            const x0 = x - w/2 - 0.35, x1 = x + w/2 + 0.35, z0 = z - d/2 - 0.35, z1 = z + d/2 + 0.35;
+            pushPoly([[x0,y-0.18,z1],[x1,y-0.18,z1],[x1,y+h,z],[x0,y+h,z]], roofC, true);
+            pushPoly([[x1,y-0.18,z0],[x0,y-0.18,z0],[x0,y+h,z],[x1,y+h,z]], mul3(rgb3(roofC), 0.9), true);
+            for (const xx of [x - w/2, x + w/2]) pushPoly([[xx,y,z+d/2],[xx,y,z-d/2],[xx,y+h,z]], wallC, true);
+            addBox(x, y + h - 0.08, z, w + 0.8, 0.22, 0.26, fac.trim);
+          } else {
+            const x0 = x - w/2 - 0.35, x1 = x + w/2 + 0.35, z0 = z - d/2 - 0.35, z1 = z + d/2 + 0.35;
+            pushPoly([[x1,y-0.18,z0],[x1,y-0.18,z1],[x,y+h,z1],[x,y+h,z0]], roofC, true);
+            pushPoly([[x0,y-0.18,z1],[x0,y-0.18,z0],[x,y+h,z0],[x,y+h,z1]], mul3(rgb3(roofC), 0.9), true);
+            for (const zz of [z - d/2, z + d/2]) pushPoly([[x-w/2,y,zz],[x+w/2,y,zz],[x,y+h,zz]], wallC, true);
+            addBox(x, y + h - 0.08, z, 0.26, 0.22, d + 0.8, fac.trim);
+          }
+        };
+        const addFlag = (x, y, z, len = 1.7, fh = 0.85) => {
+          addLathe(x, y, z, [[0.06, 0], [0.05, 1.8]], 6, '#3a3430');
+          const sw = Math.sin(t * 3.5 + x) * 0.25;
+          pushPoly([[x, y+1.7, z], [x+len, y+1.7-fh*0.2, z+sw], [x+len*0.8, y+1.7-fh*0.5, z+sw*0.7], [x+len, y+1.7-fh, z+sw], [x, y+1.7-fh, z]], fac.banner1, true);
+        };
+        const addBanner = (x, y, z, zOff = 0.14) => {
+          const sw = Math.sin(t * 2.8 + x) * 0.10;
+          addBox(x, y, z + zOff, 1.35, 0.14, 0.14, '#4a3120');
+          pushPoly([[x-0.55,y,z+zOff],[x+0.55,y,z+zOff],[x+0.55,y-2.1,z+zOff+sw],[x,y-2.55,z+zOff+sw*1.2],[x-0.55,y-2.1,z+zOff+sw]], fac.banner1, true);
+          pushPoly([[x,y-0.55,z+zOff+0.04],[x+0.25,y-1.0,z+zOff+0.04],[x,y-1.45,z+zOff+0.04],[x-0.25,y-1.0,z+zOff+0.04]], fac.trim, true);
+        };
+        const addWin = (x, y, z, w, h, side = 'z+') => {
+          const gCol = '#f7d572';
+          if (side === 'z+') {
+            addBox(x, y - 0.1, z + 0.04, w + 0.24, 0.12, 0.16, fac.stoneDark);
+            pushPoly([[x-w/2,y,z+0.08],[x+w/2,y,z+0.08],[x+w/2,y+h*0.72,z+0.08],[x,y+h,z+0.08],[x-w/2,y+h*0.72,z+0.08]], gCol, true);
+          } else if (side === 'x+') {
+            pushPoly([[x+0.08,y,z-w/2],[x+0.08,y,z+w/2],[x+0.08,y+h*0.72,z+w/2],[x+0.08,y+h,z],[x+0.08,y+h*0.72,z-w/2]], gCol, true);
+          } else if (side === 'x-') {
+            pushPoly([[x-0.08,y,z+w/2],[x-0.08,y,z-w/2],[x-0.08,y+h*0.72,z-w/2],[x-0.08,y+h,z],[x-0.08,y+h*0.72,z+w/2]], gCol, true);
+          }
+        };
+        // Tejado curvo esculpido (cónico acampanado, aguja de cuento cóncava, cúpula real o bulbo ogee!)
+        const addCurvedRoof = (x, y0, z, r, h, seg, roofType, colRoof) => {
+          let rings;
+          if (roofType === 'dome') {
+            rings = [[r*1.06,0],[r*1.04,h*0.24],[r*0.92,h*0.50],[r*0.66,h*0.74],[r*0.30,h*0.90],[r*0.08,h*1.0]];
+            addLathe(x, y0, z, rings, seg, colRoof);
+            addLathe(x, y0 + h*0.95, z, [[r*0.24,0],[r*0.24,h*0.22],[r*0.30,h*0.25],[0.03,h*0.58]], 8, fac.trim);
+          } else if (roofType === 'ogee') {
+            rings = [[r*1.28,0],[r*1.05,h*0.22],[r*0.98,h*0.46],[r*0.58,h*0.70],[r*0.18,h*0.88],[0.02,h*1.05]];
+            addLathe(x, y0, z, rings, seg, colRoof);
+            addLathe(x, y0 + h*0.98, z, [[0.10,0],[0.02,0.75]], 6, fac.trim);
+          } else if (roofType === 'witch') {
+            rings = [[r*1.38,-0.15],[r*0.92,h*0.20],[r*0.56,h*0.48],[r*0.28,h*0.76],[0.02,h*1.08]];
+            addLathe(x, y0, z, rings, seg, colRoof);
+            addLathe(x, y0 + h*1.02, z, [[0.08,0],[0.02,0.85]], 6, fac.trim);
+          } else {
+            rings = [[r*1.28,-0.1],[r*0.95,h*0.28],[r*0.52,h*0.65],[0.02,h*1.0]];
+            addLathe(x, y0, z, rings, seg, colRoof);
+            addLathe(x, y0 + h*0.95, z, [[0.07,0],[0.02,0.70]], 6, fac.trim);
+          }
+        };
+        // Torre medieval esculpida con zócalo ataludado, ménsulas/matacanes curvos y cubierta propia!
+        const addCorbelTower = (x, z, r, h, o = {}) => {
+          const seg = o.seg || 10;
+          const stC = o.stone || fac.stoneMid;
+          // Zócalo ataludado + fuste + ménsula acampanada superior (matacán!)
+          addLathe(x, 0, z, [
+            [r*1.22, 0.0], [r*1.04, 1.1], [r*0.98, h - 1.05], [r*1.16, h - 0.35], [r*1.18, h]
+          ], seg, stC);
+          // Moldura de contraste en la garganta de los matacanes
+          addLathe(x, h - 0.55, z, [[r*1.10, 0], [r*1.16, 0.22]], seg, fac.stoneShade, false);
+          if (o.timberTop) {
+            // Galería superior entramada alpina en voladizo
+            addLathe(x, h, z, [[r*1.24, 0], [r*1.24, 1.55]], seg, '#e8ddc4');
+            addLathe(x, h + 0.05, z, [[r*1.27, 0], [r*1.27, 0.16]], seg, '#5a3d26', false);
+            addLathe(x, h + 1.38, z, [[r*1.27, 0], [r*1.27, 0.16]], seg, '#5a3d26', false);
+            h += 1.55;
+          }
+          // Ventanas luminosas en varios pisos
+          const floors = o.floors || 2;
+          for (let f = 0; f < floors; f++) {
+            addWin(x, 2.2 + f * Math.max(1.8, (h - 3.6) / floors), z + r * 0.99, 0.42, 0.95, 'z+');
+          }
+          if (o.spire > 0) {
+            addCurvedRoof(x, h, z, r * 1.04, o.spire, seg, o.roofType || 'conical', o.roof || fac.spireMid);
+            if (o.flag) addFlag(x, h + o.spire + 0.2, z);
+          } else {
+            // Corona almenada robusta (sin aguja)
+            for (let k = 0; k < 8; k++) {
+              const a = (k / 8) * Math.PI * 2;
+              addBox(x + Math.cos(a) * r * 1.05, h, z + Math.sin(a) * r * 1.05, r * 0.46, 0.78, r * 0.46, fac.stoneHi);
+            }
+            if (o.flag) addFlag(x, h + 0.3, z);
+          }
+        };
+        // Torrecilla colgante (bartizan) volada con ménsula cónica invertida!
+        const addBartizan = (x, y, z, r, h, roofH, roofType = 'witch') => {
+          addLathe(x, y - 1.3, z, [[0.06, 0], [r*0.75, 0.7], [r*1.04, 1.3], [r*1.0, 1.3 + h], [r*1.12, 1.3 + h + 0.2]], 8, fac.stoneHi);
+          addCurvedRoof(x, y + h + 0.2, z, r * 1.05, roofH, 8, roofType, fac.spireMid);
+        };
+        // Muralla con contrafuertes diagonales, cornisa, almenas y banda heráldica
+        const addWall = (x0, z0, x1, z1, h, thick = 1.05, buttress = true) => {
+          const dx = x1 - x0, dz = z1 - z0, len = Math.hypot(dx, dz) || 1;
+          const alongX = Math.abs(dx) >= Math.abs(dz);
+          const cx = (x0 + x1) * 0.5, cz = (z0 + z1) * 0.5;
+          const w = alongX ? len : thick, d = alongX ? thick : len;
+          addBox(cx, 0, cz, w, h, d, fac.stoneMid);
+          addBox(cx, h, cz, w + 0.28, 0.24, d + 0.28, fac.stoneHi);
+          // Banda heráldica
+          addBox(cx, h * 0.72, cz, w + 0.08, 0.24, d + 0.08, fac.banner1);
+          // Almenas
+          const n = Math.max(2, Math.floor(len / 1.25));
+          for (let i = 0; i < n; i++) {
+            const u = -0.5 + (i + 0.5) / n;
+            const mx = cx + dx * u, mz = cz + dz * u;
+            if (alongX) {
+              addBox(mx, h + 0.24, cz + thick * 0.38, 0.62, 0.68, 0.30, fac.stoneMid);
+              addBox(mx, h + 0.24, cz - thick * 0.38, 0.62, 0.68, 0.30, fac.stoneMid);
+            } else {
+              addBox(cx + thick * 0.38, h + 0.24, mz, 0.30, 0.68, 0.62, fac.stoneMid);
+              addBox(cx - thick * 0.38, h + 0.24, mz, 0.30, 0.68, 0.62, fac.stoneMid);
+            }
+          }
+          // Contrafuertes ataludados exteriores
+          if (buttress && len > 4.5) {
+            for (const u of [-0.26, 0.26]) {
+              const bx = cx + dx * u, bz = cz + dz * u;
+              if (alongX) addBox(bx, 0, bz + Math.sign(cz || 1) * (thick * 0.5 + 0.24), 0.72, h * 0.78, 0.55, fac.stoneShade);
+              else addBox(bx + Math.sign(cx || 1) * (thick * 0.5 + 0.24), 0, bz, 0.55, h * 0.78, 0.72, fac.stoneShade);
+            }
+          }
+        };
+        // Portón medieval con ARCO DE DOVELAS real + rastrillo de hierro levantado + escudo!
+        const addArchGate = (x, y0, z, gw, gh, depth) => {
+          const archR = gw * 0.5, springY = y0 + gh - archR;
+          // Dovelas radiales formando un arco semicircular auténtico
+          const segs = 7;
+          for (let k = 0; k < segs; k++) {
+            const a0 = Math.PI * (k / segs), a1 = Math.PI * ((k + 1) / segs);
+            const rIn = archR, rOut = archR + 0.65;
+            const c = k % 2 ? fac.stoneHi : fac.stoneMid;
+            for (const zz of [z + depth * 0.5, z - depth * 0.5]) {
+              const p0 = [x + Math.cos(a0)*rIn, springY + Math.sin(a0)*rIn, zz];
+              const p1 = [x + Math.cos(a1)*rIn, springY + Math.sin(a1)*rIn, zz];
+              const p2 = [x + Math.cos(a1)*rOut, springY + Math.sin(a1)*rOut, zz];
+              const p3 = [x + Math.cos(a0)*rOut, springY + Math.sin(a0)*rOut, zz];
+              pushPoly([p0, p1, p2, p3], c, true);
+            }
+            // Intradós (bóveda interior del arco)
+            pushPoly([
+              [x + Math.cos(a0)*rIn, springY + Math.sin(a0)*rIn, z + depth*0.5],
+              [x + Math.cos(a1)*rIn, springY + Math.sin(a1)*rIn, z + depth*0.5],
+              [x + Math.cos(a1)*rIn, springY + Math.sin(a1)*rIn, z - depth*0.5],
+              [x + Math.cos(a0)*rIn, springY + Math.sin(a0)*rIn, z - depth*0.5],
+            ], fac.stoneDark, true);
+          }
+          // Tímpano sobre el arco + escudo dorado + púas del rastrillo
+          addBox(x, y0 + gh + 0.35, z, gw + 1.2, 1.3, depth, fac.stoneMid);
+          addBox(x, y0 + gh + 0.55, z + depth * 0.5 + 0.08, 0.85, 0.95, 0.14, fac.banner1);
+          addBox(x, y0 + gh + 0.65, z + depth * 0.5 + 0.14, 0.20, 0.68, 0.08, fac.trim);
+          addBox(x, y0 + gh + 0.95, z + depth * 0.5 + 0.14, 0.56, 0.18, 0.08, fac.trim);
+          for (let k = -3; k <= 3; k++) addBox(x + k * (gw * 0.13), springY + 0.25, z + 0.15, 0.09, 0.72, 0.09, '#2b2c30');
+        };
+        // Rosetón gótico luminoso con tracería de piedra
+        const addRoseWindow = (x, y, z, r) => {
+          const rim = [], pts = [];
+          for (let i = 0; i < 12; i++) {
+            const a = (i / 12) * Math.PI * 2;
+            rim.push([x + Math.cos(a) * r * 1.18, y + Math.sin(a) * r * 1.18, z + 0.08]);
+            pts.push([x + Math.cos(a) * r, y + Math.sin(a) * r, z + 0.14]);
+          }
+          pushPoly(rim, fac.stoneDark, true);
+          pushPoly(pts, '#f7d572', true);
+          // Tracería en cruz + anillo interior dorado
+          addBox(x, y - r, z + 0.18, 0.14, r * 2, 0.08, fac.stoneMid);
+          addBox(x, y - 0.07, z + 0.18, r * 2, 0.14, 0.08, fac.stoneMid);
+          const hub = [];
+          for (let i = 0; i < 8; i++) {
+            const a = (i / 8) * Math.PI * 2;
+            hub.push([x + Math.cos(a) * r * 0.34, y + Math.sin(a) * r * 0.34, z + 0.22]);
+          }
+          pushPoly(hub, fac.trim, true);
+        };
+
+        const H = 7.2, gate = 1.9;
+        // Plataforma de patio empedrado con zócalo
+        addBox(0, -0.5, 0, H * 2 + 0.8, 0.55, H * 2 + 0.8, fac.stoneShade);
+        // Muralla perimetral con portón arqueado central
+        const wallH = style === 'highland' ? 4.9 : style === 'fairytale' || style === 'alpine' ? 3.7 : 4.2;
+        addWall(-H, -H, H, -H, wallH, 1.05, style !== 'fairytale');
+        addWall(-H, -H, -H, H, wallH, 1.05, style !== 'fairytale');
+        addWall(H, -H, H, H, wallH, 1.05, style !== 'fairytale');
+        addWall(-H, H, -gate, H, wallH, 1.05, false);
+        addWall(gate, H, H, H, wallH, 1.05, false);
+        addArchGate(0, 0, H, gate * 2, 3.3, 1.35);
+        // Antorchas flanqueando el portón
+        for (const s of [-1, 1]) {
+          addBox(s * (gate + 0.25), 1.9, H + 0.72, 0.16, 0.65, 0.16, '#4a3120');
+          addLathe(s * (gate + 0.25), 2.55, H + 0.72, [[0.24,0],[0.30,0.22],[0.06,0.68]], 6, '#ff9830');
+        }
+
+        if (style === 'bastion') {
+          // 1) BASTIÓN AMURALLADO: Barbacana con torres gemelas, matacanes, bartizans en torreón y fuente en patio
+          for (const s of [-1, 1]) {
+            addCorbelTower(s * (gate + 0.85), H + 0.3, 1.02, wallH + 2.2, { spire: 2.3, roofType: 'conical', floors: 1 });
+            addCorbelTower(s * H, H, 1.60, 7.6, { spire: 3.6, roofType: 'conical', flag: s > 0, floors: 2 });
+            addCorbelTower(s * H, -H, 1.72, 8.8, { spire: 4.1, roofType: 'conical', flag: s < 0, floors: 2 });
+            addBanner(s * 4.4, wallH - 0.15, H + 0.52);
+          }
+          // Torreón Imperial con escalinata + 2 bartizans colgantes frontales
+          addBox(0, 0, -3.2, 7.8, 8.6, 5.8, fac.stoneHi);
+          addBox(0, 4.4, -3.2, 8.15, 0.30, 6.15, fac.stoneShade);
+          addBox(0, 0, 0.15, 3.0, 0.45, 1.2, fac.stoneMid);
+          addArchGate(0, 0.45, -0.2, 2.2, 2.6, 0.4);
+          addGable(0, 8.6, -3.2, 7.8, 5.8, 3.4, fac.roofMid, fac.stoneHi);
+          for (const s of [-1, 1]) {
+            addBartizan(s * 3.9, 6.8, -0.35, 0.82, 2.4, 2.6, 'conical');
+            addWin(s * 2.1, 5.3, -0.28, 0.80, 1.35, 'z+');
+            addBanner(s * 2.5, 8.0, -0.22);
+          }
+          addWin(0, 5.3, -0.28, 0.85, 1.45, 'z+');
+          // Fuente de piedra octogonal en el patio
+          addLathe(-3.6, 0, 2.5, [[1.25,0],[1.25,0.65],[0.95,0.68]], 8, fac.stoneMid);
+          addLathe(-3.6, 0.55, 2.5, [[0.92,0],[0.92,0.08]], 8, '#3f768c');
+          addLathe(-3.6, 0.60, 2.5, [[0.24,0],[0.18,1.1],[0.45,1.35]], 8, fac.stoneHi);
+        } else if (style === 'alpine') {
+          // 2) ALCÁZAR ALPINO: Gran salón en L con pisos entramados en madera en voladizo + torre reloj octogonal + puente cubierto
+          addGable(0, wallH + 1.0, H, 5.4, 1.7, 1.7, fac.roofMid, '#e8ddc4');
+          for (const s of [-1, 1]) {
+            addCorbelTower(s * (gate + 0.8), H, 0.90, wallH + 1.5, { spire: 2.6, roofType: 'witch', floors: 1, seg: 8 });
+            addCorbelTower(s * H, H, 1.32, 7.8, { spire: 4.8, roofType: 'witch', timberTop: true, flag: s > 0, seg: 8 });
+          }
+          addCorbelTower(H, -H, 1.42, 8.8, { spire: 5.2, roofType: 'witch', timberTop: true, seg: 8 });
+          // Gran torre del reloj octogonal en la esquina trasera izquierda
+          addCorbelTower(-H + 0.5, -H + 0.5, 1.85, 11.4, { spire: 6.2, roofType: 'witch', timberTop: true, flag: true, seg: 8, floors: 3 });
+          // Salón alpino en L (base de piedra + piso superior entramado sobresaliente!)
+          addBox(0.8, 0, -3.4, 7.2, 5.2, 5.0, fac.stoneHi);
+          addBox(0.8, 5.2, -3.4, 7.7, 3.6, 5.5, '#e8ddc4');
+          addBox(0.8, 5.2, -0.60, 7.8, 0.24, 0.18, '#5a3d26');
+          addBox(0.8, 8.5, -0.60, 7.8, 0.24, 0.18, '#5a3d26');
+          for (const xx of [-2.4, -0.4, 1.6, 3.6]) addBox(xx, 5.2, -0.60, 0.22, 3.6, 0.18, '#5a3d26');
+          addGable(0.8, 8.8, -3.4, 7.7, 5.5, 4.6, fac.roofMid, '#e8ddc4');
+          // Ala perpendicular alpina
+          addBox(4.2, 0, 0.8, 3.6, 5.8, 4.6, '#e8ddc4');
+          addGable(4.2, 5.8, 0.8, 3.6, 4.6, 2.8, fac.roofMid, '#e8ddc4', true);
+          for (let k = -1; k <= 1; k++) addWin(0.8 + k * 2.1, 6.3, -0.62, 0.78, 1.25, 'z+');
+        } else if (style === 'neuschwanstein') {
+          // 3) CIUDADELA DEL ARCO: Acrópolis blanca con puente aéreo arqueado + torre mirador altísima + agujas románticas!
+          for (const s of [-1, 1]) {
+            addCorbelTower(s * (gate + 0.8), H, 0.92, wallH + 1.8, { spire: 3.2, roofType: 'witch', floors: 1 });
+            addCorbelTower(s * H, H, 1.22, 8.2, { spire: 5.4, roofType: 'witch', flag: s > 0, floors: 2 });
+            addCorbelTower(s * H, -H, 1.32, 10.6, { spire: 6.4, roofType: 'witch', flag: s < 0, floors: 3 });
+          }
+          // Palas oriental con 3 pisos de arcos luminosos y tejado empinado
+          addBox(-1.6, 0, -3.5, 7.4, 10.4, 4.8, fac.stoneHi);
+          addGable(-1.6, 10.4, -3.5, 7.4, 4.8, 4.2, fac.spireMid, fac.stoneHi);
+          for (let f = 0; f < 2; f++) for (let k = -1; k <= 1; k++) addWin(-1.6 + k * 2.1, 4.2 + f * 2.8, -1.08, 0.78, 1.4, 'z+');
+          addBartizan(-5.3, 8.2, -1.1, 0.72, 2.6, 3.6, 'witch');
+          // Torre mirador esbelta altísima conectada por PUENTE AÉREO ARQUEADO!
+          addCorbelTower(4.8, -3.5, 1.48, 13.6, { spire: 6.8, roofType: 'witch', flag: true, floors: 4, stone: fac.stoneHi });
+          // Puente aéreo en arco conectando el Palas (x=2.1) con la torre mirador (x=3.5)
+          addBox(2.8, 6.2, -3.5, 2.6, 1.4, 1.5, fac.stoneHi);
+          addGable(2.8, 7.6, -3.5, 2.6, 1.5, 1.2, fac.spireMid, fac.stoneHi);
+          addBox(2.8, 4.6, -3.5, 0.7, 1.7, 1.3, fac.stoneShade);
+        } else if (style === 'crown') {
+          // 4) PALACIO DE LA CORONA: Rotonda central con CÚPULA REAL NERVADA + torres con techos bulbo ogee + arquería!
+          for (const s of [-1, 1]) {
+            addCorbelTower(s * (gate + 0.9), H, 0.95, wallH + 1.8, { spire: 2.2, roofType: 'ogee', roof: fac.spireMid, floors: 1 });
+            addCorbelTower(s * H, H, 1.48, 7.8, { spire: 3.4, roofType: 'ogee', roof: fac.spireMid, flag: s > 0, floors: 2 });
+            addCorbelTower(s * H, -H, 1.58, 8.8, { spire: 3.8, roofType: 'ogee', roof: fac.spireMid, flag: s < 0, floors: 2 });
+            addBanner(s * 4.2, wallH - 0.1, H + 0.52);
+          }
+          // Palacio simétrico + Gran Rotonda Central con CÚPULA REAL CURVA!
+          addBox(0, 0, -3.2, 9.8, 6.6, 5.2, fac.stoneHi);
+          addBox(0, 6.6, -3.2, 10.2, 0.45, 5.6, fac.trim);
+          // Tambor circular con ventanas + cúpula real nervada + linterna dorada!
+          addLathe(0, 6.8, -3.2, [[3.35, 0], [3.35, 2.4], [3.55, 2.65]], 14, fac.stoneHi);
+          addCurvedRoof(0, 9.45, -3.2, 3.25, 4.2, 14, 'dome', fac.banner1);
+          addFlag(0, 15.8, -3.2, 1.9, 0.95);
+          // Arquería frontal del palacio
+          addArchGate(0, 0, -0.5, 2.4, 3.0, 0.55);
+          for (const s of [-1, 1]) {
+            addWin(s * 3.1, 3.8, -0.58, 0.95, 1.55, 'z+');
+            addWin(s * 1.4, 7.4, 0.15, 0.65, 1.15, 'z+');
+            addBanner(s * 3.6, 6.3, -0.50);
+          }
+        } else if (style === 'fairytale') {
+          // 5) PALACIO DE CUENTO: Piedra blanca luminosa, ROSETÓN GÓTICO, 4 bartizans colgantes y cascada de agujas cóncavas!
+          for (const s of [-1, 1]) {
+            addCorbelTower(s * (gate + 0.8), H, 0.88, wallH + 2.0, { spire: 3.6, roofType: 'witch', stone: fac.stoneHi, floors: 1 });
+            addCorbelTower(s * H, H, 1.24, 8.2, { spire: 5.8, roofType: 'witch', stone: fac.stoneHi, flag: s > 0, floors: 2 });
+            addCorbelTower(s * H, -H, 1.36, 9.6, { spire: 6.4, roofType: 'witch', stone: fac.stoneHi, flag: s < 0, floors: 2 });
+          }
+          // Torreón principal de cuento con tejado empinado, 4 bartizans colgantes y aguja central altísima!
+          addBox(0, 0, -3.0, 7.2, 9.0, 5.4, fac.stoneHi);
+          addGable(0, 9.0, -3.0, 7.2, 5.4, 3.8, fac.spireMid, fac.stoneHi);
+          addCorbelTower(0, -4.6, 1.45, 12.2, { spire: 6.8, roofType: 'witch', stone: fac.stoneHi, flag: true, floors: 3 });
+          for (const s of [-1, 1]) {
+            addBartizan(s * 3.6, 6.8, -0.35, 0.78, 2.5, 3.8, 'witch');
+            addBartizan(s * 3.6, 6.8, -5.65, 0.78, 2.5, 3.8, 'witch');
+            addWin(s * 2.1, 3.8, -0.28, 0.72, 1.35, 'z+');
+          }
+          // Balcón real + ROSETÓN GÓTICO luminoso sobre la entrada!
+          addBox(0, 4.0, 0.25, 2.6, 0.28, 1.1, fac.stoneMid);
+          addBox(0, 4.28, 0.72, 2.6, 0.65, 0.16, fac.trim);
+          addRoseWindow(0, 6.8, -0.28, 1.15);
+          addArchGate(0, 0, -0.25, 2.1, 2.8, 0.45);
+        } else {
+          // 6) FORTALEZA DE SIERRA (Highland): Monolítica, piedra oscura, cero agujas, torres octogonales almenadas y gran almenara!
+          for (const s of [-1, 1]) {
+            addCorbelTower(s * (gate + 0.9), H, 1.12, wallH + 2.2, { spire: 0, seg: 8, stone: fac.stoneShade, floors: 1 });
+            addCorbelTower(s * H, H, 1.78, 8.2, { spire: 0, seg: 8, stone: fac.stoneShade, flag: s > 0, floors: 2 });
+            addCorbelTower(s * H, -H, 1.92, 9.4, { spire: 0, seg: 8, stone: fac.stoneShade, flag: s < 0, floors: 2 });
+            addBanner(s * 4.4, wallH - 0.15, H + 0.55);
+          }
+          // Donjón escalonado masivo con contrafuertes en las 4 caras y almenara de fuego en la cima!
+          addBox(0, 0, -3.2, 8.6, 7.6, 6.4, fac.stoneShade);
+          addBox(0, 7.6, -3.2, 6.8, 4.6, 5.0, fac.stoneMid);
+          addBox(0, 12.2, -3.2, 7.3, 0.35, 5.5, fac.stoneHi);
+          // Contrafuertes gruesos del donjón
+          for (const s of [-1, 1]) {
+            addBox(s * 4.45, 0, -1.2, 0.65, 7.4, 0.95, fac.stoneDark);
+            addBox(s * 4.45, 0, -5.2, 0.65, 7.4, 0.95, fac.stoneDark);
+            addBox(s * 2.4, 0, 0.15, 0.95, 7.4, 0.65, fac.stoneDark);
+            addWin(s * 1.9, 9.2, -0.68, 0.55, 1.35, 'z+');
+            addBanner(s * 2.1, 11.8, -0.62);
+          }
+          // Almenas del donjón + GRAN ALMENARA ENCENDIDA en lo alto!
+          for (let k = -2; k <= 2; k++) {
+            addBox(k * 1.45, 12.55, -0.65, 0.72, 0.85, 0.42, fac.stoneMid);
+            addBox(k * 1.45, 12.55, -5.75, 0.72, 0.85, 0.42, fac.stoneMid);
+          }
+          addLathe(0, 12.55, -3.2, [[0.85,0],[1.05,0.85]], 8, '#38383c');
+          addLathe(0, 13.35, -3.2, [[0.82,0],[0.95,0.65],[0.20,1.95]], 7, '#ff7b1c');
+          addLathe(0, 13.65, -3.2, [[0.45,0],[0.52,0.55],[0.08,1.45]], 6, '#ffe666');
+          addFlag(2.8, 12.6, -3.2, 2.2, 1.0);
+        }
+        return quads;
+      }
+
+      function drawCastle3D(ctx, w, h, style, fac, t, yaw, pitch = 0.28) {
+        const quads = collectCastlePolys(style, fac, speedMult > 0 ? t : 0);
+        renderPolys3D(ctx, w, h, quads, {
+          targetY: 6.4,
+          camDist: 34.5,
+          fov: Math.min(w, h) * 1.38,
+          cyRatio: 0.56,
+          shRatio: 0.32,
+          yaw, pitch,
+        });
+      }
+
+      // =========================================================================
       // MOTOR DE RENDERIZADO DEL CATÁLOGO
       // =========================================================================
       let pixelZoom = 3;
@@ -3175,7 +3595,8 @@
             if (!rc.dragging && speedMult > 0) rc.yaw += dt * 0.55 * speedMult;
             ctx.imageSmoothingEnabled = false;
             drawBg(ctx, lw, lh);
-            if (item.nature3d) drawNature3D(ctx, lw, lh, item.nature3d, simTime, rc.yaw, rc.pitch);
+            if (item.castle3d) drawCastle3D(ctx, lw, lh, item.castle3d, fac, simTime, rc.yaw, rc.pitch);
+            else if (item.nature3d) drawNature3D(ctx, lw, lh, item.nature3d, simTime, rc.yaw, rc.pitch);
             else drawCharacter3D(ctx, lw, lh, item.role3d, fac, simTime, rc.yaw, rc.pitch);
             continue;
           }
