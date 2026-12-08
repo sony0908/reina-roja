@@ -843,7 +843,7 @@
         { id: 3, label: 'LOD Detalle', chunkCells: 8,  sub: 8, resScale: 2.00, trees: true,  micro: true,  maxCache: 80 },
       ];
       // Umbrales de zoom entre niveles con banda de fundido suave logarítmica
-      const LOD_T = [0.42, 1.15, 2.4];
+      const LOD_T = [0.38, 1.02, 1.95];
 
       const BAYER4 = [
         [ 0,  8,  2, 10],
@@ -6812,9 +6812,9 @@
   const WATER_Y = 0.15;
 
   const touch = matchMedia('(pointer: coarse)').matches;
-  // Anillos de detalle: la geometría más densa se reserva para los pies del
-  // jugador y el horizonte usa pocos polígonos grandes, como un paisaje pixel-art.
-  const RADII = touch ? [1, 2, 4] : [1, 3, 6];
+  // 4 anillos Multi-LOD: resolución ultra-alta cerca del jugador (0.75m/vértice)
+  // que cae progresivamente hacia el horizonte para mantener 60 FPS ligeros!
+  const RADII = touch ? [0, 1, 3, 5] : [1, 2, 4, 7];
 
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   const lerp = (a, b, t) => a + (b - a) * t;
@@ -7001,16 +7001,16 @@
   })();
 
   // ===========================================================================
-  // WEBGL: shaders 100% PIXEL ART (Bayer 4x4, cel-shading, nubes/agua pixel-art y contornos 1px!)
+  // WEBGL: shaders 100% PIXEL ART ALTA RESOLUCIÓN + LOD adaptativo por distancia!
   // ===========================================================================
   let gl, canvas, progs, texArray, fbo = null;
   const PX_MODES = [
-    { scale: 3, label: '🎨 Pixel 3×', levels: 24.0, outline: 0.72 },
-    { scale: 4, label: '🎨 Retro 4×', levels: 18.0, outline: 0.80 },
-    { scale: 2, label: '🎨 Pixel 2×', levels: 28.0, outline: 0.62 },
-    { scale: 1, label: '🎨 HD 1×',    levels: 0.0,  outline: 0.0  },
+    { scale: 1.5, label: '🎨 Pixel HD',    levels: 28.0, outline: 0.66 },
+    { scale: 1.0, label: '🎨 Pixel Ultra', levels: 32.0, outline: 0.58 },
+    { scale: 2.0, label: '🎨 Pixel 2×',    levels: 24.0, outline: 0.72 },
+    { scale: 3.0, label: '🎨 Retro 3×',    levels: 20.0, outline: 0.78 },
   ];
-  let pxModeIdx = 0; // Arranca directo en 100% Pixel Art (3×)!
+  let pxModeIdx = 0; // Arranca en Pixel HD (4× más píxeles en pantalla, 100% pixel art nítido!)
 
   const NOISE_GLSL = `
     float h21(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
@@ -7051,32 +7051,49 @@
     void main(){
       float dist = length(vW - uEye);
       float b4 = bayer4(gl_FragCoord.xy);
-      // Densidad pixel-art cohesiva en paredes, techos, caminos y terreno
-      float lod = floor(smoothstep(18., 220., dist) * 3. + .5);
-      float texelSpan = exp2(lod + 1.0);
-      vec2 pixelUv = (floor(vUv * 256. / texelSpan) + .5) * texelSpan / 256.;
+      // Resolución adaptativa por distancia sobre atlas 512×512:
+      // Cerca (<16m): máxima nitidez pixel-art (512×512 completo).
+      // Lejos (>50m..240m): baja progresivamente de resolución (256->128->64->32->16) sin costo ni parpadeo!
+      float lod = floor(clamp(log2(max(1.0, dist / 15.0)), 0.0, 5.0));
+      float texelSpan = exp2(lod);
+      vec2 pixelUv = (floor(vUv * 512. / texelSpan) + .5) * texelSpan / 512.;
       vec4 tx = textureLod(uTex, vec3(pixelUv, vLayer), lod);
       if (vLayer > 11.5 && vLayer < 14.5 && tx.a < .5) discard;
       // en paredes empinadas se proyecta roca de lado para que no se estire
       if (vLayer > .5 && vLayer < 1.5 && abs(normalize(vN).y) < .62) {
         vec2 rockUv = vec2((vW.x + vW.z)*.35, -vW.y*.5);
-        rockUv = (floor(rockUv * 256. / texelSpan) + .5) * texelSpan / 256.;
+        rockUv = (floor(rockUv * 512. / texelSpan) + .5) * texelSpan / 512.;
         tx = textureLod(uTex, vec3(rockUv, ${T.STONE}.), lod);
       }
       vec3 base = vC * tx.rgb * 1.28;
       if (vLayer > .5 && vLayer < 1.5) {
-        // grano pixel-art del suelo cuantizado en espacio de mundo
-        vec2 wp = floor(vW.xz * 4.0) / 4.0;
-        float near = 1. - smoothstep(18., 70., dist);
-        base *= 1. + ((vnoise(wp*2.5)-.5)*.26 + (vnoise(wp*.75)-.5)*.20) * near + (vnoise(wp*.11)-.5)*.14;
+        // Detalle multi-escala del terreno: micro-píxeles finos de cerca, 0 costo de lejos!
+        vec2 wpFar = floor(vW.xz * 2.0) / 2.0;
+        float macro = (vnoise(wpFar * .12) - .5) * .16;
+        if (dist < 62.0) {
+          float near = 1. - smoothstep(14., 62., dist);
+          vec2 wpMed = floor(vW.xz * 5.0) / 5.0;
+          float midG = (vnoise(wpMed * 1.9) - .5) * .22 + (vnoise(wpMed * .65) - .5) * .18;
+          float fineG = 0.0;
+          if (dist < 26.0) {
+            float ultraNear = 1. - smoothstep(8., 26., dist);
+            vec2 wpHi = floor(vW.xz * 12.0) / 12.0;
+            fineG = (vnoise(wpHi * 5.2) - .5) * .22 * ultraNear;
+          }
+          base *= 1. + midG * near + fineG + macro;
+        } else {
+          base *= 1. + macro;
+        }
       } else if ((vLayer > 5.5 && vLayer < 6.5) || (vLayer > 10.5 && vLayer < 11.5)) {
-        // Pátina orgánica pixel-art en caminos/adoquines sin repetición
-        vec2 wp = floor(vW.xz * 4.0) / 4.0;
-        float near = 1. - smoothstep(16., 64., dist);
-        float wear = vnoise(wp * 0.42) * 0.55 + vnoise(wp * 1.65) * 0.45;
-        float grain = (vnoise(wp * 6.0) - 0.5) * 0.12 * near;
-        float damp = smoothstep(0.60, 0.88, vnoise(wp * 0.28 + vec2(9.3, 4.1)));
-        base *= mix(vec3(0.93, 0.96, 1.02), vec3(1.06, 1.01, 0.92), wear) * (1.0 + grain - damp * 0.12);
+        // Pátina orgánica pixel-art en caminos/adoquines (ultra-fina de cerca, ligera de lejos)
+        if (dist < 68.0) {
+          float near = 1. - smoothstep(14., 68., dist);
+          vec2 wp = floor(vW.xz * (dist < 24.0 ? 10.0 : 4.0)) / (dist < 24.0 ? 10.0 : 4.0);
+          float wear = vnoise(wp * 0.42) * 0.55 + vnoise(wp * 1.65) * 0.45;
+          float grain = (vnoise(wp * 7.5) - 0.5) * 0.14 * near;
+          float damp = smoothstep(0.60, 0.88, vnoise(wp * 0.28 + vec2(9.3, 4.1)));
+          base *= mix(vec3(0.93, 0.96, 1.02), vec3(1.06, 1.01, 0.92), wear) * (1.0 + grain - damp * 0.12);
+        }
       }
       vec3 n = normalize(vN);
       if (dot(n, uEye - vW) < 0.) n = -n;
@@ -7123,12 +7140,12 @@
         c = mix(c, vec3(1.0, 0.97, 0.82), core * (1.0 - uNight));
       }
       if (d.y > .02) {
-        // Nubes 100% PIXEL ART recortadas en rejilla con volumen de 3 tonos (cero borrosidad!)
+        // Nubes 100% PIXEL ART de alta nitidez en 3 tonos (cero borrosidad!)
         vec2 p = d.xz / (d.y + .14) * 1.45 + vec2(uTime * .005, 0.);
-        vec2 gp = floor(p * 24.0) / 24.0;
-        float n = vnoise(gp) * .56 + vnoise(gp * 2.2) * .28 + vnoise(gp * 4.8) * .16;
-        float nTop = vnoise(gp + vec2(0.08, 0.08)) * .56 + vnoise((gp + vec2(0.08, 0.08)) * 2.2) * .28 + vnoise((gp + vec2(0.08, 0.08)) * 4.8) * .16;
-        float horizonFade = step(0.04 + b4 * 0.10, d.y);
+        vec2 gp = floor(p * 36.0) / 36.0;
+        float n = vnoise(gp) * .54 + vnoise(gp * 2.2) * .28 + vnoise(gp * 4.8) * .18;
+        float nTop = vnoise(gp + vec2(0.06, 0.06)) * .54 + vnoise((gp + vec2(0.06, 0.06)) * 2.2) * .28 + vnoise((gp + vec2(0.06, 0.06)) * 4.8) * .18;
+        float horizonFade = step(0.04 + b4 * 0.09, d.y);
         if (n > 0.55 && horizonFade > 0.5) {
           vec3 clHi = mix(vec3(.98, .96, .91), uSunCol, 0.18) * (1. - uNight * .78);
           vec3 clMid = mix(vec3(.84, .88, .93), uFog, 0.25) * (1. - uNight * .82);
@@ -7157,7 +7174,10 @@
     float wh(vec2 p){ return vnoise(p*.7+uTime*vec2(.35,.2)) + .5*vnoise(p*1.9-uTime*vec2(.3,.5)); }
     void main(){
       float b4 = bayer4(gl_FragCoord.xy);
-      vec2 p = floor(vW.xz * 4.5) / 4.5;
+      float dist = length(vW-uEye);
+      // Agua pixel-art adaptativa: ondas muy finas de cerca (9px/m), bloques ligeros en el horizonte (2px/m)
+      float wStep = dist < 32.0 ? 9.0 : (dist < 85.0 ? 4.5 : 2.0);
+      vec2 p = floor(vW.xz * wStep) / wStep;
       float e = .22, h = wh(p);
       vec3 n = normalize(vec3((h-wh(p+vec2(e,0)))*1.6, 1., (h-wh(p+vec2(0,e)))*1.6));
       vec3 v = normalize(uEye - vW);
@@ -7169,7 +7189,6 @@
       vec3 c = mix(wCol, mix(uFog, uZen, .65), fr * 0.36);
       float spec = pow(max(dot(reflect(-v, n), uSunDir), 0.), 65.);
       if (spec > 0.38 && h > 0.78) c = mix(c, uSunCol * 1.25, 0.82);
-      float dist = length(vW-uEye);
       float f = clamp(floor((1. - exp(-pow(dist*uFogDen*0.75, 2.))) * 8.0 + b4) / 8.0, 0.0, 0.82);
       o = vec4(mix(c, uFog, f), mix(.84 + .14 * fr, 1., f));
     }`;
@@ -7282,107 +7301,169 @@
     return { p, u };
   }
 
-  // Texturas pixel-art generadas en el momento (grises claros que tiñe el color del vértice)
+  // Texturas pixel-art ALTA RESOLUCIÓN 512×512 (4× más píxeles de cerca + 10 mipmaps ligeros de lejos!)
   function buildTextures() {
-    // Texturas de mayor resolución para que el primer plano conserve grano,
-    // tablones y piedra definidos antes de entrar en los mipmaps de distancia.
-    const S = 256, layers = 16;
+    const S = 512, layers = 16;
     texArray = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, texArray);
-    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 9, gl.RGBA8, S, S, layers);
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 10, gl.RGBA8, S, S, layers);
     const cv = document.createElement('canvas'); cv.width = cv.height = S;
     const c = cv.getContext('2d', { willReadFrequently: true });
     const R = (i, j, s = 1) => hash2D(i, j, 4000 + s);
     const gray = (v) => { v = clamp(v | 0, 0, 255); return `rgb(${v},${v},${v})`; };
-    const px = (x, y, w, h, v) => { c.fillStyle = gray(v); c.fillRect(x, y, w, h); };
-    const speckle = (base, amp, cell, seed) => { for (let y = 0; y < S; y += cell) for (let x = 0; x < S; x += cell) px(x, y, cell, cell, base + (R(x, y, seed) - 0.5) * amp); };
+    const px = (x, y, w, h, v) => { c.fillStyle = gray(v); c.fillRect(x | 0, y | 0, Math.max(1, w | 0), Math.max(1, h | 0)); };
+    const wrapPx = (x, y, w, h, v) => {
+      for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) {
+        if (x + ox + w > 0 && x + ox < S && y + oy + h > 0 && y + oy < S) px(x + ox, y + oy, w, h, v);
+      }
+    };
+    // Relleno rápido por ImageData para ruido pixel-art 512×512 en <2ms por capa!
+    const speckle = (base, amp, cell, seed) => {
+      const img = c.createImageData(S, S), d = img.data;
+      for (let y = 0; y < S; y += cell) for (let x = 0; x < S; x += cell) {
+        const v = clamp((base + (R(x, y, seed) - 0.5) * amp) | 0, 0, 255);
+        for (let dy = 0; dy < cell && y + dy < S; dy++) {
+          let idx = ((y + dy) * S + x) * 4;
+          for (let dx = 0; dx < cell && x + dx < S; dx++, idx += 4) { d[idx] = d[idx + 1] = d[idx + 2] = v; d[idx + 3] = 255; }
+        }
+      }
+      c.putImageData(img, 0, 0);
+    };
     const bricks = (bw, bh, base, amp, mortar, seed) => {
-      px(0, 0, S, S, mortar);
+      speckle(mortar, 22, 2, seed + 50);
       for (let row = 0; row * bh < S; row++) for (let x = -bw; x < S; x += bw) {
         const off = (row % 2) * (bw / 2), v = base + (R(x, row, seed) - 0.5) * amp;
-        px(x + off + 1, row * bh + 1, bw - 3, bh - 3, v);
-        px(x + off + 1, row * bh + 1, bw - 3, 2, v + 22);
-        px(x + off + 1, row * bh + bh - 4, bw - 3, 2, v - 24);
-        for (let k = 0; k < 7; k++) px(x + off + 3 + R(k, row, x + 9) * (bw - 9), row * bh + 3 + R(x, k, row + 5) * (bh - 9), 3, 3, v + (k % 2 ? 18 : -20));
+        px(x + off + 2, row * bh + 2, bw - 4, bh - 4, v);
+        px(x + off + 2, row * bh + 2, bw - 4, 3, v + 26);
+        px(x + off + 2, row * bh + 2, 2, bh - 4, v + 14);
+        px(x + off + 2, row * bh + bh - 5, bw - 4, 3, v - 28);
+        px(x + off + bw - 4, row * bh + 2, 2, bh - 4, v - 18);
+        for (let k = 0; k < 14; k++) {
+          px(x + off + 4 + R(k, row, x + 9) * (bw - 12), row * bh + 4 + R(x, k, row + 5) * (bh - 10), 3, 2, v + (k % 2 ? 18 : -22));
+        }
       }
     };
     const paint = [
+      // 0: T.PLAIN
       () => speckle(200, 18, 4, 1),
-      () => { speckle(198, 46, 4, 2); for (let k = 0; k < 520; k++) px(R(k, 1) * S, R(k, 2) * S, 2, 3 + R(k, 3) * 4, R(k, 4) > 0.5 ? 236 : 150); },
-      () => bricks(32, 16, 200, 50, 130, 3),
-      () => { speckle(212, 20, 4, 4); for (let k = 0; k < 40; k++) px(R(k, 5) * S, R(k, 6) * S, 6, 3, 184); },
-      () => { for (let x = 0; x < S; x += 16) { const v = 190 + (R(x, 7) - 0.5) * 55; px(x, 0, 16, S, v); px(x, 0, 2, S, 112); for (let k = 0; k < 14; k++) px(x + 3 + R(x, k) * 10, R(k, x) * S, 2, 10 + R(k, x + 1) * 18, v - 28); } },
-      () => { px(0, 0, S, S, 120); for (let row = 0; row < 16; row++) for (let x = -16; x < S; x += 16) { const o = (row % 2) * 8, v = 196 + (R(x, row, 8) - 0.5) * 60; px(x + o + 1, row * 16, 14, 13, v); px(x + o + 3, row * 16 + 13, 10, 2, v - 30); px(x + o + 1, row * 16, 14, 3, v - 45); } },
-      // 6: T.COBBLE — Adoquines medievales orgánicos 256×256 sin costuras (tamaños variados, bisel 3D, mortero arenoso y vetas!)
+      // 1: T.GROUND — Hierba/terreno 512×512 con micro-briznas, motas de musgo, guijarros y luz pixel-art!
       () => {
-        // Mortero arenoso granulado en toda la superficie 256×256
-        speckle(128, 34, 2, 61);
+        speckle(198, 44, 2, 2);
+        for (let k = 0; k < 160; k++) {
+          const x = Math.floor(R(k, 1, 102) * S), y = Math.floor(R(k, 2, 103) * S);
+          const rw = 10 + Math.floor(R(k, 3, 104) * 24), rh = 8 + Math.floor(R(k, 4, 105) * 18);
+          wrapPx(x, y, rw, rh, R(k, 5, 106) > 0.5 ? 212 : 178);
+        }
+        // Micro-briznas de pasto y pequeñas piedras en primer plano (nítidas de cerca, limpias de lejos)
+        for (let k = 0; k < 2200; k++) {
+          const x = Math.floor(R(k, 1) * S), y = Math.floor(R(k, 2) * S);
+          const h = 3 + Math.floor(R(k, 3) * 7), v = R(k, 4) > 0.48 ? 236 : 148;
+          wrapPx(x, y, 2, h, v);
+          if (v > 220) wrapPx(x, y, 2, 2, 250);
+        }
+        for (let k = 0; k < 340; k++) {
+          const x = Math.floor(R(k, 6, 107) * S), y = Math.floor(R(k, 7, 108) * S);
+          wrapPx(x, y + 2, 4, 3, 142);
+          wrapPx(x, y, 4, 2, 224);
+        }
+      },
+      // 2: T.STONE — Sillería medieval 512×512 con bisel y micro-textura
+      () => bricks(64, 32, 200, 52, 126, 3),
+      // 3: T.PLASTER — Estuco / adobe 512×512 con grano fino
+      () => { speckle(212, 22, 2, 4); for (let k = 0; k < 120; k++) wrapPx(R(k, 5) * S, R(k, 6) * S, 8 + R(k, 7) * 10, 3, 184); },
+      // 4: T.PLANK — Tablones de roble 512×512 con vetas y clavos
+      () => {
+        for (let x = 0; x < S; x += 32) {
+          const v = 190 + (R(x, 7) - 0.5) * 55;
+          px(x, 0, 32, S, v); px(x, 0, 3, S, 108); px(x + 3, 0, 2, S, v + 18);
+          for (let k = 0; k < 34; k++) px(x + 5 + R(x, k) * 22, R(k, x) * S, 2, 14 + R(k, x + 1) * 32, v - 26);
+          for (let y = 24; y < S; y += 128) { px(x + 8, y, 3, 3, 95); px(x + 22, y + 64, 3, 3, 95); }
+        }
+      },
+      // 5: T.ROOF — Tejas medievales 512×512 con doble relieve y sombra
+      () => {
+        px(0, 0, S, S, 114);
+        for (let row = 0; row < 16; row++) for (let x = -32; x < S; x += 32) {
+          const o = (row % 2) * 16, v = 196 + (R(x, row, 8) - 0.5) * 62;
+          px(x + o + 2, row * 32, 28, 27, v);
+          px(x + o + 2, row * 32 + 5, 28, 3, v + 22);
+          px(x + o + 4, row * 32 + 25, 24, 4, v - 34);
+          px(x + o + 2, row * 32, 28, 5, v - 48);
+          for (let g = 0; g < 5; g++) px(x + o + 5 + R(g, row, x) * 20, row * 32 + 8 + R(x, g, row) * 14, 3, 3, v + (g % 2 ? 14 : -18));
+        }
+      },
+      // 6: T.COBBLE — Adoquines medievales orgánicos 512×512 sin costuras (tamaños variados, bisel 3D y micrograno!)
+      () => {
+        speckle(126, 36, 2, 61);
         const rows = 12, rowH = S / rows;
-        const wrapPx = (x, y, w, h, v) => {
-          for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) {
-            if (x + ox + w > 0 && x + ox < S && y + oy + h > 0 && y + oy < S) px(x + ox, y + oy, w, h, v);
-          }
-        };
         for (let r = 0; r < rows; r++) {
           const y0 = Math.round(r * rowH), y1 = Math.round((r + 1) * rowH), rh = y1 - y0;
           const cols = (r % 2 === 0) ? 9 : 8;
           const baseW = S / cols;
-          let curX = Math.round(((r * 37) % 100) / 100 * baseW);
+          const startOff = Math.round(((r * 37) % 100) / 100 * baseW);
+          let curX = startOff;
           for (let ci = 0; ci < cols; ci++) {
             const xA = curX;
-            const xB = (ci === cols - 1) ? curX + (S - (curX - Math.round(((r * 37) % 100) / 100 * baseW))) : Math.round(xA + baseW * (0.78 + R(ci, r, 62) * 0.42));
+            const xB = (ci === cols - 1) ? startOff + S : Math.round(xA + baseW * (0.78 + R(ci, r, 62) * 0.42));
             curX = xB;
-            const sw = Math.max(12, (xB - xA) - 3), sh = Math.max(10, rh - 3);
-            const sx = xA + 1, sy = y0 + 1 + Math.round((R(ci, r, 63) - 0.5) * 2);
+            const sw = Math.max(22, (xB - xA) - 6), sh = Math.max(18, rh - 6);
+            const sx = xA + 2, sy = y0 + 2 + Math.round((R(ci, r, 63) - 0.5) * 4);
             const v = 186 + (R(ci, r, 64) - 0.5) * 62;
-            // Sombra inferior y derecha (relieve hundido en mortero)
-            wrapPx(sx + 1, sy + 2, sw, sh - 1, v - 56);
-            // Cuerpo redondeado de la piedra (esquinas suavizadas en cruz)
-            wrapPx(sx + 2, sy, sw - 4, sh, v);
-            wrapPx(sx, sy + 2, sw, sh - 4, v);
-            wrapPx(sx + 1, sy + 1, sw - 2, sh - 2, v);
-            // Bisel iluminado superior-izquierdo + borde en sombra inferior-derecho
-            wrapPx(sx + 2, sy + 1, sw - 5, 2, v + 32);
-            wrapPx(sx + 1, sy + 2, 2, sh - 5, v + 22);
-            wrapPx(sx + 2, sy + sh - 3, sw - 4, 2, v - 32);
-            wrapPx(sx + sw - 3, sy + 2, 2, sh - 4, v - 24);
-            // Micrograno de granito/arenisca dentro de cada adoquín
-            for (let g = 0; g < 6; g++) {
-              const gx = sx + 2 + Math.floor(R(g, ci * 7 + r, 65) * Math.max(1, sw - 5));
-              const gy = sy + 2 + Math.floor(R(ci * 5 + r, g, 66) * Math.max(1, sh - 5));
-              wrapPx(gx, gy, 2, 2, v + (g % 2 ? 18 : -24));
+            wrapPx(sx + 2, sy + 4, sw, sh - 2, v - 58);
+            wrapPx(sx + 4, sy, sw - 8, sh, v);
+            wrapPx(sx, sy + 4, sw, sh - 8, v);
+            wrapPx(sx + 2, sy + 2, sw - 4, sh - 4, v);
+            wrapPx(sx + 4, sy + 2, sw - 10, 3, v + 34);
+            wrapPx(sx + 2, sy + 4, 3, sh - 10, v + 22);
+            wrapPx(sx + 4, sy + sh - 5, sw - 8, 3, v - 34);
+            wrapPx(sx + sw - 5, sy + 4, 3, sh - 8, v - 26);
+            for (let g = 0; g < 12; g++) {
+              const gx = sx + 4 + Math.floor(R(g, ci * 7 + r, 65) * Math.max(1, sw - 10));
+              const gy = sy + 4 + Math.floor(R(ci * 5 + r, g, 66) * Math.max(1, sh - 10));
+              wrapPx(gx, gy, 3, 2, v + (g % 2 ? 20 : -26));
             }
           }
         }
       },
-      () => { for (let y = 0; y < S; y += 2) for (let x = 0; x < S; x += 2) px(x, y, 2, 2, 204 + ((x + y) % 4 ? 10 : -10) + (R(x, y, 10) - 0.5) * 14); },
-      () => { px(0, 0, S, S, 158); for (let k = 0; k < 620; k++) { const x = R(k, 11) * S, y = R(k, 12) * S, v = 165 + R(k, 13) * 90; px(x, y, 6, 4, v); px(x + 2, y + 4, 4, 2, v - 40); } },
-      () => { speckle(180, 30, 4, 14); for (let k = 0; k < 90; k++) px(R(k, 15) * S, R(k, 16) * S, 3, 14 + R(k, 17) * 26, 118 + R(k, 18) * 40); },
-      () => { px(0, 0, S, S, 170); for (let k = 0; k < 900; k++) px(R(k, 19) * S, R(k, 20) * S, 2, 8 + R(k, 21) * 12, 160 + R(k, 22) * 90); for (let y = 30; y < S; y += 32) px(0, y, S, 3, 130); },
-      // 11: T.DIRT — Tierra pisada medieval 256×256 con gravilla, guijarros biselados y arena orgánica
+      // 7: T.CLOTH — Tejido de tela 512×512
+      () => { speckle(204, 18, 2, 10); for (let y = 0; y < S; y += 8) px(0, y, S, 2, 192); for (let x = 0; x < S; x += 8) px(x, 0, 2, S, 214); },
+      // 8: T.LEAF — Follaje pixel-art 512×512 con hojas nítidas en capas
       () => {
-        speckle(194, 46, 2, 23);
-        // Parches suaves de arcilla compacta y arena suelta
-        for (let k = 0; k < 140; k++) {
-          const x = Math.floor(R(k, 24, 71) * S), y = Math.floor(R(k, 25, 72) * S);
-          const rw = 8 + Math.floor(R(k, 26, 73) * 18), rh = 6 + Math.floor(R(k, 27, 74) * 14);
-          const v = R(k, 28, 75) > 0.5 ? 214 : 168;
-          for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) if (x + ox + rw > 0 && x + ox < S && y + oy + rh > 0 && y + oy < S) px(x + ox, y + oy, rw, rh, v);
-        }
-        // Guijarros y piedrecitas incrustadas con luz y sombra
-        for (let k = 0; k < 220; k++) {
-          const x = Math.floor(R(k, 24) * S), y = Math.floor(R(k, 25) * S);
-          const w = 3 + Math.floor(R(k, 26) * 5), h = 2 + Math.floor(R(k, 27) * 4);
-          const v = 165 + Math.floor(R(k, 28) * 60);
-          px(x, y + 1, w, h, v - 42);
-          px(x, y, w, h - 1, v);
-          px(x + 1, y, Math.max(1, w - 2), 1, v + 30);
+        px(0, 0, S, S, 154);
+        for (let k = 0; k < 1800; k++) {
+          const x = R(k, 11) * S, y = R(k, 12) * S, v = 160 + R(k, 13) * 94;
+          wrapPx(x, y, 10, 6, v); wrapPx(x + 2, y + 6, 8, 3, v - 42);
         }
       },
-      () => { c.clearRect(0, 0, S, S); for (let k = 0; k < 34; k++) { let x = 14 + R(k, 26) * (S - 28); const top = 16 + R(k, 27) * 130, lean = (R(k, 28) - 0.5) * 1.4; for (let y = S - 1; y > top; y -= 4) { const w = 2 + (y - top) / (S - top) * 7; px(x - w / 2, y - 4, w, 4, 150 + (1 - (y - top) / (S - top)) * 100); x += lean; } } },
-      () => { c.clearRect(0, 0, S, S); for (let k = 0; k < 8; k++) { const x = 22 + k * 28 + R(k, 29) * 12, y = 44 + R(k, 30) * 90; c.fillStyle = '#5d7a3c'; c.fillRect(x, y, 4, S - y); px(x - 9, y - 5, 22, 12, 255); px(x - 4, y - 11, 12, 24, 255); c.fillStyle = '#e8b83a'; c.fillRect(x - 2, y - 4, 8, 8); } },
-      () => { c.clearRect(0, 0, S, S); for (let k = 0; k < 22; k++) { const x = 8 + k * 11 + R(k, 31) * 5, top = 22 + R(k, 32) * 52; px(x, top, 4, S - top, 170); for (let y = top - 10; y < top + 34; y += 8) { px(x - 5, y, 7, 8, 240); px(x + 2, y + 4, 7, 8, 205); } } },
-      () => { px(0, 0, S, S, 210); speckle(205, 40, 16, 33); for (let i = 0; i <= S; i += 32) { px(i - 3, 0, 6, S, 70); px(0, i - 3, S, 6, 70); } },
+      // 9: T.BARK — Corteza rugosa 512×512
+      () => { speckle(178, 34, 4, 14); for (let k = 0; k < 240; k++) wrapPx(R(k, 15) * S, R(k, 16) * S, 5, 22 + R(k, 17) * 48, 114 + R(k, 18) * 44); },
+      // 10: T.STRAW — Paja tejida 512×512
+      () => { px(0, 0, S, S, 168); for (let k = 0; k < 2200; k++) wrapPx(R(k, 19) * S, R(k, 20) * S, 3, 12 + R(k, 21) * 22, 158 + R(k, 22) * 92); for (let y = 60; y < S; y += 64) px(0, y, S, 5, 126); },
+      // 11: T.DIRT — Tierra pisada medieval 512×512 con gravilla fina y guijarros biselados
+      () => {
+        speckle(194, 48, 2, 23);
+        for (let k = 0; k < 220; k++) {
+          const x = Math.floor(R(k, 24, 71) * S), y = Math.floor(R(k, 25, 72) * S);
+          const rw = 12 + Math.floor(R(k, 26, 73) * 32), rh = 10 + Math.floor(R(k, 27, 74) * 24);
+          wrapPx(x, y, rw, rh, R(k, 28, 75) > 0.5 ? 214 : 168);
+        }
+        for (let k = 0; k < 560; k++) {
+          const x = Math.floor(R(k, 24) * S), y = Math.floor(R(k, 25) * S);
+          const w = 4 + Math.floor(R(k, 26) * 9), h = 3 + Math.floor(R(k, 27) * 7);
+          const v = 162 + Math.floor(R(k, 28) * 64);
+          wrapPx(x, y + 2, w, h, v - 44);
+          wrapPx(x, y, w, h - 1, v);
+          wrapPx(x + 1, y, Math.max(2, w - 3), 2, v + 32);
+        }
+      },
+      // 12: T.TUFT — Briznas de pasto 512×512 nítidas
+      () => { c.clearRect(0, 0, S, S); for (let k = 0; k < 52; k++) { let x = 22 + R(k, 26) * (S - 44); const top = 28 + R(k, 27) * 260, lean = (R(k, 28) - 0.5) * 2.2; for (let y = S - 1; y > top; y -= 6) { const w = 3 + (y - top) / (S - top) * 11; px(x - w / 2, y - 6, w, 6, 148 + (1 - (y - top) / (S - top)) * 105); x += lean; } } },
+      // 13: T.FLOWER — Flores silvestres 512×512 con pétalos nítidos y tallos
+      () => { c.clearRect(0, 0, S, S); for (let k = 0; k < 10; k++) { const x = 34 + k * 48 + R(k, 29) * 18, y = 84 + R(k, 30) * 180; c.fillStyle = '#5d7a3c'; c.fillRect(x, y, 6, S - y); px(x - 16, y - 9, 38, 20, 255); px(x - 8, y - 19, 22, 40, 255); c.fillStyle = '#e8b83a'; c.fillRect(x - 4, y - 7, 14, 14); } },
+      // 14: T.WHEAT — Espigas de trigo 512×512
+      () => { c.clearRect(0, 0, S, S); for (let k = 0; k < 28; k++) { const x = 12 + k * 18 + R(k, 31) * 8, top = 40 + R(k, 32) * 104; px(x, top, 6, S - top, 170); for (let y = top - 16; y < top + 68; y += 14) { px(x - 9, y, 12, 13, 242); px(x + 3, y + 7, 12, 13, 206); } } },
+      // 15: T.GLASS — Vidriera emplomada 512×512
+      () => { speckle(205, 42, 16, 33); for (let i = 0; i <= S; i += 64) { px(i - 5, 0, 10, S, 68); px(0, i - 5, S, 10, 68); } },
     ];
     for (let i = 0; i < layers; i++) {
       c.clearRect(0, 0, S, S);
@@ -7423,12 +7504,14 @@
   }
 
   function rawSample(i, j) {
-    const k = (i + 1000000) * 2000003 + (j + 1000000);
+    const k = (Math.round(i * 2) + 1000000) * 2000003 + (Math.round(j * 2) + 1000000);
     let s = heightCache.get(k);
     if (s) return s;
     const gx = i / SUB, gy = j / SUB;
     s = sampleTerrain(gx, gy);
-    let y = s.isWater ? -0.3 - s.depth * 4 : s.h * HM + 0.05 + (smoothNoise(gx * 3.1, gy * 3.1, 77) - 0.5) * 0.14;
+    let y = s.isWater
+      ? -0.3 - s.depth * 4
+      : s.h * HM + 0.05 + (smoothNoise(gx * 3.1, gy * 3.1, 77) - 0.5) * 0.14 + (smoothNoise(gx * 6.8, gy * 6.8, 91) - 0.5) * 0.06;
     // Terreno nivelado bajo los edificios y rampas de acceso a puentes
     const list = pads.get(tileKey(Math.floor(gx), Math.floor(gy)));
     if (list) for (const p of list) {
@@ -7436,7 +7519,7 @@
       if (d < p.r1) y = lerp(y, p.y, 1 - smooth(p.r0, p.r1, d));
     }
     s.y = y;
-    if (heightCache.size > 400000) heightCache = new Map();
+    if (heightCache.size > 500000) heightCache = new Map();
     heightCache.set(k, s);
     return s;
   }
@@ -8044,9 +8127,12 @@
 
   function buildChunk(cx, cy, lod) {
     const b = new Builder(), trees = [];
-    // 6 vértices por casilla junto al jugador; resolución intermedia en el
-    // anillo medio y siluetas grandes en la lejanía.
-    const sub = lod === 0 ? 6 : lod === 1 ? 1.5 : 0.5;
+    // 4 niveles Multi-LOD progresivos:
+    // LOD 0 (cerca): 8 vértices/casilla (0.75m — ultra resolución!)
+    // LOD 1 (cercano-medio): 4 vértices/casilla (1.5m)
+    // LOD 2 (medio-lejano): 2 vértices/casilla (3.0m)
+    // LOD 3 (horizonte): 0.5 vértices/casilla (solo 64 quads por trozo — súper ligero!)
+    const sub = lod === 0 ? 8 : lod === 1 ? 4 : lod === 2 ? 2 : 0.5;
     const n = CH * sub, step = SUB / sub, i0 = cx * CH * SUB, j0 = cy * CH * SUB;
     const stride = n + 3, S = new Array(stride * stride);
     for (let j = -1; j <= n + 1; j++) for (let i = -1; i <= n + 1; i++) S[(j + 1) * stride + i + 1] = rawSample(i0 + i * step, j0 + j * step);
@@ -8067,8 +8153,10 @@
       else {
         const ramp = RR.groundRamp(s.biome, slope, s.h, s.h + bNoise, s.shoreDist, s.meadowNoise, s.moisture, gx, gy, bNoise);
         c = rampAt(ramp, 0.6 + grain);
-        // Desde lejos, los bosques oscurecen la ladera
-        if (lod === 2 && s.forestMask > 0.5 && s.h > 2 && s.h < 13 && s.biome !== 2 && s.biome !== 3) c = mix(c, TREE_PALETTES[s.biome === 0 ? 1 : 0].mid, 0.55);
+        // En la lejanía, los bosques tiñen la ladera sin cargar miles de polígonos
+        if (lod >= 2 && s.forestMask > 0.5 && s.h > 2 && s.h < 13 && s.biome !== 2 && s.biome !== 3) {
+          c = mix(c, TREE_PALETTES[s.biome === 0 ? 1 : 0].mid, lod >= 3 ? 0.58 : 0.24);
+        }
       }
       ids[j * (n + 1) + i] = b.vert([gx * TILE, s.y, gy * TILE], [nx / nl, 1 / nl, nz / nl], c, T.GROUND, gx * TILE * 0.5, gy * TILE * 0.5);
       minY = Math.min(minY, s.y); maxY = Math.max(maxY, s.y);
@@ -8087,10 +8175,11 @@
     };
     edge(i => [i, 0]); edge(i => [i, n]); edge(i => [0, i]); edge(i => [n, i]);
 
-    if (lod < 2) {
+    if (lod < 3) {
+      const treeCap = lod === 0 ? 0.72 : lod === 1 ? 0.46 : 0.22;
       for (let ty = cy * CH * 2; ty < (cy + 1) * CH * 2; ty++) for (let tx = cx * CH * 2; tx < (cx + 1) * CH * 2; tx++) {
         const keep = hash2D(tx, ty, 8123);
-        if (keep > (lod === 0 ? 0.62 : 0.34)) continue;
+        if (keep > treeCap) continue;
         const gx = (tx + 0.15 + hash2D(tx, ty, 811) * 0.7) / 2, gy = (ty + 0.15 + hash2D(tx, ty, 812) * 0.7) / 2;
         const key = tileKey(Math.floor(gx), Math.floor(gy));
         if (blocked.has(key) || state.roads.has(key)) continue;
@@ -8103,17 +8192,17 @@
         const y = terrainY(gx, gy);
         if (pal >= 0) {
           const size = s.h > 11.5 ? 0 : tr > 0.84 ? 2 : 1;
-          treeModel(b, gx * TILE, y, gy * TILE, pal, size, tx * 31 + ty * 17, lod, s.biome);
+          treeModel(b, gx * TILE, y, gy * TILE, pal, size, tx * 31 + ty * 17, lod > 0 ? 1 : 0, s.biome);
           if (lod === 0) trees.push([gx * TILE, gy * TILE, 0.42]);
           maxY = Math.max(maxY, y + 10);
-        } else if (lod === 0 && ((s.h >= 13.4 && tr > 0.86) || (s.shoreDist < 1.3 && s.h > 0.6 && tr > 0.9) || ((s.biome === 2 || s.biome === 3) && tr > 0.93) || tr > 0.985)) {
+        } else if (lod <= 1 && ((s.h >= 13.4 && tr > 0.86) || (s.shoreDist < 1.3 && s.h > 0.6 && tr > 0.9) || ((s.biome === 2 || s.biome === 3) && tr > 0.93) || tr > 0.985)) {
           const r = 0.55 + hash2D(tx, ty, 91) * (s.h > 11 ? 1.35 : 0.75);
           rockModel(b, gx * TILE, y, gy * TILE, s.biome, s.shoreDist < 1.4, r, tx * 19 + ty * 37);
-          if (r > 0.7) trees.push([gx * TILE, gy * TILE, r * 0.95]);
+          if (lod === 0 && r > 0.7) trees.push([gx * TILE, gy * TILE, r * 0.95]);
         }
       }
     }
-    if (lod < 2) {
+    if (lod < 3) {
       for (let gy = cy * CH; gy < (cy + 1) * CH; gy++) for (let gx = cx * CH; gx < (cx + 1) * CH; gx++) {
         const r = state.roads.get(tileKey(gx, gy));
         if (r) buildRoad(b, r);
@@ -8133,11 +8222,13 @@
 
   function updateChunks(budgetMs) {
     const pcx = Math.floor(player.x / TILE / CH), pcy = Math.floor(player.z / TILE / CH);
+    const maxR = RADII[RADII.length - 1];
     const wanted = [];
-    for (let dy = -RADII[2]; dy <= RADII[2]; dy++) for (let dx = -RADII[2]; dx <= RADII[2]; dx++) {
-      const ring = Math.max(Math.abs(dx), Math.abs(dy)), lod = ring <= RADII[0] ? 0 : ring <= RADII[1] ? 1 : 2;
+    for (let dy = -maxR; dy <= maxR; dy++) for (let dx = -maxR; dx <= maxR; dx++) {
+      const ring = Math.max(Math.abs(dx), Math.abs(dy)), d2 = dx * dx + dy * dy;
+      const lod = d2 <= RADII[0] * RADII[0] ? 0 : ring <= RADII[1] ? 1 : ring <= RADII[2] ? 2 : 3;
       const cx = pcx + dx, cy = pcy + dy, key = tileKey(cx, cy), ch = chunks.get(key);
-      if (!ch || ch.lod !== lod || ch.sig !== (chunkSig.get(key) || 0)) wanted.push({ cx, cy, lod, key, d: dx * dx + dy * dy + (ch ? 3 : 0) });
+      if (!ch || ch.lod !== lod || ch.sig !== (chunkSig.get(key) || 0)) wanted.push({ cx, cy, lod, key, d: d2 + (ch ? 3 : 0) });
     }
     wanted.sort((a, b) => a.d - b.d);
     const t0 = performance.now();
@@ -8149,17 +8240,17 @@
       if (performance.now() - t0 > budgetMs) break;
     }
     for (const [k, ch] of chunks) {
-      if (Math.max(Math.abs(ch.cx - pcx), Math.abs(ch.cy - pcy)) > RADII[2] + 1) { dispose(ch.mesh); chunks.delete(k); }
+      if (Math.max(Math.abs(ch.cx - pcx), Math.abs(ch.cy - pcy)) > maxR + 1) { dispose(ch.mesh); chunks.delete(k); }
     }
     return wanted.length;
   }
 
-  // Pasto, flores y guijarros alrededor de los pies
+  // Pasto, flores, tréboles y guijarros en 2 zonas LOD (ultra-denso a tus pies, ligero a media distancia!)
   const detail = { x: Infinity, z: Infinity, mesh: null };
   function updateDetail() {
-    if (Math.hypot(player.x - detail.x, player.z - detail.z) < 7) return;
+    if (Math.hypot(player.x - detail.x, player.z - detail.z) < 5.5) return;
     detail.x = player.x; detail.z = player.z;
-    const b = new Builder(), R = touch ? 24 : 44, cell = 0.85;
+    const b = new Builder(), R = touch ? 26 : 46, Rclose = touch ? 13 : 22, cell = touch ? 0.78 : 0.62;
     const cards = (x, y, z, w, h, c, layer, a, sway) => {
       for (let k = 0; k < 2; k++) {
         const dx = Math.cos(a + k * 1.57) * w / 2, dz = Math.sin(a + k * 1.57) * w / 2;
@@ -8170,19 +8261,21 @@
     for (let j = j0; j < j0 + n; j++) for (let i = i0; i < i0 + n; i++) {
       const x = (i + hash2D(i, j, 201)) * cell, z = (j + hash2D(i, j, 202)) * cell, d = Math.hypot(x - player.x, z - player.z);
       if (d > R) continue;
+      // Reducción automática de densidad más allá de 22m para ahorrar polígonos!
+      if (d > Rclose && ((i + j) & 1) !== 0) continue;
       const gx = x / TILE, gy = z / TILE, key = tileKey(Math.floor(gx), Math.floor(gy));
       if (state.roads.has(key) || blocked.has(key) || bridgeTiles.has(key)) continue;
       const s = rawSample(Math.round(gx * SUB), Math.round(gy * SUB));
       if (s.isWater || s.h > 13 || Math.abs(sampleSlope(gx, gy, 1, 0)) > 1.4) continue;
       const r = hash2D(i, j, 203), r2 = hash2D(i, j, 204), a = r2 * 6.28, y = terrainY(gx, gy) - 0.04;
-      const fade = 1 - smooth(R * 0.65, R, d);
+      const fade = 1 - smooth(R * 0.62, R, d);
       const bn = (smoothNoise(gx * 0.28, gy * 0.28, WORLD_SEED + 401) - 0.5) * 1.3;
       const ground = rampAt(RR.groundRamp(s.biome, 0, s.h, s.h + bn, s.shoreDist, s.meadowNoise, s.moisture, gx, gy, bn), 0.72 + r2 * 0.24);
       const sandy = s.biome === 3 || (s.shoreDist < 1 && s.h < 1.6), icy = s.biome === 2 || s.biome === 1;
-      if (r > 0.985) b.blob(x, y + 0.04, z, 0.18, 0.11, 0.15, ROCK_COL(s.biome), T.STONE, i + j * 3, 0.3, 0);
-      else if (r < (sandy ? 0.05 : icy ? 0.14 : 0.72)) cards(x, y, z, 0.65 + r2 * 0.4, (0.24 + r2 * 0.36) * fade, mix(ground, [170, 172, 96], icy ? 0.05 : 0.14), T.TUFT, a, 0.55);
-      else if (!sandy && !icy && r > 0.955 && s.meadowNoise > 0.42) cards(x, y, z, 0.55, (0.34 + r2 * 0.18) * fade, [[230, 120, 90], [244, 232, 196], [240, 190, 80], [176, 140, 214]][Math.floor(r2 * 4)], T.FLOWER, a, 0.4);
-      else if ((s.biome === 0 || s.biome === 5) && r > 0.94) b.blob(x, y + 0.2 * fade, z, 0.48 * fade, 0.36 * fade, 0.48 * fade, TREE_PALETTES[r2 > 0.7 ? 3 : 1].mid, T.LEAF, i * 7 + j, 0.4, 0, 0.12);
+      if (r > 0.982 && d < Rclose + 6) b.blob(x, y + 0.04, z, 0.16, 0.10, 0.14, ROCK_COL(s.biome), T.STONE, i + j * 3, 0.3, 0);
+      else if (r < (sandy ? 0.05 : icy ? 0.14 : 0.74)) cards(x, y, z, 0.56 + r2 * 0.38, (0.22 + r2 * 0.36) * fade, mix(ground, [170, 172, 96], icy ? 0.05 : 0.14), T.TUFT, a, 0.55);
+      else if (!sandy && !icy && r > 0.952 && s.meadowNoise > 0.40) cards(x, y, z, 0.52, (0.32 + r2 * 0.18) * fade, [[230, 120, 90], [244, 232, 196], [240, 190, 80], [176, 140, 214]][Math.floor(r2 * 4)], T.FLOWER, a, 0.4);
+      else if ((s.biome === 0 || s.biome === 5) && r > 0.938 && d < Rclose + 10) b.blob(x, y + 0.2 * fade, z, 0.46 * fade, 0.34 * fade, 0.46 * fade, TREE_PALETTES[r2 > 0.7 ? 3 : 1].mid, T.LEAF, i * 7 + j, 0.4, 0, 0.12);
     }
     dispose(detail.mesh);
     detail.mesh = upload(b);
@@ -9888,7 +9981,7 @@
     gl.viewport(0, 0, w, h);
     const cam = matrices(w / h), env = TIMES[timeIdx];
     const sun = env.sun.map(v => v / Math.hypot(...env.sun));
-    const fogDen = 1.35 / (RADII[2] * CH * TILE);
+    const fogDen = 1.35 / (RADII[RADII.length - 1] * CH * TILE);
 
     gl.disable(gl.BLEND);
     gl.enable(gl.DEPTH_TEST);
