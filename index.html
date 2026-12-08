@@ -7125,66 +7125,89 @@
   const SKY_FS = `#version 300 es
     precision highp float; in vec2 vP;
     uniform vec3 uF, uR, uU, uSunDir, uZen, uFog, uSunCol;
-    uniform float uTime, uNight, uSunset, uCloud;
+    uniform float uTime, uNight, uSunset, uCloud, uCold;
     out vec4 o;
     ${NOISE_GLSL}
-    float puff(vec2 q, vec2 c, float r){ return r - length((q - c) * vec2(1.0, 1.48)); }
+    float puff(vec2 q, vec2 c, float r, vec2 stretch){ return r - length((q - c) * stretch); }
+    // Cielo variado en 360° (12 sectores asimétricos): solo 1-2 torres cúmulos gigantes raras + bancos largos + algodones altos + claros!
     float cumulusField(float u, float el, float cover, float drift){
       float best = -1.0;
       float uSh = u + drift;
       float baseSec = floor(uSh);
-      // 8 sectores continuos 360° alrededor del horizonte con torres cúmulos estilo Ghibli!
+      // Solo 1 (o 2 cuando hay mucha nubosidad) sectores en todo el horizonte 360° generan una torre gigante Ghibli!
+      float towerA = 2.0;
+      float towerB = 7.0;
       for (int off = -1; off <= 1; off++) {
         float sec = baseSec + float(off);
-        float sid = mod(sec, 8.0);
-        if (sid < 0.0) sid += 8.0;
-        float h1 = h21(vec2(sid + 1.3, 17.7));
-        float h2 = h21(vec2(sid + 5.1, 31.4));
-        float h3 = h21(vec2(sid + 9.7, 53.2));
-        float amt = smoothstep(0.05, 0.35, cover + 0.35 - h1 * 0.85);
-        if (amt < 0.05) continue;
-        float sc = (0.72 + amt * 0.45) * (0.85 + h2 * 0.35);
+        float sid = mod(sec, 12.0);
+        if (sid < 0.0) sid += 12.0;
+        float h1 = h21(vec2(sid * 2.3 + 1.7, 19.3));
+        float h2 = h21(vec2(sid * 3.1 + 5.9, 37.1));
+        float h3 = h21(vec2(sid * 4.7 + 9.1, 61.7));
+        float h4 = h21(vec2(sid * 1.9 + 13.3, 83.9));
         vec2 q = vec2(uSh - (sec + 0.5), el);
         float d = -1.0;
-        // Base ancha + hombros redondeados + cúpula coliflor vertical!
-        d = max(d, puff(q, vec2(-0.30, 0.075), 0.16 * sc));
-        d = max(d, puff(q, vec2( 0.28, 0.070), 0.17 * sc));
-        d = max(d, puff(q, vec2(-0.02 + (h2 - 0.5) * 0.14, 0.115), 0.21 * sc));
-        d = max(d, puff(q, vec2(-0.17, 0.195 * sc), 0.155 * sc));
-        d = max(d, puff(q, vec2( 0.14, 0.175 * sc), 0.150 * sc));
-        d = max(d, puff(q, vec2(-0.03 + (h3 - 0.5) * 0.12, 0.265 * sc), 0.140 * sc));
-        d = max(d, puff(q, vec2( 0.04 + (h1 - 0.5) * 0.10, 0.335 * sc), 0.105 * sc));
-        // Nubes algodonosas pequeñas flotando separadas junto a la torre (igual que la ref. 1!)
-        if (h2 > 0.32) {
-          d = max(d, puff(q, vec2(-0.42 + h3 * 0.15, 0.31 + h1 * 0.12), 0.058 * sc));
+        bool isGiant = (abs(sid - towerA) < 0.1) || (cover > 0.56 && abs(sid - towerB) < 0.1);
+        if (isGiant) {
+          // ARQUETIPO 1 (Raro, 1-2 por 360°): Gran torre cúmulo asimétrica estilo Ghibli con base redondeada sobre el horizonte!
+          float sc = 0.88 + cover * 0.28 + (h2 - 0.5) * 0.16;
+          float flip = h1 > 0.5 ? 1.0 : -1.0;
+          float baseEl = 0.13 + h3 * 0.03;
+          d = max(d, puff(q, vec2(-0.32 * flip, baseEl), 0.14 * sc, vec2(0.85, 1.55)));
+          d = max(d, puff(q, vec2( 0.28 * flip, baseEl + 0.01), 0.15 * sc, vec2(0.85, 1.55)));
+          d = max(d, puff(q, vec2(-0.04 * flip, baseEl + 0.05), 0.19 * sc, vec2(0.95, 1.48)));
+          d = max(d, puff(q, vec2(-0.19 * flip, baseEl + 0.14 * sc), 0.15 * sc, vec2(1.00, 1.45)));
+          d = max(d, puff(q, vec2( 0.16 * flip, baseEl + 0.11 * sc), 0.13 * sc, vec2(1.00, 1.45)));
+          d = max(d, puff(q, vec2(-0.05 * flip, baseEl + 0.22 * sc), 0.13 * sc, vec2(1.05, 1.42)));
+          d = max(d, puff(q, vec2( 0.06 * flip, baseEl + 0.28 * sc), 0.095 * sc, vec2(1.10, 1.42)));
+          // Copo pequeño satélite flotando a un lado
+          d = max(d, puff(q, vec2(-0.46 * flip, baseEl + 0.24 + h4 * 0.08), 0.052 * sc, vec2(1.0, 1.5)));
+        } else if (h1 > 0.54 && (cover + 0.30 > h2 * 0.85)) {
+          // ARQUETIPO 2: Nube alargada horizontal de brisa (estratos suaves bajos/medios)
+          float cy = 0.14 + h3 * 0.16;
+          float sc = 0.78 + h4 * 0.36;
+          float sx = (h2 - 0.5) * 0.24;
+          d = max(d, puff(q, vec2(sx - 0.28, cy), 0.105 * sc, vec2(0.55, 2.35)));
+          d = max(d, puff(q, vec2(sx + 0.02, cy + 0.025), 0.125 * sc, vec2(0.58, 2.15)));
+          d = max(d, puff(q, vec2(sx + 0.30, cy - 0.005), 0.095 * sc, vec2(0.55, 2.40)));
+          if (h4 > 0.45) d = max(d, puff(q, vec2(sx - 0.08, cy + 0.055), 0.078 * sc, vec2(0.85, 1.80)));
+        } else if (h1 > 0.20 && (cover + 0.45 > h3 * 0.90)) {
+          // ARQUETIPO 3: Pequeños copos algodonosos dispersos a distintas alturas (mucho cielo abierto!)
+          float cy1 = 0.20 + h2 * 0.22;
+          float cy2 = 0.16 + h4 * 0.26;
+          d = max(d, puff(q, vec2((h3 - 0.5) * 0.55, cy1), 0.072 + h4 * 0.030, vec2(0.85, 1.75)));
+          d = max(d, puff(q, vec2((h3 - 0.5) * 0.55 + 0.11, cy1 - 0.015), 0.055, vec2(0.85, 1.85)));
+          if (h2 > 0.38) {
+            d = max(d, puff(q, vec2((h1 - 0.4) * 0.72, cy2), 0.052 + h3 * 0.022, vec2(0.92, 1.65)));
+          }
         }
-        if (h3 > 0.45) {
-          d = max(d, puff(q, vec2( 0.40 - h1 * 0.12, 0.26 + h2 * 0.14), 0.048 * sc));
-        }
+        // ARQUETIPO 4 (h1 <= 0.20): Claro abierto de cielo azul/atardecer para que respire el horizonte!
         best = max(best, d);
       }
-      // Borde festoneado pixel-art orgánico tipo coliflor
-      float rimNoise = (vnoise(vec2(uSh * 14.0, el * 34.0)) - 0.45) * 0.045
-                     + (vnoise(vec2(uSh * 28.0, el * 68.0)) - 0.50) * 0.020;
+      // Borde festoneado pixel-art orgánico tipo coliflor (sin líneas rectas!)
+      float rimNoise = (vnoise(vec2(uSh * 13.5, el * 32.0)) - 0.46) * 0.036
+                     + (vnoise(vec2(uSh * 27.0, el * 66.0)) - 0.50) * 0.016;
       return best + rimNoise;
     }
     void main(){
       vec3 d = normalize(uF + uR*vP.x + uU*vP.y);
       float b4 = bayer4(gl_FragCoord.xy);
-      // Cielo en bandas pixel-art: cerúleo profundo de día, ámbar/melocotón Firewatch al atardecer!
-      float skyT = pow(clamp(d.y, 0., 1.), mix(.58, .42, uSunset));
+      // Cielo en bandas pixel-art: adaptado al bioma (helado ártico vs templado/cálido Firewatch!)
+      float skyT = pow(clamp(d.y, 0., 1.), mix(.58, .44, uSunset));
       float skyBand = clamp(floor(skyT * 11.0 + (b4 - 0.5) * 0.90) / 11.0, 0.0, 1.0);
       vec3 c = mix(uFog, uZen, skyBand);
 
-      // Resplandor cálido de horizonte en atardeceres/amaneceres estilo Firewatch (ref. 2!)
+      // Resplandor de horizonte en atardeceres (ámbar Firewatch en biomas cálidos; rosa-lavanda escarchado en biomas helados!)
       float s = max(dot(d, uSunDir), 0.);
       if (uSunset > 0.02) {
         float hzGlow = pow(1.0 - clamp(d.y, 0.0, 1.0), 2.8) * (0.45 + 0.55 * pow(s, 1.8));
         float hzBand = floor(clamp(hzGlow * 6.0 + b4, 0.0, 6.0)) / 6.0;
-        c = mix(c, vec3(1.0, 0.78, 0.44), hzBand * uSunset * 0.65);
+        vec3 warmHz = vec3(1.0, 0.78, 0.44);
+        vec3 coldHz = vec3(0.94, 0.78, 0.86);
+        c = mix(c, mix(warmHz, coldHz, uCold), hzBand * uSunset * mix(0.65, 0.48, uCold));
       }
 
-      // Disco solar pixel-art gigante al atardecer / nítido al mediodía + rayos suaves de luz
+      // Disco solar pixel-art gigante al atardecer / nítido al mediodía (tamaño conservado!)
       if (uNight < 0.78) {
         float vis = 1.0 - smoothstep(0.45, 0.78, uNight);
         float coreCut = mix(0.9974, 0.9936, uSunset);
@@ -7193,50 +7216,65 @@
         float outer = step(outerCut, s);
         float halo = step(haloCut, s);
         float core = step(coreCut, s);
-        c = mix(c, mix(c, uSunCol * 1.12, 0.24 + uSunset * 0.22), outer * vis);
-        c = mix(c, mix(c, vec3(1.0, 0.88, 0.58), 0.52 + uSunset * 0.25), halo * vis);
-        c = mix(c, vec3(1.0, 0.98, 0.84), core * vis);
-        // Sutiles rayos diagonales de sol estilo Ghibli (ref. 1)
+        vec3 haloCol = mix(vec3(1.0, 0.88, 0.58), vec3(0.96, 0.88, 0.92), uCold * 0.75);
+        vec3 coreCol = mix(vec3(1.0, 0.98, 0.84), vec3(1.0, 0.98, 0.96), uCold);
+        c = mix(c, mix(c, uSunCol * 1.12, 0.24 + uSunset * 0.20), outer * vis);
+        c = mix(c, mix(c, haloCol, 0.52 + uSunset * 0.22), halo * vis);
+        c = mix(c, coreCol, core * vis);
         if (uSunset < 0.5 && s > 0.68 && d.y > 0.05) {
           float ang = atan(d.y - uSunDir.y, d.x - uSunDir.x);
           float ray = step(0.68, sin(ang * 14.0 + 0.4) * 0.5 + 0.5) * smoothstep(0.68, 0.96, s);
-          c += vec3(0.06, 0.07, 0.06) * ray * (1.0 - uNight);
+          c += vec3(0.05, 0.07, 0.07) * ray * (1.0 - uNight);
         }
       } else {
-        // Luna pixel-art nítida en la noche (opuesta al sol diurno)
+        // Luna pixel-art nítida + sutil aurora polar en biomas helados de noche!
         float mDot = max(dot(d, uSunDir), 0.);
         float mHalo = step(0.994, mDot);
         float mCore = step(0.9982, mDot);
         c = mix(c, vec3(0.45, 0.56, 0.76), mHalo * 0.32 * uNight);
         c = mix(c, vec3(0.92, 0.95, 1.00), mCore * uNight);
+        if (uCold > 0.2 && d.y > 0.14 && d.y < 0.62) {
+          float azA = atan(d.z, d.x);
+          float wave = sin(azA * 3.0 + uTime * 0.25) * 0.08 + sin(azA * 7.0 - uTime * 0.15) * 0.04;
+          float band = smoothstep(0.14, 0.0, abs(d.y - (0.34 + wave))) * (0.45 + 0.55 * vnoise(vec2(azA * 8.0, uTime * 0.15)));
+          float aStep = floor(band * 4.0 + b4) / 4.0;
+          c += vec3(0.10, 0.46, 0.42) * aStep * uCold * smoothstep(0.6, 0.95, uNight) * 0.55;
+        }
       }
 
-      if (d.y > .01) {
-        // NUBES CÚMULOS PIXEL-ART VERTICALES ESTILO GHIBLI (ref. 1) + ciclo dinámico uCloud!
+      if (d.y > .02) {
+        // NUBES VARIADAS 360° (12 sectores sin repetición + solo 1-2 torres grandes + estratos + copos altos!)
         float az = atan(d.z, d.x);
-        float uRaw = fract(az / 6.2831853 + 0.5) * 8.0;
-        float uQ = floor(uRaw * 88.0) / 88.0;
+        float uRaw = fract(az / 6.2831853 + 0.5) * 12.0;
+        float uQ = floor(uRaw * 64.0) / 64.0;
         float elQ = floor(d.y * 220.0) / 220.0;
-        float drift = uTime * 0.0045;
+        float drift = uTime * 0.0055;
         float cf = cumulusField(uQ, elQ, uCloud, drift);
-        float horizonCut = step(0.015 + b4 * 0.022, d.y);
-        if (cf > 0.0 && horizonCut > 0.5) {
-          // Auto-sombreado volumétrico en 3 tonos (corona crema iluminada, cuerpo perla, pliegues azul-pizarra!)
-          float cfSun = cumulusField(uQ + 0.042, elQ + 0.022, uCloud, drift);
-          float fold = vnoise(vec2((uQ + drift) * 16.0, elQ * 38.0));
-          // Paleta día Ghibli -> transición luminosa Firewatch -> azul noche (sin oscurecer el atardecer!)
+        // También suaves cirros altos sobre la cabeza si miras arriba (el > 0.45)
+        float highWisp = -1.0;
+        if (d.y > 0.42) {
+          vec2 hp = floor((d.xz / (d.y + 0.22) * 1.15 + vec2(uTime * 0.004, 0.0)) * 28.0) / 28.0;
+          highWisp = (vnoise(hp) * 0.65 + vnoise(hp * 2.4) * 0.35) - (0.76 - uCloud * 0.08);
+        }
+        float cloudVal = max(cf, highWisp * 0.5);
+        if (cloudVal > 0.0) {
+          float cfSun = cumulusField(uQ + 0.045, elQ + 0.022, uCloud, drift);
+          float fold = vnoise(vec2((uQ + drift) * 15.0, elQ * 38.0));
           float nightDim = uNight * (1.0 - uSunset * 0.88);
-          vec3 dayHi = vec3(0.96, 0.94, 0.87);
-          vec3 dayMid = vec3(0.84, 0.89, 0.91);
-          vec3 daySh = vec3(0.56, 0.69, 0.77);
-          vec3 sunHi = vec3(1.00, 0.91, 0.66);
-          vec3 sunMid = vec3(0.98, 0.64, 0.32);
-          vec3 sunSh = vec3(0.76, 0.34, 0.28);
-          vec3 clHi = mix(dayHi, sunHi, uSunset) * (1.0 - nightDim * 0.78);
+          // Paleta día Ghibli (cálida crema vs blanca glacial en biomas helados)
+          vec3 dayHi  = mix(vec3(0.96, 0.94, 0.87), vec3(0.96, 0.98, 1.00), uCold);
+          vec3 dayMid = mix(vec3(0.84, 0.89, 0.91), vec3(0.82, 0.89, 0.95), uCold);
+          vec3 daySh  = mix(vec3(0.56, 0.69, 0.77), vec3(0.55, 0.67, 0.80), uCold);
+          // Paleta atardecer: Firewatch ámbar-coral en biomas templados/cálidos VS rosa-lavanda escarchado en biomas helados!
+          vec3 sunHi  = mix(vec3(1.00, 0.91, 0.66), vec3(0.99, 0.91, 0.92), uCold);
+          vec3 sunMid = mix(vec3(0.98, 0.64, 0.32), vec3(0.84, 0.76, 0.86), uCold);
+          vec3 sunSh  = mix(vec3(0.76, 0.34, 0.28), vec3(0.48, 0.56, 0.72), uCold);
+          vec3 clHi  = mix(dayHi,  sunHi,  uSunset) * (1.0 - nightDim * 0.78);
           vec3 clMid = mix(dayMid, sunMid, uSunset) * (1.0 - nightDim * 0.82);
-          vec3 clSh = mix(daySh, sunSh, uSunset) * (1.0 - nightDim * 0.86);
-          if (cfSun < 0.012 || (cf > 0.04 && fold > 0.58 && elQ > 0.14)) c = clHi;
-          else if (cf < 0.030 || fold < 0.34 || elQ < 0.085) c = clSh;
+          vec3 clSh  = mix(daySh,  sunSh,  uSunset) * (1.0 - nightDim * 0.86);
+          if (highWisp > 0.0 && cf <= 0.0) c = mix(clMid, clHi, step(0.05, highWisp));
+          else if (cfSun < 0.010 || (cf > 0.036 && fold > 0.58 && elQ > 0.16)) c = clHi;
+          else if (cf < 0.026 || fold < 0.34) c = clSh;
           else c = clMid;
         } else if (uNight > 0.55) {
           vec2 sp = d.xz / (d.y + .3) * 175.;
@@ -9862,12 +9900,13 @@
     { p: 0.92, sunC: [0.20, 0.28, 0.46], sky: [0.16, 0.21, 0.35], gnd: [0.08, 0.09, 0.14], zen: [0.02, 0.05, 0.12], fog: [0.07, 0.11, 0.19], night: 1.00, sunset: 0.00 },
     { p: 0.97, sunC: [0.92, 0.44, 0.26], sky: [0.38, 0.22, 0.26], gnd: [0.15, 0.09, 0.14], zen: [0.28, 0.20, 0.34], fog: [0.72, 0.38, 0.30], night: 0.68, sunset: 0.72 },
   ];
-  const TIME_PRESETS = [0.20, 0.475, 0.74, 0.01]; // Día -> Atardecer (Firewatch!) -> Noche -> Amanecer
-  let dayClock = 0.20; // Empieza a las ~10:48 AM en pleno cielo Ghibli con cúmulos!
+  const TIME_PRESETS = [0.20, 0.475, 0.74, 0.01]; // Día -> Atardecer (Firewatch / Ártico!) -> Noche -> Amanecer
+  let dayClock = 0.20;
   let cloudClock = 0.35;
+  let coldFactor = 0.0; // Transición suave [0..1] cuando entras en biomas helados (Tundra / Glaciar)!
   let curEnv = null;
 
-  function sampleDayEnv(p, cPhase) {
+  function sampleDayEnv(p, cPhase, cold = 0) {
     p = ((p % 1) + 1) % 1;
     let a = DAY_KEYS[DAY_KEYS.length - 1], b = DAY_KEYS[0], span = 1 - a.p + b.p, off = p >= a.p ? p - a.p : (1 - a.p) + p;
     for (let i = 0; i < DAY_KEYS.length - 1; i++) {
@@ -9875,6 +9914,34 @@
     }
     const f = smooth(0, 1, off / Math.max(0.0001, span));
     const v3 = (k) => [lerp(a[k][0], b[k][0], f), lerp(a[k][1], b[k][1], f), lerp(a[k][2], b[k][2], f)];
+    const night = lerp(a.night, b.night, f), sunset = lerp(a.sunset, b.sunset, f);
+    let sunC = v3('sunC'), sky = v3('sky'), gnd = v3('gnd'), zen = v3('zen'), fog = v3('fog');
+    // Atmósfera ártica para biomas helados (Tundra/Glaciar): la nieve y el hielo SIEMPRE se ven fríos e invernales, incluso al atardecer!
+    if (cold > 0.005) {
+      const m3 = (u, tCol, amt) => [lerp(u[0], tCol[0], amt), lerp(u[1], tCol[1], amt), lerp(u[2], tCol[2], amt)];
+      const dayWt = (1 - night) * (1 - sunset) * cold;
+      const sunWt = sunset * cold;
+      const ngtWt = night * (1 - sunset) * cold;
+      if (dayWt > 0.001) {
+        sunC = m3(sunC, [0.96, 0.99, 1.05], dayWt * 0.85);
+        sky  = m3(sky,  [0.52, 0.66, 0.84], dayWt * 0.85);
+        gnd  = m3(gnd,  [0.36, 0.44, 0.56], dayWt * 0.85);
+        zen  = m3(zen,  [0.24, 0.50, 0.78], dayWt * 0.75);
+        fog  = m3(fog,  [0.74, 0.86, 0.94], dayWt * 0.85);
+      }
+      if (sunWt > 0.001) {
+        // Atardecer polar: sol grande pálido invernal, horizonte rosa-lavanda escarchado y nieve azul-hielo (jamás desierto naranja!)
+        sunC = m3(sunC, [1.08, 0.86, 0.78], sunWt * 0.90);
+        sky  = m3(sky,  [0.44, 0.58, 0.80], sunWt * 0.92);
+        gnd  = m3(gnd,  [0.26, 0.36, 0.52], sunWt * 0.92);
+        zen  = m3(zen,  [0.24, 0.42, 0.70], sunWt * 0.90);
+        fog  = m3(fog,  [0.74, 0.78, 0.90], sunWt * 0.92);
+      }
+      if (ngtWt > 0.001) {
+        sky  = m3(sky,  [0.18, 0.28, 0.46], ngtWt * 0.70);
+        fog  = m3(fog,  [0.09, 0.16, 0.28], ngtWt * 0.70);
+      }
+    }
     // Órbita real del sol (0..0.5) y de la luna (0.5..1.0)
     const isDay = p < 0.51;
     const arc = isDay ? (p / 0.50) * Math.PI : ((p - 0.50) / 0.50) * Math.PI;
@@ -9883,16 +9950,15 @@
     const sun = sunRaw.map(v => v / sl);
     const hrs = (6 + p * 24) % 24, hh = Math.floor(hrs), mm = Math.floor((hrs - hh) * 60);
     const clockStr = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
-    const icon = (p >= 0.43 && p < 0.54) ? '🌇' : (p >= 0.54 && p < 0.95) ? '🌙' : (p >= 0.95 || p < 0.06) ? '🌅' : '☀️';
-    // Ciclo suave de nubes: alterna entre cielo ligero (0.28) y cúmulos majestuosos (0.92)
-    const cloud = 0.58 + 0.34 * Math.sin(cPhase * Math.PI * 2);
+    const icon = (p >= 0.43 && p < 0.54) ? (cold > 0.4 ? '❄️' : '🌇') : (p >= 0.54 && p < 0.95) ? '🌙' : (p >= 0.95 || p < 0.06) ? '🌅' : (cold > 0.4 ? '❄️' : '☀️');
+    const cloud = 0.52 + 0.36 * Math.sin(cPhase * Math.PI * 2);
     return {
-      sun, sunC: v3('sunC'), sky: v3('sky'), gnd: v3('gnd'), zen: v3('zen'), fog: v3('fog'),
-      night: lerp(a.night, b.night, f), sunset: lerp(a.sunset, b.sunset, f), cloud,
+      sun, sunC, sky, gnd, zen, fog,
+      night, sunset, cloud, cold,
       label: `${icon} ${clockStr}`,
     };
   }
-  curEnv = sampleDayEnv(dayClock, cloudClock);
+  curEnv = sampleDayEnv(dayClock, cloudClock, 0);
   let waterMesh, partVao, partBuf;
 
   function initStaticMeshes() {
@@ -9934,6 +10000,18 @@
           }
           fire.push(x, y + 0.2, z, 1, 0.55, 0.2, 0.10 + 0.22 * curEnv.night, e.s * 4);
         } else fire.push(x, y, z, 1, 0.8, 0.4, 0.35 + 0.5 * curEnv.night, 0.7);
+      }
+    }
+    // Copos de nieve pixel-art cayendo suavemente cuando estás en biomas helados (Tundra / Glaciar)!
+    if (coldFactor > 0.25) {
+      const flakes = Math.floor(110 * coldFactor);
+      const span = 26;
+      for (let k = 0; k < flakes; k++) {
+        const rx = hash2D(k, 11, 701), ry = hash2D(k, 23, 702), rz = hash2D(k, 37, 703);
+        const fx = player.x + (((rx * span + t * (0.7 + rx * 0.6) - player.x) % span + span) % span) - span * 0.5;
+        const fz = player.z + (((rz * span + Math.sin(t * 0.8 + k) * 0.9 - player.z) % span + span) % span) - span * 0.5;
+        const fy = player.y - 1.5 + ((((ry * 14 - t * (1.5 + rx * 0.8)) % 14) + 14) % 14);
+        smoke.push(fx, fy, fz, 0.92, 0.96, 1.0, 0.82 * coldFactor, 0.14 + (k % 3) * 0.04);
       }
     }
     const P = progs.part;
@@ -11002,7 +11080,7 @@
     let next = TIME_PRESETS.find(p => p > dayClock + 0.04);
     if (next === undefined) next = TIME_PRESETS[0];
     dayClock = next;
-    curEnv = sampleDayEnv(dayClock, cloudClock);
+    curEnv = sampleDayEnv(dayClock, cloudClock, coldFactor);
     if (elTime) elTime.textContent = curEnv.label;
   }
   function cyclePxMode() { pxModeIdx = (pxModeIdx + 1) % PX_MODES.length; if (elPx) elPx.textContent = PX_MODES[pxModeIdx].label; }
@@ -11159,14 +11237,17 @@
     const targetFbo = (pm.scale > 1 || pm.outline > 0 || pm.levels > 0) ? ensureFbo(w, h) : null;
     gl.bindFramebuffer(gl.FRAMEBUFFER, targetFbo ? targetFbo.fb : null);
     gl.viewport(0, 0, w, h);
-    // Avance real del ciclo continuo 20 min día / 20 min noche y ciclo suave de nubes!
+    // Avance real del ciclo continuo 20 min día / 20 min noche, ciclo de nubes y clima adaptado al bioma actual!
     dayClock = (dayClock + dt / DAY_CYCLE_SEC) % 1;
     cloudClock = (cloudClock + dt / CLOUD_CYCLE_SEC) % 1;
-    curEnv = sampleDayEnv(dayClock, cloudClock);
+    const curBiome = sampleTerrain(player.x / TILE, player.z / TILE).biome;
+    const targetCold = curBiome === 2 ? 1.0 : curBiome === 1 ? 0.82 : 0.0;
+    coldFactor = lerp(coldFactor, targetCold, Math.min(1, frameNo <= 3 ? 1 : dt * 1.4));
+    curEnv = sampleDayEnv(dayClock, cloudClock, coldFactor);
     const cam = matrices(w / h), env = curEnv;
     const sun = env.sun;
-    // Al atardecer estilo Firewatch la neblina atmosférica se vuelve más rica para esculpir capas de siluetas!
-    const fogDen = (1.35 + env.sunset * 0.75) / (RADII[RADII.length - 1] * CH * TILE);
+    // Al atardecer la neblina esculpe capas de siluetas (más cálida en templado, más clara y fría en glaciar!)
+    const fogDen = (1.35 + env.sunset * (0.75 - env.cold * 0.30)) / (RADII[RADII.length - 1] * CH * TILE);
 
     gl.disable(gl.BLEND);
     gl.enable(gl.DEPTH_TEST);
@@ -11178,7 +11259,7 @@
     gl.uniform3fv(S.u.uF, cam.fwd); gl.uniform3fv(S.u.uR, cam.right); gl.uniform3fv(S.u.uU, cam.up);
     gl.uniform3fv(S.u.uSunDir, sun); gl.uniform3fv(S.u.uZen, env.zen); gl.uniform3fv(S.u.uFog, env.fog); gl.uniform3fv(S.u.uSunCol, env.sunC);
     gl.uniform1f(S.u.uTime, t); gl.uniform1f(S.u.uNight, env.night);
-    gl.uniform1f(S.u.uSunset, env.sunset); gl.uniform1f(S.u.uCloud, env.cloud);
+    gl.uniform1f(S.u.uSunset, env.sunset); gl.uniform1f(S.u.uCloud, env.cloud); gl.uniform1f(S.u.uCold, env.cold);
     gl.bindVertexArray(null);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.depthMask(true);
