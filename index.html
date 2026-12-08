@@ -700,7 +700,8 @@
     <span class="sep hide-sm"></span>
     <div class="res hide-sm">Año <strong id="res-turn">1</strong></div>
     <button class="mini-btn" id="btn-speed" title="Velocidad de simulación (1×, 2×, Pausa)">1×</button>
-    <button class="mini-btn" id="btn-center" title="Centrar en tu Castillo">🏰</button>
+    <button class="mini-btn active" id="btn-territories" title="Mostrar / resaltar fronteras territoriales (estilo mapa político)">🗺️</button>
+    <button class="mini-btn" id="btn-center" title="Centrar / alternar entre tus Castillos">🏰</button>
     <span class="sep hide-sm"></span>
     <div class="res hide-sm" title="Coordenadas y bioma actual bajo el cursor"><strong id="hud-coords">0,0</strong> · <span id="hud-biome">Valle Otoñal</span></div>
   </header>
@@ -797,6 +798,7 @@
     <div class="bd-scroll">
       <div class="bd-cat">Ciudad y Caminos</div>
       <button class="build-btn" data-build="house"><span class="b-name"><svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-house"/></svg> Casa</span><span class="b-cost"><span class="cost-part" data-cw="12">12<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-wood"/></svg></span><span class="cost-part gold" data-cg="5">5<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-gold"/></svg></span></span></button>
+      <button class="build-btn" data-build="castle"><span class="b-name">🏰 Castillo</span><span class="b-cost"><span class="cost-part" data-cw="80">80<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-wood"/></svg></span><span class="cost-part gold" data-cg="120">120<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-gold"/></svg></span></span></button>
       <button class="build-btn" data-build="road"><span class="b-name"><svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-road"/></svg> Camino</span><span class="b-cost"><span class="cost-part" data-cw="1">1<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-wood"/></svg>/u</span></span></button>
       <button class="build-btn" data-build="bridge"><span class="b-name">🌉 Puente</span><span class="b-cost"><span class="cost-part" data-cw="20">20<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-wood"/></svg></span><span class="cost-part gold" data-cg="15">15<svg class="px-ico sm" viewBox="0 0 16 16"><use href="#ico-gold"/></svg></span></span></button>
 
@@ -917,6 +919,7 @@
       ];
 
       const BUILDINGS_CATALOG = {
+        castle:     { name: 'Castillo',     wood: 80, gold: 120, waterOnly: false, maxH: 19.5, minDist: 2.00, dirs: 6, axis: { eco: 10, mil: 8,  def: 14, exp: 25 }, slots: 0, prod: {} },
         house:      { name: 'Casa',         wood: 12, gold: 5,  waterOnly: false, maxH: 18.0, minDist: 1.50, dirs: 8, axis: { eco: 5,  mil: 0,  def: 2,  exp: 4 },  slots: 0, prod: {} },
         road:       { name: 'Camino',       wood: 1,  gold: 0,  waterOnly: false, maxH: 21.0, minDist: 0.50, dirs: 1, axis: { eco: 1,  mil: 0,  def: 0,  exp: 1 },  slots: 0, prod: {} },
         farm:       { name: 'Granja',       wood: 20, gold: 0,  waterOnly: false, maxH: 15.0, minDist: 1.35, dirs: 1, axis: { eco: 12, mil: 0,  def: 0,  exp: 6 },  slots: 2, prod: { food: 4.5 } },
@@ -2158,7 +2161,9 @@
         spyActions: 0,
         activeBuild: null,   // null | 'farm' | 'sawmill' | ...
         buildMenuOpen: false, // Menú lateral izquierdo de construcciones desplegable
-        buildDir: 0,         // Orientación activa (para puentes, murallas y catapultas)
+        territoryMode: 1,    // 1 = Automático (fuerte de lejos estilo WorldBox, sutil de cerca), 2 = Siempre fuerte, 0 = Oculto
+        castleCycleIdx: 0,   // Índice para alternar entre tus castillos con el botón 🏰
+        buildDir: 0,         // Orientación activa (para puentes, murallas, casas y castillos)
         pendingBuildTile: null, // Casilla fijada en pantalla táctil antes de confirmar
         activePanel: null,   // null | 'army' | 'eco' | 'pop' | 'spy' | 'rebels'
         helpOpen: false,     // Despliegue de ayuda "?" dentro del panel activo
@@ -2248,21 +2253,109 @@
           if (s.isWater) return { ok: false, reason: 'No construible en agua' };
           if (s.h > cfg.maxH) return { ok: false, reason: 'Cumbre demasiado escarpada' };
         }
+        if (type === 'castle') {
+          const tooCloseCastle = state.buildings.some(b => b.type === 'castle' && isBuildingActive(b) && Math.hypot(b.gx - gx, b.gy - gy) < 16);
+          if (tooCloseCastle) return { ok: false, reason: 'Aleja el Castillo ≥ 16 casillas de otro' };
+        }
         if (isCellOccupied(gx, gy, type)) return { ok: false, reason: 'Espacio ocupado' };
         return { ok: true, h: s.isWater ? 0.12 : s.h };
       }
 
-      function spawnCitizen(job = 'idle') {
-        const c = state.playerCastle;
+      const PLAYER_CITY_NAMES = [
+        ['Villa del Valle', 'Bastión Otoñal', 'Marca del Roble'],
+        ['Fuerte de Escarcha', 'Ciudadela del Norte', 'Villa Nevada'],
+        ['Vigía Glacial', 'Bastión del Hielo', 'Puerto Polar'],
+        ['Oasis Real', 'Ciudadela de Arena', 'Fortaleza del Sol'],
+        ['Mirador de Estepa', 'Villa Dorada', 'Bastión Árido'],
+        ['Refugio del Pino', 'Villa Boreal', 'Torre de Bruma'],
+      ];
+
+      function pickPlayerCityName(biome) {
+        const pool = PLAYER_CITY_NAMES[biome] || PLAYER_CITY_NAMES[0];
+        const used = new Set(state.buildings.filter(b => b.owner === 'player' && b.type === 'castle').map(b => b.cityName));
+        return pool.find(n => !used.has(n)) || `Ciudadela ${used.size + 1}`;
+      }
+
+      function getPlayerCastles() {
+        return state.buildings.filter(b => b.owner === 'player' && b.type === 'castle' && isBuildingActive(b));
+      }
+
+      function getNearestPlayerCastle(gx, gy) {
+        const list = getPlayerCastles();
+        if (list.length === 0) return null;
+        let best = list[0], bestD = Infinity;
+        for (const c of list) {
+          const d = Math.hypot(c.gx - gx, c.gy - gy);
+          if (d < bestD) { bestD = d; best = c; }
+        }
+        return best;
+      }
+
+      function getCityStats(castle, eco = getEconomyBreakdown()) {
+        if (!castle) return { pop: 0, popCap: 6, houses: 0, growthRate: 0, status: 'Sin sede', avgHappy: 75, buildingsCount: 0 };
+        const castles = getPlayerCastles();
+        const isOwnedByCity = (gx, gy) => {
+          if (castles.length <= 1) return true;
+          let nearest = castles[0], minD = Infinity;
+          for (const c of castles) {
+            const d = Math.hypot(c.gx - gx, c.gy - gy);
+            if (d < minD) { minD = d; nearest = c; }
+          }
+          return nearest.id === castle.id;
+        };
+        const cityCitizens = state.citizens.filter(c => c.homeCastleId === castle.id || (!c.homeCastleId && castle.isCapital));
+        const cityHouses = state.buildings.filter(b => b.owner === 'player' && isBuildingActive(b) && b.type === 'house' && isOwnedByCity(b.gx, b.gy));
+        const cityBldgs = state.buildings.filter(b => b.owner === 'player' && isBuildingActive(b) && isOwnedByCity(b.gx, b.gy));
+        const pop = cityCitizens.length;
+        const popCap = 6 + cityHouses.length * 2;
+        const housingFree = Math.max(0, popCap - pop);
+        const avgHappy = pop ? Math.round(cityCitizens.reduce((a, c) => a + c.happiness, 0) / pop) : 78;
+        const starving = state.food <= 0;
+        const foodAbundant = !starving && state.food >= Math.max(8, state.citizens.length * 4) && eco.netFood > 0;
+        const foodOk = !starving && state.food >= Math.max(4, state.citizens.length * 2) && eco.netFood >= 0;
+
+        let growthRate = 0, status = 'Estable';
+        if (starving) { growthRate = -12; status = 'Hambre'; }
+        else if (housingFree <= 0) { growthRate = 0; status = 'Faltan casas'; }
+        else if (avgHappy < 40) { growthRate = 0; status = 'Baja felicidad'; }
+        else {
+          growthRate = 8 + (foodAbundant ? 12 : foodOk ? 6 : 0) + (avgHappy >= 75 ? 12 : avgHappy >= 55 ? 6 : 0) + (state.taxLevel === 0 ? 6 : 0);
+          status = growthRate >= 28 ? 'Auge' : growthRate >= 18 ? 'Próspero' : 'Estable';
+        }
+        return { pop, popCap, housingFree, houses: cityHouses.length, buildingsCount: cityBldgs.length, avgHappy, growthRate, status };
+      }
+
+      function seedSettlementAroundCastle(castle, owner = 'player', facId = 'royal', withColonists = true) {
+        const { gx, gy } = castle;
+        const seedRoads = [
+          [0,2,'avenue'],[1,2,'avenue'],[-1,2,'avenue'],[0,3,'avenue'],
+          [1,3,'avenue'],[2,3,'avenue'],[3,3,'avenue'],[4,3,'street'],
+          [0,4,'avenue'],[0,5,'street'],[-1,5,'street'],[-2,5,'street'],
+        ];
+        for (const [dx, dy, kd] of seedRoads) {
+          if (!sampleTerrain(gx + dx + 0.5, gy + dy + 0.5).isWater) addRoadTile(gx + dx, gy + dy, owner, kd, facId);
+        }
+        growOrganicCity(owner, castle, facId);
+        growOrganicCity(owner, castle, facId);
+        if (owner === 'player' && withColonists) {
+          spawnCitizen('idle', castle.id);
+          spawnCitizen('idle', castle.id);
+        }
+      }
+
+      function spawnCitizen(job = 'idle', homeCastleId = null) {
+        const castles = getPlayerCastles();
+        const home = (homeCastleId && castles.find(x => x.id === homeCastleId)) || castles[0] || state.playerCastle;
         const cit = {
           id: state.nextId++,
           name: CITIZEN_NAMES[state.nextId % CITIZEN_NAMES.length],
           job,
+          homeCastleId: home?.id || null,
           happiness: 76 + Math.floor(Math.random() * 14),
-          gx: c.gx + (Math.random() - 0.5) * 2.4,
-          gy: c.gy + 1.5 + (Math.random() - 0.5) * 1.4,
-          targetGx: c.gx,
-          targetGy: c.gy + 2,
+          gx: home.gx + (Math.random() - 0.5) * 2.4,
+          gy: home.gy + 1.5 + (Math.random() - 0.5) * 1.4,
+          targetGx: home.gx,
+          targetGy: home.gy + 2,
           path: [],
           waitTimer: 0.4 + Math.random() * 1.2,
           workBuildingId: null,
@@ -2507,8 +2600,8 @@
       // Crecimiento orgánico DENSO de ciudad medieval: manzanas de casas ordenadas a ambos lados de tus avenidas y calles, dejando ver siempre los caminos arenosos!
       function growOrganicCity(owner, center, facId) {
         if (!center) return false;
-        const ownedHouses = state.buildings.filter(b => b.owner === owner && b.type === 'house');
-        const maxHouses = owner === 'player' ? Math.min(56, 12 + state.citizens.length * 4) : 12;
+        const ownedHouses = state.buildings.filter(b => b.owner === owner && isBuildingActive(b) && b.type === 'house' && Math.hypot(b.gx - center.gx, b.gy - center.gy) <= 24);
+        const maxHouses = owner === 'player' ? Math.min(48, 12 + state.citizens.length * 3) : 12;
         if (ownedHouses.length >= maxHouses) return false;
 
         // Recolectar avenidas y calles del dueño (incluyendo las que dibujó el jugador!) para poblar ambos lados
@@ -2672,10 +2765,17 @@
         const cfg = BUILDINGS_CATALOG[type];
         state.wood -= cfg.wood;
         state.gold -= cfg.gold;
+        const tileBiome = sampleTerrain(gx + 0.5, gy + 0.5).biome;
         const b = {
           id: state.nextId++, owner: 'player', type, gx, gy, h: check.h,
           facId: 'royal', dir: cfg.dirs > 1 ? state.buildDir : 0, anim: 1.0,
         };
+        if (type === 'castle') {
+          b.styleId = CASTLE_STYLES[(state.buildDir || 0) % CASTLE_STYLES.length].id;
+          b.cityName = pickPlayerCityName(tileBiome);
+          b.isCapital = false;
+          b.cityPopGrowth = 0;
+        }
         state.buildings.push(b);
 
         // Registrar silenciosamente en el Perfil Oculto del Jugador (Sección 5)
@@ -2685,22 +2785,28 @@
         state.playerProfile.exp += cfg.axis.exp;
 
         // La expansión rápida genera ligera fricción en los ciudadanos (Hipótesis Reina Roja)
-        if (type !== 'wall' && type !== 'house') {
+        if (type !== 'wall' && type !== 'house' && type !== 'castle') {
           for (const cit of state.citizens) {
             cit.happiness = clamp(cit.happiness - (type === 'barracks' || type === 'catapult' ? 4 : 2), 0, 100);
           }
         }
 
-        // Conectar automáticamente el nuevo edificio a la red de calles/caminos!
-        if (type !== 'wall' && type !== 'bridge') {
+        // Si fundas un nuevo Castillo, nace su propia plaza, avenidas, casas iniciales y 2 colonos fundadores!
+        if (type === 'castle') {
+          seedSettlementAroundCastle(b, 'player', 'royal', true);
+        } else if (type !== 'wall' && type !== 'bridge') {
           connectRoadToNetwork(gx, gy, 'player', 'royal');
         } else if (type === 'bridge') {
           state.roads.set(roadKey(gx, gy), { gx, gy, h: 0.12, kind: 'bridge', owner: 'player' });
         }
 
         autoAssignJobs();
-        const styleLbl = type === 'house' ? ` (${HOUSE_STYLES[b.dir % HOUSE_STYLES.length].name})` : '';
-        logEvent(`Construiste ${cfg.name}${styleLbl} en (${gx}, ${gy}).`, 'good');
+        markTerritoryDirty();
+        const styleLbl = type === 'house' ? ` (${HOUSE_STYLES[b.dir % HOUSE_STYLES.length].name})`
+          : type === 'castle' ? ` "${b.cityName}"` : '';
+        logEvent(type === 'castle'
+          ? `🏰 ¡Fundaste la nueva ciudad "${b.cityName}" en (${gx}, ${gy}) con 2 colonos y su propio crecimiento!`
+          : `Construiste ${cfg.name}${styleLbl} en (${gx}, ${gy}).`, 'good');
         updateHud();
         renderSideDrawer();
         return true;
@@ -2813,6 +2919,7 @@
               id: state.nextId++, owner: rebel.id, type: 'castle',
               gx: rebel.gx, gy: rebel.gy, h: rebel.h, facId: rebel.facId, styleId: rebel.castleStyle, anim: 1.0,
             });
+            markTerritoryDirty();
             logEvent(`🔥 ¡${citizen.name} fundó "${rebel.name}" en ${biomeInfo.icon} ${biomeInfo.name} (${rebel.gx}, ${rebel.gy})!`, 'alert');
             updateHud();
             renderSideDrawer();
@@ -2821,10 +2928,34 @@
         logEvent(`⚠️ ${citizen.name} se rebeló y partió lejos hacia ${biomeInfo.icon} ${biomeInfo.name} (${distFromCastle} casillas).`, 'alert');
       }
 
-      // Expansión orgánica de edificios rebeldes alrededor de su castillo (incluye murallas, catapultas y carpas de guerra!)
+      // Expansión orgánica de edificios rebeldes alrededor de sus castillos (incluye murallas, catapultas, carpas y 2º castillo!)
       function rebelBuildNearby(rebel) {
-        const existing = state.buildings.filter(b => b.owner === rebel.id);
-        if (existing.length >= 10) return;
+        const existing = state.buildings.filter(b => b.owner === rebel.id && isBuildingActive(b));
+        if (existing.length >= 16) return;
+        const rebCastles = existing.filter(b => b.type === 'castle');
+        // Un reino rebelde fuerte puede fundar un 2º Castillo/Ciudadela en otro punto para expandir su territorio!
+        if (rebCastles.length < 2 && existing.length >= 6 && rebel.strength >= 30 && Math.random() < 0.25) {
+          for (let k = 0; k < 24; k++) {
+            const ang = Math.random() * Math.PI * 2;
+            const dist = 22 + Math.random() * 14;
+            const gx = Math.round(rebel.gx + Math.cos(ang) * dist), gy = Math.round(rebel.gy + Math.sin(ang) * dist);
+            const s = sampleTerrain(gx + 0.5, gy + 0.5);
+            const farCastles = !state.buildings.some(b => b.type === 'castle' && Math.hypot(b.gx - gx, b.gy - gy) < 18);
+            if (!s.isWater && s.h > 1.2 && s.h < 15 && farCastles && !isCellOccupied(gx, gy, 'castle')) {
+              const c2 = {
+                id: state.nextId++, owner: rebel.id, type: 'castle',
+                gx, gy, h: s.h, facId: rebel.facId, styleId: rebel.castleStyle, anim: 1.0,
+              };
+              state.buildings.push(c2);
+              seedSettlementAroundCastle(c2, rebel.id, rebel.facId, false);
+              rebel.strength += 14;
+              markTerritoryDirty();
+              logEvent(`🏰 "${rebel.name}" levantó un nuevo Castillo en (${gx}, ${gy}) expandiendo sus fronteras.`, 'alert');
+              return;
+            }
+          }
+        }
+        const anchorC = rebCastles.length ? rebCastles[existing.length % rebCastles.length] : rebel;
         const pref = rebel.profile.mil >= rebel.profile.eco
           ? ['wall', 'barracks', 'war_camp', 'wall', 'catapult', 'watchtower', 'farm', 'wall', 'war_camp']
           : ['farm', 'wall', 'sawmill', 'war_camp', 'market', 'watchtower', 'wall', 'catapult', 'barracks'];
@@ -2832,10 +2963,10 @@
         for (let k = 0; k < 20; k++) {
           const ang = Math.random() * Math.PI * 2;
           const dist = type === 'wall' ? (2.6 + Math.random() * 1.4) : (3.4 + Math.random() * 5.0);
-          const gx = Math.round(rebel.gx + Math.cos(ang) * dist), gy = Math.round(rebel.gy + Math.sin(ang) * dist);
+          const gx = Math.round(anchorC.gx + Math.cos(ang) * dist), gy = Math.round(anchorC.gy + Math.sin(ang) * dist);
           const s = sampleTerrain(gx + 0.5, gy + 0.5);
           if (!s.isWater && s.h < 16 && !isCellOccupied(gx, gy, type)) {
-            const dx = gx - rebel.gx, dy = gy - rebel.gy;
+            const dx = gx - anchorC.gx, dy = gy - anchorC.gy;
             const dir = type === 'wall' ? (Math.abs(dx) > Math.abs(dy) ? 1 : 0) : type === 'catapult' ? (dx < 0 ? 1 : 0) : 0;
             state.buildings.push({ id: state.nextId++, owner: rebel.id, type, gx, gy, h: s.h, facId: rebel.facId, dir, anim: 1.0 });
             if (type !== 'wall') connectRoadToNetwork(gx, gy, rebel.id, rebel.facId);
@@ -2844,6 +2975,7 @@
             } else {
               rebel.strength += (type === 'catapult' ? 11 : type === 'barracks' ? 10 : type === 'watchtower' ? 6 : type === 'wall' ? 4 : 3);
             }
+            markTerritoryDirty();
             return;
           }
         }
@@ -2861,9 +2993,10 @@
           else if (c.job === 'sawmill') sawmillWorkers++;
           else if (c.job === 'market') marketWorkers++;
         }
+        const castleCount = Math.max(1, getPlayerCastles().length);
         const foodBase = 3, foodJobs = +(farmWorkers * 2.6).toFixed(1), foodCons = +(state.citizens.length * 1.15).toFixed(1);
         const woodBase = 2, woodJobs = +(sawmillWorkers * 2.4).toFixed(1);
-        const goldBase = 3, marketGold = +(marketWorkers * 3.2).toFixed(1);
+        const goldBase = 3 * castleCount, marketGold = +(marketWorkers * 3.2).toFixed(1);
         const playerHouses = state.buildings.filter(b => b.owner === 'player' && isBuildingActive(b) && b.type === 'house');
         const houseGold = +(playerHouses.reduce((s, h) => s + (h.dir === 3 ? 0.8 : 0.25), 0)).toFixed(1);
         let allyGold = 0, guerrillaLoss = 0;
@@ -2883,8 +3016,9 @@
       }
 
       function getPopulationConditions(eco = getEconomyBreakdown()) {
+        const castles = getPlayerCastles();
         const houses = state.buildings.filter(b => b.owner === 'player' && isBuildingActive(b) && b.type === 'house').length;
-        const popCap = 6 + houses * 2;
+        const popCap = Math.max(1, castles.length) * 6 + houses * 2;
         const pop = state.citizens.length;
         const housingFree = Math.max(0, popCap - pop);
         const avgHappy = pop ? Math.round(state.citizens.reduce((a, c) => a + c.happiness, 0) / pop) : 0;
@@ -2950,8 +3084,15 @@
         b.maxHp = getBuildingMaxHp(b.type);
         b.hp = b.maxHp;
         b.anim = 1.0;
-        if (b.type !== 'wall' && b.type !== 'bridge') connectRoadToNetwork(b.gx, b.gy, 'player', 'royal');
+        if (b.type === 'castle') {
+          if (!b.cityName) b.cityName = pickPlayerCityName(sampleTerrain(b.gx + 0.5, b.gy + 0.5).biome);
+          b.cityPopGrowth = 0;
+          seedSettlementAroundCastle(b, 'player', 'royal', true);
+        } else if (b.type !== 'wall' && b.type !== 'bridge') {
+          connectRoadToNetwork(b.gx, b.gy, 'player', 'royal');
+        }
         autoAssignJobs();
+        markTerritoryDirty();
         const bName = b.type === 'castle' ? 'Fortaleza' : (BUILDINGS_CATALOG[b.type]?.name || b.type);
         logEvent(`🔧 ¡${bName} tomada y restaurada bajo tu estandarte!`, 'good');
         updateHud(); renderSideDrawer(); renderBuildingModal();
@@ -3049,22 +3190,33 @@
         }
         state.citizens = survivors;
 
-        // 2A) Crecimiento orgánico de la población y abandono de edificios vacíos cuando baja demasiado la población
+        // 2A) Crecimiento orgánico de población POR CADA CASTILLO/CIUDAD del jugador + abandono si cae la población
         if (state.turn % 3 === 0) checkPopulationAbandonment();
+        const playerCastles = getPlayerCastles();
         const popCond = getPopulationConditions(eco);
         state.popGrowth = clamp(state.popGrowth + popCond.growthRate, 0, 100);
-        if (state.popGrowth >= 100 && popCond.housingFree > 0 && state.playerCastle) {
-          state.popGrowth = 0;
-          spawnCitizen('idle');
-          autoAssignJobs();
-          logEvent(`👶 ¡Las buenas condiciones atraen vida! Nuevo habitante (${state.citizens.length}/${popCond.popCap}).`, 'good');
+        for (const castle of playerCastles) {
+          const cSt = getCityStats(castle, eco);
+          castle.cityPopGrowth = clamp((castle.cityPopGrowth || 0) + cSt.growthRate, 0, 100);
+          if (castle.cityPopGrowth >= 100 && cSt.housingFree > 0) {
+            castle.cityPopGrowth = 0;
+            spawnCitizen('idle', castle.id);
+            autoAssignJobs();
+            const cLbl = castle.cityName || 'tu reino';
+            logEvent(`👶 ¡${cLbl} prospera! Nuevo habitante (${cSt.pop + 1}/${cSt.popCap}).`, 'good');
+          }
         }
+        // Sincronizar barra global con el promedio/capital
+        if (playerCastles.length > 0) state.popGrowth = Math.round(playerCastles[0].cityPopGrowth || 0);
 
-        // 2B) Crecimiento orgánico denso de casas y calles en tu ciudad (cuando hay comida y población creciendo)
-        if (state.turn % 2 === 0 && !starving && state.playerCastle && (popCond.popCap - state.citizens.length < 10)) {
-          growOrganicCity('player', state.playerCastle, 'royal');
-          if (state.buildings.filter(b => b.owner === 'player' && isBuildingActive(b) && b.type === 'house').length < 10) {
-            growOrganicCity('player', state.playerCastle, 'royal');
+        // 2B) Crecimiento orgánico denso de casas y calles alrededor de CADA Castillo propio!
+        if (state.turn % 2 === 0 && !starving && playerCastles.length > 0) {
+          for (const castle of playerCastles) {
+            const cSt = getCityStats(castle, eco);
+            if (cSt.popCap - cSt.pop < 10) {
+              if (growOrganicCity('player', castle, 'royal')) markTerritoryDirty();
+              if (cSt.houses < 8 && growOrganicCity('player', castle, 'royal')) markTerritoryDirty();
+            }
           }
         }
 
@@ -3205,6 +3357,7 @@
         if (!r || r.martyr || r.allied) return;
         if (r.relation < 15) { logEvent(`Necesitas relación ≥ +15 con "${r.name}" para aliarte.`, 'alert'); return; }
         r.allied = true;
+        markTerritoryDirty();
         logEvent(`🛡️ ¡Alianza temporal firmada con "${r.name}"! Lucharán a tu lado.`, 'good');
         updateHud(); renderSideDrawer();
       }
@@ -3224,6 +3377,7 @@
         for (const a of state.armies) {
           if (a.owner === r.id) a.facId = 'martyr';
         }
+        markTerritoryDirty();
         logEvent(`☠️ Ejecutaste al líder de "${r.name}". ¡Se volvió un MÁRTIR! Odio eterno (-100).`, 'alert');
         updateHud(); renderSideDrawer();
       }
@@ -3831,6 +3985,7 @@
           if (state.selectedRebelId && conqueredRebels.has(state.selectedRebelId)) closeRebelModal();
         }
         if (deadArmies.size > 0 || ruinedBuildings.size > 0 || conqueredRebels.size > 0) {
+          if (ruinedBuildings.size > 0 || conqueredRebels.size > 0) markTerritoryDirty();
           state.armies = state.armies.filter(a => !deadArmies.has(a.id) && armyTotalUnits(a) > 0);
           if (state.selectedArmyId && !state.armies.some(a => a.id === state.selectedArmyId)) selectArmy(null);
           updateHud(); renderArmyBar(); if (state.activePanel) renderSideDrawer();
@@ -3898,6 +4053,7 @@
       }
 
       function getDirLabel(type, dir) {
+        if (type === 'castle') return CASTLE_STYLES[dir % CASTLE_STYLES.length]?.name || 'Castillo';
         if (type === 'house') return HOUSE_STYLES[dir % HOUSE_STYLES.length]?.name || 'Casa';
         if (type === 'bridge') return dir === 0 ? 'NO-SE (\\)' : 'NE-SO (/)';
         if (type === 'wall') return dir === 0 ? 'NO-SE (\\)' : dir === 1 ? 'NE-SO (/)' : 'Esquina';
@@ -4020,7 +4176,7 @@
             if (pend) {
               if (pcTitle) pcTitle.textContent = `${cfg.name}${dirTxt}`;
               btnRot.style.display = cfg.dirs > 1 ? '' : 'none';
-              btnRot.textContent = state.activeBuild === 'house' ? '🔄 Estilo' : '🔄 Rotar';
+              btnRot.textContent = (state.activeBuild === 'house' || state.activeBuild === 'castle') ? '🔄 Estilo' : '🔄 Rotar';
               if (btnConfirm) {
                 btnConfirm.classList.toggle('invalid', !(check && check.ok));
                 btnConfirm.innerHTML = (check && check.ok)
@@ -4632,7 +4788,7 @@
 
         const bStatus = b.status || 'active';
         const cfg = BUILDINGS_CATALOG[b.type] || { name: 'Castillo Real', wood: 0, gold: 0, dirs: 1 };
-        const titleName = b.type === 'castle' ? 'Castillo Real'
+        const titleName = b.type === 'castle' ? (b.cityName || (b.isCapital ? 'Capital Real' : 'Castillo'))
           : b.type === 'house' ? (HOUSE_STYLES[(b.dir || 0) % HOUSE_STYLES.length]?.name || 'Casa')
           : cfg.name;
         const maxHp = b.maxHp || getBuildingMaxHp(b.type);
@@ -4754,15 +4910,26 @@
             </div>
           `;
         } else if (b.type === 'castle') {
-          const popCond = getPopulationConditions();
+          const cSt = getCityStats(b);
+          const cRate = cSt.growthRate > 0 ? `+${cSt.growthRate}%/año` : cSt.status;
           const eco = getEconomyBreakdown();
           bodyHtml = `
             <div class="rm-panel full">
-              <div class="rm-panel-title"><span>👑 Sede del Reino</span><span class="tag">${CASTLE_STYLES.find(s => s.id === (b.styleId || state.castleStyle))?.name || 'Bastión'}</span></div>
+              <div class="rm-panel-title"><span>${b.isCapital ? '👑 Capital Real' : '🏰 Ciudad / Colonia Propia'}</span><span class="tag">${CASTLE_STYLES.find(s => s.id === (b.styleId || state.castleStyle))?.name || 'Bastión'}</span></div>
               <div class="rm-stats-strip">
-                <span class="rm-stat-chip">👥 Población: ${popCond.pop}/${popCond.popCap}</span>
-                <span class="rm-stat-chip">🪙 Oro neto: ${eco.netGold >= 0 ? '+' : ''}${eco.netGold}/año</span>
-                <span class="rm-stat-chip">⚔️ Legiones: ${state.armies.filter(a => a.owner === 'player').length}</span>
+                <span class="rm-stat-chip">👥 Ciudad: ${cSt.pop}/${cSt.popCap}</span>
+                <span class="rm-stat-chip">🏘️ Casas: ${cSt.houses}</span>
+                <span class="rm-stat-chip">🏗️ Obras: ${cSt.buildingsCount}</span>
+                <span class="rm-stat-chip">🪙 Reino: ${eco.netGold >= 0 ? '+' : ''}${eco.netGold}/año</span>
+              </div>
+              <div class="mini-bar-row" title="Crecimiento poblacional de esta ciudad">
+                <span>🌱</span>
+                <div class="bar-track thin"><div class="bar-fill ${cSt.growthRate > 0 ? 'green' : cSt.growthRate < 0 ? 'red' : ''}" style="width:${Math.round(b.cityPopGrowth || 0)}%"></div></div>
+                <strong>${Math.round(b.cityPopGrowth || 0)}%</strong>
+              </div>
+              <div class="row"><span class="sub">Estado de la ciudad</span><span class="tag ${cSt.growthRate > 0 ? 'ally' : ''}">${cRate}</span></div>
+              <div style="margin-top:2px">
+                <button class="mini-btn" id="bm-cycle-castle">🎨 Cambiar estilo del castillo</button>
               </div>
               <div class="rm-actions" style="grid-template-columns:repeat(3,1fr)">
                 <button class="rm-act-btn" id="bm-go-pop"><span class="ra-main">👥 Pueblo</span><span class="ra-sub">Trabajos</span></button>
@@ -4851,6 +5018,7 @@
           state.wood += refund;
           state.buildings = state.buildings.filter(x => x.id !== b.id);
           autoAssignJobs();
+          markTerritoryDirty();
           logEvent(`🗑️ ${titleName} demolido (+${refund} madera).`, '');
           closeBuildingModal(); updateHud(); renderSideDrawer();
         };
@@ -4870,6 +5038,12 @@
         const jDec = modal.querySelector('#bm-jdec'); if (jDec) jDec.onclick = () => assignJobDelta(b.type, -1);
         const cyc = modal.querySelector('#bm-cycle-style');
         if (cyc) cyc.onclick = () => { b.dir = ((b.dir || 0) + 1) % HOUSE_STYLES.length; renderBuildingModal(); };
+        const cycC = modal.querySelector('#bm-cycle-castle');
+        if (cycC) cycC.onclick = () => {
+          const idx = CASTLE_STYLES.findIndex(s => s.id === (b.styleId || state.castleStyle));
+          b.styleId = CASTLE_STYLES[(idx + 1) % CASTLE_STYLES.length].id;
+          renderBuildingModal();
+        };
         const rotB = modal.querySelector('#bm-rot');
         if (rotB) rotB.onclick = () => { b.dir = ((b.dir || 0) + 1) % cfg.dirs; renderBuildingModal(); };
         const gp = modal.querySelector('#bm-go-pop'); if (gp) gp.onclick = () => { closeBuildingModal(); openPanel('pop'); };
@@ -4908,22 +5082,15 @@
         state.placingCastle = false;
         document.getElementById('start-modal').classList.add('hidden');
         state.playerCastle = { gx, gy, h, styleId: state.castleStyle };
-        state.buildings.push({
+        const capBldg = {
           id: state.nextId++, owner: 'player', type: 'castle',
+          cityName: 'Capital Real', isCapital: true, cityPopGrowth: 0,
           gx, gy, h, facId: 'royal', styleId: state.castleStyle, dir: 0, anim: 1.0,
-        });
-        for (let i = 0; i < 6; i++) spawnCitizen('idle');
-        // Plazoleta arenosa inicial y dos avenidas amplias frente al castillo + 2 casas iniciales de aldea
-        const seedRoads = [
-          [0,2,'avenue'],[1,2,'avenue'],[-1,2,'avenue'],[0,3,'avenue'],
-          [1,3,'avenue'],[2,3,'avenue'],[3,3,'avenue'],[4,3,'street'],[5,3,'street'],
-          [0,4,'avenue'],[0,5,'avenue'],[-1,5,'street'],[-2,5,'street'],[-3,5,'street'],
-        ];
-        for (const [dx, dy, kd] of seedRoads) {
-          if (!sampleTerrain(gx + dx + 0.5, gy + dy + 0.5).isWater) addRoadTile(gx + dx, gy + dy, 'player', kd, 'royal');
-        }
-        growOrganicCity('player', state.playerCastle, 'royal');
-        growOrganicCity('player', state.playerCastle, 'royal');
+        };
+        state.buildings.push(capBldg);
+        for (let i = 0; i < 6; i++) spawnCitizen('idle', capBldg.id);
+        seedSettlementAroundCastle(capBldg, 'player', 'royal', false);
+        markTerritoryDirty();
         // Guardia inicial lista para probar formaciones, división y rutas desde el primer momento
         createArmy('player', 'royal', gx + 2.2, gy + 1.4, { infantry: 2, archers: 1, cavalry: 0, siege: 0 }, 'Guardia Real', 'line');
         const wp = isoToWorld(gx, gy, h);
@@ -5240,10 +5407,27 @@
         b.onclick = () => nudgePendingBuild(dgx, dgy);
       });
       document.getElementById('news-ticker').onclick = () => { state.newsOpen = !state.newsOpen; renderNewsLog(); };
+      const btnTerr = document.getElementById('btn-territories');
+      if (btnTerr) btnTerr.onclick = (e) => {
+        state.territoryMode = (state.territoryMode + 1) % 3;
+        const btn = e.currentTarget;
+        btn.classList.toggle('active', state.territoryMode > 0);
+        btn.textContent = state.territoryMode === 2 ? '🗺️+' : state.territoryMode === 1 ? '🗺️' : '🗺️✕';
+        const modeTxt = state.territoryMode === 2 ? 'Mapa político siempre visible' : state.territoryMode === 1 ? 'Fronteras WorldBox automáticas al alejar' : 'Fronteras ocultas';
+        logEvent(`🗺️ ${modeTxt}.`, '');
+      };
       document.getElementById('btn-center').onclick = () => {
-        if (!state.playerCastle) return;
-        const p = isoToWorld(state.playerCastle.gx, state.playerCastle.gy, state.playerCastle.h);
-        cam.targetX = p.x; cam.targetY = p.y - 10; cam.targetZoom = 1.45;
+        const castles = getPlayerCastles();
+        if (castles.length > 0) {
+          const targetC = castles[state.castleCycleIdx % castles.length];
+          state.castleCycleIdx = (state.castleCycleIdx + 1) % castles.length;
+          const p = isoToWorld(targetC.gx, targetC.gy, targetC.h);
+          cam.targetX = p.x; cam.targetY = p.y - 10; cam.targetZoom = 1.45;
+          if (castles.length > 1) logEvent(`🏰 Centrado en ${targetC.cityName || 'Castillo'}.`, '');
+        } else if (state.playerCastle) {
+          const p = isoToWorld(state.playerCastle.gx, state.playerCastle.gy, state.playerCastle.h);
+          cam.targetX = p.x; cam.targetY = p.y - 10; cam.targetZoom = 1.45;
+        }
       };
       document.getElementById('btn-speed').onclick = (e) => {
         state.speed = state.speed === 1 ? 2 : state.speed === 2 ? 0 : 1;
@@ -5321,9 +5505,11 @@
             continue;
           }
           if (c.path.length === 0) {
-            // Elegir destino orgánico: su puesto de trabajo activo, una casa cercana o una casilla de avenida/plaza
-            const workList = state.buildings.filter(b => b.owner === 'player' && isBuildingActive(b) && b.type === c.job);
-            const houses = state.buildings.filter(b => b.owner === 'player' && isBuildingActive(b) && b.type === 'house');
+            // Cada aldeano se mueve principalmente por las calles y edificios de SU propia ciudad/castillo!
+            const homeC = state.buildings.find(b => b.id === c.homeCastleId && isBuildingActive(b)) || state.playerCastle;
+            const nearHome = (gx, gy) => !homeC || Math.hypot(gx - homeC.gx, gy - homeC.gy) <= 22;
+            const workList = state.buildings.filter(b => b.owner === 'player' && isBuildingActive(b) && b.type === c.job && nearHome(b.gx, b.gy));
+            const houses = state.buildings.filter(b => b.owner === 'player' && isBuildingActive(b) && b.type === 'house' && nearHome(b.gx, b.gy));
             let dest = null;
             if (workList.length && Math.random() < 0.62) {
               const wb = workList[c.id % workList.length];
@@ -5332,13 +5518,13 @@
               const hb = houses[Math.floor(Math.random() * houses.length)];
               dest = { gx: hb.gx + 0.5, gy: hb.gy + 0.5 };
             } else if (state.roads.size > 0 && Math.random() < 0.65) {
-              const pRoads = [...state.roads.values()].filter(r => r.owner === 'player');
+              const pRoads = [...state.roads.values()].filter(r => r.owner === 'player' && nearHome(r.gx, r.gy));
               if (pRoads.length) {
                 const rr = pRoads[Math.floor(Math.random() * pRoads.length)];
                 dest = { gx: rr.gx + 0.5, gy: rr.gy + 0.5 };
               }
             }
-            if (!dest && state.playerCastle) dest = { gx: state.playerCastle.gx + 0.5, gy: state.playerCastle.gy + 2.5 };
+            if (!dest && homeC) dest = { gx: homeC.gx + 0.5, gy: homeC.gy + 2.5 };
             if (dest) {
               c.targetGx = dest.gx; c.targetGy = dest.gy;
               c.path = findRoadPathForCitizen(c.gx, c.gy, dest.gx, dest.gy, 180);
@@ -6095,23 +6281,41 @@
           }
         }
 
-        // Etiquetas flotantes sobre cada Reino Rebelde (Nombre + Relación / Mártir)
-        ctx.font = 'bold 10px system-ui, sans-serif';
-        ctx.textAlign = 'center';
-        for (const r of state.rebels) {
-          const p = isoToWorld(r.gx + 0.5, r.gy + 0.5, r.h);
-          const lx = Math.round(p.x), ly = Math.round(p.y) - 54;
-          const badge = r.martyr ? `☠️ ${r.name} (-100)` : r.allied ? `🛡️ ${r.name} (Aliado)` : `🏴 ${r.name} (${r.relation > 0 ? '+' : ''}${r.relation})`;
-          const tw = ctx.measureText(badge).width + 12;
-          ctx.fillStyle = r.martyr ? 'rgba(92, 18, 18, 0.90)' : r.allied ? 'rgba(46, 66, 36, 0.90)' : 'rgba(18, 26, 32, 0.86)';
-          ctx.fillRect(lx - tw / 2, ly - 11, tw, 15);
-          ctx.strokeStyle = r.martyr ? '#e0584c' : r.allied ? '#a6c770' : '#d8b562';
-          ctx.lineWidth = 1 / Math.max(0.5, cam.zoom);
-          ctx.strokeRect(lx - tw / 2, ly - 11, tw, 15);
-          ctx.fillStyle = '#f4eedf';
-          ctx.fillText(badge, lx, ly);
+        // Etiquetas flotantes sobre cada Reino Rebelde y Ciudad Propia en zoom medio/cercano (de lejos se muestran los carteles políticos WorldBox!)
+        if (cam.zoom > 0.92 || state.territoryMode === 0) {
+          ctx.font = 'bold 10px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          for (const c of getPlayerCastles()) {
+            if (getPlayerCastles().length <= 1 && c.isCapital) continue;
+            const p = isoToWorld(c.gx + 0.5, c.gy + 0.5, c.h);
+            const lx = Math.round(p.x), ly = Math.round(p.y) - 56;
+            const cSt = getCityStats(c);
+            const badge = `${c.isCapital ? '👑' : '🏰'} ${c.cityName || 'Ciudad'} · 👥${cSt.pop}/${cSt.popCap}`;
+            const tw = ctx.measureText(badge).width + 12;
+            ctx.fillStyle = 'rgba(26, 34, 42, 0.88)';
+            ctx.fillRect(lx - tw / 2, ly - 11, tw, 15);
+            ctx.strokeStyle = '#d8b562';
+            ctx.lineWidth = 1 / Math.max(0.5, cam.zoom);
+            ctx.strokeRect(lx - tw / 2, ly - 11, tw, 15);
+            ctx.fillStyle = '#f7e6b2';
+            ctx.fillText(badge, lx, ly);
+          }
+          for (const r of state.rebels) {
+            const p = isoToWorld(r.gx + 0.5, r.gy + 0.5, r.h);
+            const lx = Math.round(p.x), ly = Math.round(p.y) - 54;
+            const badge = r.martyr ? `☠️ ${r.name} (-100)` : r.allied ? `🛡️ ${r.name} (Aliado)` : `🏴 ${r.name} (${r.relation > 0 ? '+' : ''}${r.relation})`;
+            const tw = ctx.measureText(badge).width + 12;
+            ctx.fillStyle = r.martyr ? 'rgba(92, 18, 18, 0.90)' : r.allied ? 'rgba(46, 66, 36, 0.90)' : 'rgba(18, 26, 32, 0.86)';
+            ctx.fillRect(lx - tw / 2, ly - 11, tw, 15);
+            ctx.strokeStyle = r.martyr ? '#e0584c' : r.allied ? '#a6c770' : '#d8b562';
+            ctx.lineWidth = 1 / Math.max(0.5, cam.zoom);
+            ctx.strokeRect(lx - tw / 2, ly - 11, tw, 15);
+            ctx.fillStyle = '#f4eedf';
+            ctx.fillText(badge, lx, ly);
+          }
         }
         drawProjectiles();
+        drawDistantTerritoryLabels();
       }
 
       function drawHoverAndGhost(t) {
@@ -6162,12 +6366,249 @@
           ctx.restore();
         } else if (state.activeBuild && state.activeBuild !== 'road') {
           const p = isoToWorld(gx + 0.5, gy + 0.5, targetTile.isWater ? 0.12 : targetTile.h);
-          const spr = getBuildingSprite(state.activeBuild, 'royal', 'bastion', state.buildDir);
+          const ghostStyle = state.activeBuild === 'castle' ? (CASTLE_STYLES[(state.buildDir || 0) % CASTLE_STYLES.length]?.id || 'bastion') : 'bastion';
+          const spr = getBuildingSprite(state.activeBuild, 'royal', ghostStyle, state.buildDir);
           ctx.save();
           ctx.globalAlpha = valid ? 0.82 : 0.38;
           ctx.drawImage(spr.canvas, Math.round(p.x) - spr.anchorX, Math.round(p.y) - spr.anchorY);
           ctx.restore();
         }
+      }
+
+      // =========================================================================
+      // 11B. FRONTERAS TERRITORIALES ESTILO WORLDBOX (ZONA CONQUISTADA Y ENEMIGOS)
+      // =========================================================================
+      const TERR_STEP = 2; // bloques de 2x2 casillas para bordes nítidos estilo WorldBox a 60 FPS!
+      let territoryDirty = true;
+      let territoryData = { cells: new Map(), borders: [], labels: [] };
+
+      function markTerritoryDirty() { territoryDirty = true; }
+
+      function getTerritoryPalette(owner, facId, allied, martyr) {
+        if (owner === 'player') return { fill: '#e03f36', border: '#ff8a7a', trim: '#f7d87c', name: 'Reina Roja' };
+        if (martyr) return { fill: '#4d1016', border: '#ff4840', trim: '#ff968f' };
+        if (allied) return { fill: '#57a84a', border: '#b3f294', trim: '#e0ffcf' };
+        if (facId === 'rebel_slate') return { fill: '#3f8fc2', border: '#99dcff', trim: '#d6f2ff' };
+        if (facId === 'rebel_moss')  return { fill: '#569447', border: '#a8e38d', trim: '#daf5c9' };
+        return { fill: '#d99c2b', border: '#ffda78', trim: '#fff0bd' }; // rebel_ochre
+      }
+
+      function rebuildTerritoryGrid() {
+        territoryDirty = false;
+        const bestMap = new Map(); // "bx,by" -> { bx, by, score, owner, facId, allied, martyr, h }
+        const rebelMap = new Map(state.rebels.map(r => [r.id, r]));
+
+        for (const b of state.buildings) {
+          if (!isBuildingActive(b) || b.owner === 'neutral') continue;
+          const isPlayer = b.owner === 'player';
+          const reb = isPlayer ? null : rebelMap.get(b.owner);
+          if (!isPlayer && !reb) continue;
+          const rad = b.type === 'castle' ? 14 : (b.type === 'barracks' || b.type === 'watchtower' || b.type === 'wall' || b.type === 'market' || b.type === 'war_camp') ? 8 : 6;
+          const weight = b.type === 'castle' ? 1.65 : 1.0;
+
+          const bx0 = Math.floor((b.gx - rad) / TERR_STEP);
+          const bx1 = Math.floor((b.gx + rad) / TERR_STEP);
+          const by0 = Math.floor((b.gy - rad) / TERR_STEP);
+          const by1 = Math.floor((b.gy + rad) / TERR_STEP);
+
+          for (let by = by0; by <= by1; by++) {
+            const cy = by * TERR_STEP + TERR_STEP * 0.5;
+            for (let bx = bx0; bx <= bx1; bx++) {
+              const cx = bx * TERR_STEP + TERR_STEP * 0.5;
+              const dist = Math.hypot(cx - (b.gx + 0.5), cy - (b.gy + 0.5));
+              if (dist > rad) continue;
+              const s = sampleTerrain(cx, cy);
+              if (s.isWater) continue;
+              const score = (1 - dist / (rad + 0.5)) * weight;
+              const k = `${bx},${by}`;
+              const prev = bestMap.get(k);
+              if (!prev || score > prev.score) {
+                bestMap.set(k, {
+                  bx, by, score, h: s.h,
+                  owner: b.owner,
+                  facId: isPlayer ? 'royal' : reb.facId,
+                  allied: Boolean(reb && reb.allied),
+                  martyr: Boolean(reb && reb.martyr),
+                });
+              }
+            }
+          }
+        }
+
+        // Precalcular aristas fronterizas (solo bordes exteriores / entre reinos) y centroides para etiquetas lejanas
+        const borders = [];
+        const statsByOwner = new Map();
+        const edgeDirs = [
+          { dx: 0, dy: -1, p0: [0, 0], p1: [1, 0] }, // N
+          { dx: 1, dy: 0,  p0: [1, 0], p1: [1, 1] }, // E
+          { dx: 0, dy: 1,  p0: [1, 1], p1: [0, 1] }, // S
+          { dx: -1, dy: 0, p0: [0, 1], p1: [0, 0] }, // W
+        ];
+
+        const vtxCache = new Map();
+        const getVtx = (gx, gy) => {
+          const vk = `${gx},${gy}`;
+          let v = vtxCache.get(vk);
+          if (!v) {
+            const s = sampleTerrain(gx, gy);
+            v = isoToWorld(gx, gy, s.isWater ? 0.1 : s.h);
+            vtxCache.set(vk, v);
+          }
+          return v;
+        };
+
+        for (const [k, cell] of bestMap.entries()) {
+          const gx0 = cell.bx * TERR_STEP, gy0 = cell.by * TERR_STEP;
+          const pT = getVtx(gx0, gy0);
+          const pR = getVtx(gx0 + TERR_STEP, gy0);
+          const pB = getVtx(gx0 + TERR_STEP, gy0 + TERR_STEP);
+          const pL = getVtx(gx0, gy0 + TERR_STEP);
+          cell.poly = [pT, pR, pB, pL];
+          cell.wx = (pT.x + pB.x) * 0.5;
+          cell.wy = (pT.y + pB.y) * 0.5;
+
+          const corners = [
+            [pT, pR], // N
+            [pR, pB], // E
+            [pB, pL], // S
+            [pL, pT], // W
+          ];
+          for (let di = 0; di < 4; di++) {
+            const ed = edgeDirs[di];
+            const nb = bestMap.get(`${cell.bx + ed.dx},${cell.by + ed.dy}`);
+            if (!nb || nb.owner !== cell.owner) {
+              borders.push({
+                a: corners[di][0], b: corners[di][1],
+                owner: cell.owner, facId: cell.facId, allied: cell.allied, martyr: cell.martyr,
+              });
+            }
+          }
+
+          let st = statsByOwner.get(cell.owner);
+          if (!st) {
+            st = { owner: cell.owner, facId: cell.facId, allied: cell.allied, martyr: cell.martyr, sumX: 0, sumY: 0, count: 0 };
+            statsByOwner.set(cell.owner, st);
+          }
+          st.sumX += cell.wx; st.sumY += cell.wy; st.count++;
+        }
+
+        // Etiquetas políticas por cada ciudad/reino (para leer territorios claramente desde lejos como en WorldBox!)
+        const labels = [];
+        const pCastles = getPlayerCastles();
+        for (const c of pCastles) {
+          const pw = isoToWorld(c.gx + 0.5, c.gy + 0.5, c.h);
+          const cSt = getCityStats(c);
+          labels.push({
+            owner: 'player', facId: 'royal', allied: false, martyr: false,
+            wx: pw.x, wy: pw.y,
+            title: c.isCapital ? `👑 REINA ROJA` : `🏰 ${c.cityName || 'Ciudadela'}`,
+            sub: `👥 ${cSt.pop}/${cSt.popCap}`,
+          });
+        }
+        for (const r of state.rebels) {
+          const st = statsByOwner.get(r.id);
+          const pw = st && st.count > 0 ? { x: st.sumX / st.count, y: st.sumY / st.count } : isoToWorld(r.gx + 0.5, r.gy + 0.5, r.h);
+          labels.push({
+            owner: r.id, facId: r.facId, allied: r.allied, martyr: r.martyr,
+            wx: pw.x, wy: pw.y,
+            title: r.martyr ? `☠️ ${r.name}` : r.allied ? `🛡️ ${r.name}` : `🏴 ${r.name}`,
+            sub: r.martyr ? 'Mártir -100' : r.allied ? 'Aliado' : `⚔️ ${Math.round(r.strength)}`,
+          });
+        }
+
+        territoryData = { cells: bestMap, borders, labels };
+      }
+
+      // Dibuja el relleno y las fronteras territoriales estilo WorldBox (muy nítidas desde lejos, discretas de cerca!)
+      function drawTerritoryOverlay(viewMinWX, viewMaxWX, viewMinWY, viewMaxWY) {
+        if (state.territoryMode === 0 || !state.started) return;
+        if (territoryDirty) rebuildTerritoryGrid();
+        if (territoryData.cells.size === 0) return;
+
+        // En modo Auto (1): fuerte al alejar la cámara (zoom <= 0.75), suave al acercar (zoom >= 1.35)
+        // En modo Siempre Visible (2): siempre vibrante estilo mapa político!
+        const farFactor = state.territoryMode === 2 ? 1.0 : clamp((1.35 - cam.zoom) / 0.75, 0, 1);
+        const fillAlpha = state.territoryMode === 2 ? 0.34 : (0.04 + farFactor * 0.34);
+        const borderAlpha = state.territoryMode === 2 ? 0.94 : (0.28 + farFactor * 0.66);
+
+        ctx.save();
+        // 1) Relleno translúcido por bloque territorial
+        if (fillAlpha > 0.03) {
+          ctx.globalAlpha = fillAlpha;
+          for (const cell of territoryData.cells.values()) {
+            if (cell.wx < viewMinWX - 60 || cell.wx > viewMaxWX + 60 || cell.wy < viewMinWY - 60 || cell.wy > viewMaxWY + 60) continue;
+            const pal = getTerritoryPalette(cell.owner, cell.facId, cell.allied, cell.martyr);
+            const [p0, p1, p2, p3] = cell.poly;
+            ctx.fillStyle = pal.fill;
+            ctx.beginPath();
+            ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.lineTo(p3.x, p3.y);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+
+        // 2) Contorno fronterizo exterior grueso y luminoso (estilo WorldBox!)
+        ctx.globalAlpha = borderAlpha;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        const baseLW = Math.max(1.8, (state.territoryMode === 2 || farFactor > 0.3 ? 3.2 : 1.9) / Math.max(0.22, cam.zoom));
+        // Sombra exterior fina para máximo contraste sobre nieve, arena y bosque
+        ctx.strokeStyle = 'rgba(12, 17, 22, 0.72)';
+        ctx.lineWidth = baseLW + (1.4 / Math.max(0.25, cam.zoom));
+        ctx.beginPath();
+        for (const br of territoryData.borders) {
+          if (br.a.x < viewMinWX - 60 || br.a.x > viewMaxWX + 60 || br.a.y < viewMinWY - 60 || br.a.y > viewMaxWY + 60) continue;
+          ctx.moveTo(br.a.x, br.a.y); ctx.lineTo(br.b.x, br.b.y);
+        }
+        ctx.stroke();
+
+        // Trazo interior de color vivo de cada reino
+        ctx.lineWidth = baseLW;
+        for (const br of territoryData.borders) {
+          if (br.a.x < viewMinWX - 60 || br.a.x > viewMaxWX + 60 || br.a.y < viewMinWY - 60 || br.a.y > viewMaxWY + 60) continue;
+          const pal = getTerritoryPalette(br.owner, br.facId, br.allied, br.martyr);
+          ctx.strokeStyle = pal.border;
+          ctx.beginPath();
+          ctx.moveTo(br.a.x, br.a.y); ctx.lineTo(br.b.x, br.b.y);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Grandes carteles políticos sobre territorios conquistados cuando miras desde lejos (estilo WorldBox!)
+      function drawDistantTerritoryLabels() {
+        if (state.territoryMode === 0 || !state.started) return;
+        if (state.territoryMode !== 2 && cam.zoom > 0.92) return;
+        if (territoryDirty) rebuildTerritoryGrid();
+
+        const invZ = 1 / Math.max(0.16, cam.zoom);
+        const fontPx = Math.round(clamp(12 * invZ, 11, 56));
+        const subPx = Math.round(fontPx * 0.72);
+        const padX = Math.round(10 * invZ), boxH = Math.round((fontPx + subPx) * 1.18);
+
+        ctx.save();
+        ctx.textAlign = 'center';
+        for (const lb of territoryData.labels) {
+          const pal = getTerritoryPalette(lb.owner, lb.facId, lb.allied, lb.martyr);
+          const lx = Math.round(lb.wx), ly = Math.round(lb.wy - 22 * invZ);
+          ctx.font = `900 ${fontPx}px system-ui, sans-serif`;
+          const w1 = ctx.measureText(lb.title).width;
+          ctx.font = `700 ${subPx}px ui-monospace, monospace`;
+          const w2 = ctx.measureText(lb.sub).width;
+          const bw = Math.max(w1, w2) + padX * 2;
+          ctx.fillStyle = 'rgba(14, 21, 27, 0.84)';
+          ctx.fillRect(lx - bw * 0.5, ly - boxH * 0.65, bw, boxH);
+          ctx.strokeStyle = pal.border;
+          ctx.lineWidth = Math.max(1.2, 1.8 * invZ);
+          ctx.strokeRect(lx - bw * 0.5, ly - boxH * 0.65, bw, boxH);
+          ctx.fillStyle = pal.trim;
+          ctx.font = `900 ${fontPx}px system-ui, sans-serif`;
+          ctx.fillText(lb.title, lx, ly - subPx * 0.15);
+          ctx.fillStyle = '#e8e2d3';
+          ctx.font = `700 ${subPx}px ui-monospace, monospace`;
+          ctx.fillText(lb.sub, lx, ly + subPx * 0.88);
+        }
+        ctx.restore();
       }
 
       // =========================================================================
@@ -6237,6 +6678,7 @@
           for (const l of touched) pruneCache(l);
         }
 
+        drawTerritoryOverlay(viewMinWX, viewMaxWX, viewMinWY, viewMaxWY);
         drawWorldEntities(activeLod, simTime);
         drawHoverAndGhost(simTime);
 
