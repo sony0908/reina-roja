@@ -442,6 +442,88 @@
     }
     .start-cta:hover { filter: brightness(1.08); }
 
+    /* ===== PANTALLA DEDICADA DE REINO REBELDE (1 SOLO REINO, CLARA Y GRANDE) ===== */
+    #rebel-modal {
+      position: fixed; inset: 0; z-index: 38;
+      display: flex; align-items: center; justify-content: center; padding: 14px;
+      background: rgba(10, 16, 21, 0.70); backdrop-filter: blur(5px);
+    }
+    #rebel-modal.hidden { display: none; }
+    .rm-card {
+      width: 560px; max-width: 100%; max-height: 90vh; overflow-y: auto;
+      background: linear-gradient(180deg, rgba(26, 37, 45, 0.98), rgba(16, 24, 30, 0.99));
+      border: 1px solid rgba(216, 181, 98, 0.45); border-radius: 16px;
+      padding: 16px 18px; box-shadow: 0 24px 64px rgba(0,0,0,0.68);
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .rm-card.martyr { border-color: rgba(201, 71, 62, 0.78); background: linear-gradient(180deg, rgba(44, 20, 22, 0.98), rgba(22, 13, 15, 0.99)); }
+    .rm-card.ally { border-color: rgba(152, 181, 105, 0.72); }
+    .rm-hero {
+      display: flex; align-items: center; gap: 14px;
+      padding-bottom: 11px; border-bottom: 1px solid var(--border);
+    }
+    .rm-portrait {
+      width: 112px; height: 84px; flex-shrink: 0; border-radius: 11px;
+      border: 1px solid rgba(216, 181, 98, 0.35); background: #263640;
+      image-rendering: pixelated; image-rendering: crisp-edges;
+    }
+    .rm-title-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+    .rm-name { font-size: 19px; font-weight: 900; color: var(--accent); letter-spacing: 0.02em; line-height: 1.15; }
+    .rm-card.martyr .rm-name { color: #ff9c94; }
+    .rm-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+    .rm-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .rm-panel {
+      background: rgba(12, 18, 23, 0.62); border: 1px solid rgba(255,255,255,0.09);
+      border-radius: 11px; padding: 10px 12px; display: flex; flex-direction: column; gap: 7px;
+    }
+    .rm-panel.full { grid-column: 1 / -1; }
+    .rm-panel-title {
+      font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.06em;
+      color: var(--muted); display: flex; align-items: center; justify-content: space-between;
+    }
+    .rm-big-val { font-family: var(--mono); font-size: 18px; font-weight: 900; color: var(--text); }
+    .rm-stats-strip {
+      display: flex; flex-wrap: wrap; gap: 6px; font-family: var(--mono); font-size: 11.5px;
+    }
+    .rm-stat-chip {
+      padding: 4px 8px; border-radius: 7px; background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.09); color: var(--text);
+    }
+    .rm-actions {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+      padding-top: 4px;
+    }
+    .rm-act-btn {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+      padding: 9px 8px; border-radius: 10px; cursor: pointer;
+      background: rgba(255,255,255,0.06); border: 1px solid var(--border); color: var(--text);
+      transition: all 0.14s ease;
+    }
+    .rm-act-btn:hover { background: rgba(216, 181, 98, 0.22); border-color: var(--accent); transform: translateY(-1px); }
+    .rm-act-btn.good { border-color: rgba(152, 181, 105, 0.50); background: rgba(152, 181, 105, 0.12); }
+    .rm-act-btn.good:hover { background: rgba(152, 181, 105, 0.26); }
+    .rm-act-btn.danger { border-color: rgba(201, 71, 62, 0.55); background: rgba(201, 71, 62, 0.12); color: #ffb9b2; }
+    .rm-act-btn.danger:hover { background: rgba(201, 71, 62, 0.28); }
+    .rm-act-btn .ra-main { font-size: 12.5px; font-weight: 800; }
+    .rm-act-btn .ra-sub { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+    .rm-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .rebel-row-btn {
+      width: 100%; text-align: left; cursor: pointer;
+      background: rgba(15, 22, 27, 0.78); border: 1px solid rgba(255,255,255,0.10);
+      border-radius: 10px; padding: 9px 10px; color: var(--text);
+      display: flex; flex-direction: column; gap: 5px; transition: all 0.14s ease;
+    }
+    .rebel-row-btn:hover { border-color: var(--accent); background: rgba(30, 42, 50, 0.88); }
+    .rebel-row-btn.martyr { border-color: rgba(201,71,62,0.65); background: rgba(42, 18, 20, 0.76); }
+    .rebel-row-btn.ally { border-color: rgba(152,181,105,0.60); }
+    @media (max-width: 600px) {
+      .rm-card { padding: 13px 13px; }
+      .rm-portrait { width: 88px; height: 68px; }
+      .rm-name { font-size: 16.5px; }
+      .rm-grid { grid-template-columns: 1fr; }
+      .rm-actions { grid-template-columns: repeat(2, 1fr); }
+    }
+
     @media (max-width: 720px) {
       .hide-sm { display: none !important; }
       #hud-top { gap: 6px; padding: 5px 9px; top: 6px; }
@@ -468,6 +550,9 @@
   </style>
 </head>
 <body>
+  <!-- MODAL DEDICADO PARA UN SOLO REINO REBELDE -->
+  <div id="rebel-modal" class="hidden" role="dialog" aria-modal="true" aria-label="Información del Reino Rebelde"></div>
+
   <!-- MODAL DE FUNDACIÓN: ELIGE TU CASTILLO ENTRE LOS 6 ESTILOS -->
   <div id="start-modal">
     <div class="modal-card">
@@ -2011,6 +2096,7 @@
         roadPanMode: false,  // Alterna entre Dibujar camino vs Mover mapa en celulares
         citizens: [],        // { id, name, job, happiness, gx, gy, targetGx, targetGy, workBuildingId }
         popGrowth: 0,        // Progreso orgánico (0..100) hacia el próximo habitante según condiciones del reino
+        rebelCooldown: 0,    // Años de enfriamiento antes de que pueda fundarse otro Reino Rebelde nuevo
         rebels: [],          // { id, name, facId, castleStyle, gx, gy, h, relation, martyr, allied, profile, pressure, countermeasures[], strength, hiddenStrength, spied }
         agents: [],          // Unidades viajando: fleeing_rebel | spy | army
         armies: [],          // Ejércitos tácticos persistentes en el mapa (jugador y rebeldes)
@@ -2511,7 +2597,10 @@
       function findRebelSite() {
         const c = state.playerCastle;
         const playerBiome = sampleTerrain(c.gx + 0.5, c.gy + 0.5).biome;
-        const usedBiomes = new Set(state.rebels.map(r => r.biome));
+        const usedBiomes = new Set([
+          ...state.rebels.map(r => r.biome),
+          ...state.agents.filter(a => a.kind === 'fleeing_rebel' && a.pendingBiome !== undefined).map(a => a.pendingBiome),
+        ]);
         // Priorizar biomas distintos al del jugador y que aún no tengan un reino rebelde
         const priorityOrder = [1, 3, 2, 4, 5, 0]; // Tundra, Desierto, Desierto Helado, Sabana, Boreal, Otoñal
         const preferred = priorityOrder.filter(b => b !== playerBiome && !usedBiomes.has(b));
@@ -2560,7 +2649,10 @@
         const palKey = biomeInfo.pal || REBEL_PALETTE_KEYS[state.rebels.length % REBEL_PALETTE_KEYS.length];
         const stylePool = CASTLE_STYLES.filter(cs => cs.id !== state.castleStyle);
         const cStyle = stylePool[state.rebels.length % stylePool.length].id;
-        const usedNames = new Set(state.rebels.map(r => r.name));
+        const usedNames = new Set([
+          ...state.rebels.map(r => r.name),
+          ...state.agents.filter(a => a.kind === 'fleeing_rebel' && a.pendingName).map(a => a.pendingName),
+        ]);
         const namePool = [...biomeInfo.names, ...REBEL_NAMES];
         const chosenName = namePool.find(n => !usedNames.has(n)) || `${biomeInfo.names[0]} ${state.rebels.length + 1}`;
         const distFromCastle = Math.round(Math.hypot(site.gx - state.playerCastle.gx, site.gy - state.playerCastle.gy));
@@ -2596,6 +2688,8 @@
         state.agents.push({
           id: state.nextId++,
           kind: 'fleeing_rebel',
+          pendingBiome: site.biome,
+          pendingName: chosenName,
           gx: citizen.gx, gy: citizen.gy,
           targetGx: site.gx, targetGy: site.gy,
           speed: Math.max(12, travelDist / 6.5),
@@ -2730,22 +2824,50 @@
         state.wood = Math.max(0, Math.round(state.wood + state.netWood));
         state.gold = Math.max(0, Math.round(state.gold + state.netGold));
 
-        // 2) Felicidad de ciudadanos y disparo de rebeliones (Sección 3 & 4)
+        // 2) Felicidad de ciudadanos y disparo de rebeliones (con enfriamiento para no saturar el mapa!)
+        if (state.rebelCooldown > 0) state.rebelCooldown--;
         const starving = state.food <= 0;
-        const taxPenalty = state.taxLevel === 0 ? 3 : state.taxLevel === 1 ? -1 : -9;
+        const taxPenalty = state.taxLevel === 0 ? 3 : state.taxLevel === 1 ? -1 : -8;
         const survivors = [];
         let rebelledThisTick = false;
 
         for (const c of state.citizens) {
           let dh = taxPenalty;
-          if (starving) dh -= 14;
+          if (starving) dh -= 12;
           else if (state.food > state.citizens.length * 3) dh += 3;
-          if (c.job === 'idle') dh -= 2;
+          if (c.job === 'idle') dh -= 1;
           c.happiness = clamp(c.happiness + dh, 0, 100);
 
           if (c.happiness <= 0 && !rebelledThisTick && state.citizens.length > 2) {
             rebelledThisTick = true;
-            triggerRebellion(c);
+            const pendingFounders = state.agents.filter(a => a.kind === 'fleeing_rebel' && !a.reinforceId).length;
+            const canFoundNew = (state.rebels.length + pendingFounders) < 6 && state.rebelCooldown <= 0;
+            if (canFoundNew) {
+              state.rebelCooldown = 14;
+              triggerRebellion(c);
+            } else if (state.rebels.length > 0) {
+              // Si ya hay reinos rebeldes recientes o el mapa alcanzó el límite de 6 biomas, refuerza un reino existente
+              const targetR = state.rebels[Math.floor(Math.random() * state.rebels.length)];
+              const travelDist = Math.hypot(targetR.gx - c.gx, targetR.gy - c.gy);
+              state.agents.push({
+                id: state.nextId++, kind: 'fleeing_rebel', reinforceId: targetR.id,
+                gx: c.gx, gy: c.gy, targetGx: targetR.gx, targetGy: targetR.gy,
+                speed: Math.max(12, travelDist / 6.5), facId: targetR.facId,
+                onArrive: () => {
+                  const rr = state.rebels.find(x => x.id === targetR.id);
+                  if (rr) {
+                    rr.strength += 10;
+                    logEvent(`🔥 ${c.name} se unió al reino rebelde "${rr.name}" (+10 fuerza).`, 'alert');
+                    renderRebelModal();
+                  }
+                },
+              });
+              logEvent(`⚠️ ${c.name} desertó para reforzar a "${targetR.name}".`, 'alert');
+            } else {
+              // Aún viaja un fundador hacia su bioma: no spamear otro a la vez
+              c.happiness = 15;
+              survivors.push(c);
+            }
           } else {
             survivors.push(c);
           }
@@ -2821,6 +2943,7 @@
 
         updateHud();
         if (state.activePanel) renderSideDrawer();
+        if (state.selectedRebelId) renderRebelModal();
       }
 
       // =========================================================================
@@ -2862,6 +2985,7 @@
               logEvent(`🚨 Espía descubierto en "${r.name}" por su contraespionaje.`, 'alert');
             }
             updateHud(); renderSideDrawer();
+            if (state.selectedRebelId === rebelId) renderRebelModal();
           },
         });
         logEvent(`🕵️ Espía infiltrándose rumbo a "${r.name}"...`, 'spy');
@@ -2960,6 +3084,7 @@
               logEvent(`🛡️ Asalto rechazado en "${r.name}"${hadHidden ? ' (¡salieron tropas ocultas de sus carpas!)' : ''} — Fuerza restante: ${Math.round(r.strength + r.hiddenStrength)}.`, 'alert');
             }
             updateHud(); renderSideDrawer();
+            if (state.selectedRebelId === rebelId) renderRebelModal();
           },
         });
         logEvent(`⚔️ Tropas reales ${fromAmbush ? 'emboscando desde Carpa de Guerra' : 'marchando'} hacia "${r.name}"...`, 'alert');
@@ -3933,53 +4058,207 @@
         } else if (state.activePanel === 'rebels') {
           drawer.innerHTML = `
             ${drawerHeader(`🏴 Rebeldes (${state.rebels.length})`, 'rebels')}
-            ${state.rebels.length === 0 ? `<div class="box"><div class="sub">Sin reinos rebeldes activos.</div></div>` : state.rebels.map(r => {
-              const relPct = Math.round(((r.relation + 100) / 200) * 100);
-              return `
-                <div class="rebel-card ${r.martyr ? 'martyr' : r.allied ? 'ally' : ''}">
-                  <div class="row">
-                    <strong>${r.name}</strong>
-                    ${r.martyr ? '<span class="tag martyr">☠️ -100</span>'
-                      : r.allied ? '<span class="tag ally">🛡️ Aliado</span>'
-                      : `<span class="tag">${r.relation > 0 ? '+' : ''}${r.relation}</span>`}
-                  </div>
-                  <div class="row" style="font-size:11px;color:var(--muted)">
-                    <span>${(BIOMES[r.biome] || BIOMES[0]).icon} ${(BIOMES[r.biome] || BIOMES[0]).name}</span>
-                    <strong>⚔️${Math.round(r.strength)}${(r.hiddenStrength || 0) > 0 ? (r.spied ? `+${Math.round(r.hiddenStrength)}` : '+?') : ''}</strong>
-                  </div>
-                  <div class="mini-bar-row"><span title="Relación">🤝</span><div class="bar-track thin"><div class="bar-fill ${r.relation<0?'red':'green'}" style="width:${relPct}%"></div></div><strong>${r.relation}</strong></div>
-                  <div class="mini-bar-row"><span title="Presión Reina Roja">🧬</span><div class="bar-track thin"><div class="bar-fill red" style="width:${Math.round(r.pressure)}%"></div></div><strong>${Math.round(r.pressure)}%</strong></div>
-                  ${r.countermeasures.length ? `<div style="display:flex;flex-wrap:wrap;gap:3px">${r.countermeasures.map(id => {
-                    const cm = Object.values(COUNTERMEASURES).find(x => x.id === id);
-                    return `<span class="tag counter">🧬 ${cm ? cm.name : id}</span>`;
-                  }).join('')}</div>` : ''}
-                  <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:2px">
-                    <button class="mini-btn" data-jump="${r.id}" title="Ir">📍</button>
-                    <button class="mini-btn" data-spy="${r.id}" title="Espiar">🕵️</button>
-                    ${!r.martyr ? `<button class="mini-btn" data-trade="${r.id}" title="Comerciar">🤝</button>` : ''}
-                    ${!r.martyr && !r.allied ? `<button class="mini-btn" data-ally="${r.id}" title="Aliar">🛡️</button>` : ''}
-                    <button class="mini-btn danger" data-atk="${r.id}" title="Atacar">⚔️</button>
-                    ${!r.martyr ? `<button class="mini-btn danger" data-exec="${r.id}" title="Ejecutar líder">☠️</button>` : ''}
-                  </div>
-                </div>
-              `;
-            }).join('')}
+            ${state.rebels.length === 0 ? `<div class="box"><div class="sub">Sin reinos rebeldes activos.</div></div>` : `
+              <div class="sub" style="padding:0 2px">Toca un reino para abrir su pantalla completa:</div>
+              ${state.rebels.map(r => {
+                const bi = BIOMES[r.biome] || BIOMES[0];
+                const relPct = Math.round(((r.relation + 100) / 200) * 100);
+                const statusTag = r.martyr ? '<span class="tag martyr">☠️ Mártir</span>'
+                  : r.allied ? '<span class="tag ally">🛡️ Aliado</span>'
+                  : `<span class="tag">${r.relation > 0 ? '+' : ''}${r.relation}</span>`;
+                return `
+                  <button class="rebel-row-btn ${r.martyr ? 'martyr' : r.allied ? 'ally' : ''}" data-open-rebel="${r.id}">
+                    <div class="row">
+                      <strong>${r.name}</strong>
+                      ${statusTag}
+                    </div>
+                    <div class="row" style="font-size:11px;color:var(--muted)">
+                      <span>${bi.icon} ${bi.name}</span>
+                      <span>⚔️ ${Math.round(r.strength)}${(r.hiddenStrength || 0) > 0 ? (r.spied ? `+${Math.round(r.hiddenStrength)}` : '+?') : ''} · Ver ▸</span>
+                    </div>
+                    <div class="bar-track thin"><div class="bar-fill ${r.relation<0?'red':'green'}" style="width:${relPct}%"></div></div>
+                  </button>
+                `;
+              }).join('')}
+            `}
           `;
-          drawer.querySelectorAll('[data-jump]').forEach(b => b.onclick = () => {
-            const r = state.rebels.find(x => x.id === b.dataset.jump);
-            if (r) { const p = isoToWorld(r.gx, r.gy, r.h); cam.targetX = p.x; cam.targetY = p.y; cam.targetZoom = Math.max(cam.targetZoom, 1.3); }
-          });
-          drawer.querySelectorAll('[data-spy]').forEach(b => b.onclick = () => sendSpyToRebel(b.dataset.spy));
-          drawer.querySelectorAll('[data-trade]').forEach(b => b.onclick = () => tradeWithRebel(b.dataset.trade));
-          drawer.querySelectorAll('[data-ally]').forEach(b => b.onclick = () => proposeAlliance(b.dataset.ally));
-          drawer.querySelectorAll('[data-atk]').forEach(b => b.onclick = () => attackRebel(b.dataset.atk));
-          drawer.querySelectorAll('[data-exec]').forEach(b => b.onclick = () => executeRebelLeader(b.dataset.exec));
+          drawer.querySelectorAll('[data-open-rebel]').forEach(b => b.onclick = () => openRebelModal(b.dataset.openRebel));
         }
 
         const helpBtn = drawer.querySelector('#dr-help');
         if (helpBtn) helpBtn.onclick = () => { state.helpOpen = !state.helpOpen; renderSideDrawer(); };
         const closeBtn = drawer.querySelector('#dr-close');
         if (closeBtn) closeBtn.onclick = () => openPanel(null);
+      }
+
+      // Pantalla dedicada, clara y grande de UN SOLO Reino Rebelde (al pincharlo en el mapa o en la lista)
+      function openRebelModal(rebelId) {
+        const r = state.rebels.find(x => x.id === rebelId);
+        if (!r) return;
+        state.selectedRebelId = rebelId;
+        state.newsOpen = false; renderNewsLog();
+        setBuildMenuOpen(false);
+        if (state.activePanel) openPanel(null);
+        renderRebelModal();
+      }
+
+      function closeRebelModal() {
+        state.selectedRebelId = null;
+        const modal = document.getElementById('rebel-modal');
+        if (modal) { modal.classList.add('hidden'); modal.innerHTML = ''; }
+      }
+
+      function renderRebelModal() {
+        const modal = document.getElementById('rebel-modal');
+        if (!modal) return;
+        if (!state.selectedRebelId) { modal.classList.add('hidden'); return; }
+        const r = state.rebels.find(x => x.id === state.selectedRebelId);
+        if (!r) { closeRebelModal(); return; }
+
+        const bi = BIOMES[r.biome] || BIOMES[0];
+        const dist = state.playerCastle ? Math.round(Math.hypot(r.gx - state.playerCastle.gx, r.gy - state.playerCastle.gy)) : 0;
+        const relPct = Math.round(((r.relation + 100) / 200) * 100);
+        const relState = r.martyr ? '☠️ Mártir · Odio Eterno (-100)'
+          : r.allied ? '🛡️ Reino Aliado'
+          : r.relation >= 15 ? '🤝 Favorable (Listo para Alianza)'
+          : r.relation >= -15 ? '⚖️ Neutral / Tenso' : '⚔️ Hostil';
+        const rBldgs = state.buildings.filter(b => b.owner === r.id);
+        const rHouses = rBldgs.filter(b => b.type === 'house').length;
+        const rWalls = rBldgs.filter(b => b.type === 'wall' || b.type === 'watchtower').length;
+        const rCamps = rBldgs.filter(b => b.type === 'war_camp').length;
+        const rSiege = rBldgs.filter(b => b.type === 'catapult').length;
+        const rArmies = state.armies.filter(a => a.owner === r.id);
+        const rFieldTroops = rArmies.reduce((s, a) => s + armyTotalUnits(a), 0);
+        const maxProf = Math.max(20, r.profile.eco, r.profile.mil, r.profile.def, r.profile.exp);
+        const hiddenTxt = (r.hiddenStrength || 0) > 0
+          ? (r.spied ? ` + ${Math.round(r.hiddenStrength)} ocultas en carpas` : ' + ? ocultas')
+          : '';
+
+        modal.classList.remove('hidden');
+        modal.innerHTML = `
+          <div class="rm-card ${r.martyr ? 'martyr' : r.allied ? 'ally' : ''}">
+            <div class="rm-hero">
+              <canvas class="rm-portrait" id="rm-castle-cv" width="112" height="84"></canvas>
+              <div class="rm-title-col">
+                <div class="row" style="align-items:flex-start">
+                  <div class="rm-name">${r.name}</div>
+                  <button class="close-x" id="rm-close" title="Cerrar (Esc)">×</button>
+                </div>
+                <div class="rm-meta">
+                  <span class="tag">${bi.icon} ${bi.name}</span>
+                  <span>Líder: <strong style="color:var(--text)">${r.leader || 'Rebelde'}</strong></span>
+                  <span>· ${dist} casillas (${r.gx}, ${r.gy})</span>
+                </div>
+                <div>
+                  <span class="tag ${r.martyr ? 'martyr' : r.allied ? 'ally' : ''}">${relState}</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="rm-grid">
+              <div class="rm-panel">
+                <div class="rm-panel-title"><span>🤝 Relación Diplomática</span><span class="rm-big-val" style="font-size:15px">${r.relation > 0 ? '+' : ''}${r.relation}</span></div>
+                <div class="bar-track"><div class="bar-fill ${r.relation < 0 ? 'red' : 'green'}" style="width:${relPct}%"></div></div>
+                <div class="sub">${r.martyr ? 'Jamás negociará ni se aliará contigo.' : r.allied ? 'Aporta +4 oro/año y lucha de tu lado.' : 'Sube a +15 comerciando o espiando para proponer Alianza.'}</div>
+              </div>
+
+              <div class="rm-panel">
+                <div class="rm-panel-title"><span>⚔️ Poder Militar</span><span class="rm-big-val" style="font-size:15px">${Math.round(r.strength)}${r.spied && r.hiddenStrength ? `+${Math.round(r.hiddenStrength)}` : (r.hiddenStrength ? '+?' : '')}</span></div>
+                <div class="rm-stats-strip">
+                  <span class="rm-stat-chip">🏰 Guarnición: ${Math.round(r.strength)}${hiddenTxt}</span>
+                  <span class="rm-stat-chip">🚩 Legiones: ${rArmies.length} (${rFieldTroops} trop.)</span>
+                </div>
+              </div>
+
+              <div class="rm-panel">
+                <div class="rm-panel-title"><span>🧬 Evolución Reina Roja</span><strong style="font-family:var(--mono);color:#ffaca3">${Math.round(r.pressure)}%</strong></div>
+                <div class="bar-track"><div class="bar-fill red" style="width:${Math.round(r.pressure)}%"></div></div>
+                ${r.countermeasures.length ? `<div style="display:flex;flex-wrap:wrap;gap:4px">${r.countermeasures.map(id => {
+                  const cm = Object.values(COUNTERMEASURES).find(x => x.id === id);
+                  return `<span class="tag counter" title="${cm ? cm.desc : ''}">🧬 ${cm ? cm.name : id}</span>`;
+                }).join('')}</div>` : `<div class="sub">Aún no desarrolló contramedidas específicas contra tu estilo.</div>`}
+              </div>
+
+              <div class="rm-panel">
+                <div class="rm-panel-title"><span>📊 Perfil Táctico IA</span><span class="tag ${r.spied ? 'ally' : ''}">${r.spied ? '🕵️ Espiado' : '🔒 Oculto'}</span></div>
+                ${r.spied ? [['🌾 Eco', r.profile.eco, 'green'], ['⚔️ Mil', r.profile.mil, 'red'], ['🛡️ Def', r.profile.def, 'sky'], ['🏰 Exp', r.profile.exp, '']].map(([lbl, val, cls]) => `
+                  <div class="mini-bar-row" style="grid-template-columns:46px 1fr 26px"><span>${lbl}</span><div class="bar-track thin"><div class="bar-fill ${cls}" style="width:${Math.min(100, Math.round(val / maxProf * 100))}%"></div></div><strong>${val}</strong></div>
+                `).join('') : `<div class="sub">Envía un espía para revelar su perfil táctico y tropas escondidas en carpas.</div>`}
+              </div>
+
+              <div class="rm-panel full">
+                <div class="rm-panel-title"><span>🏘️ Infraestructura del Reino</span><span class="sub">${rBldgs.length} edificios</span></div>
+                <div class="rm-stats-strip">
+                  <span class="rm-stat-chip">${svgIco('house')} ${rHouses} Casas</span>
+                  <span class="rm-stat-chip">${svgIco('wall')} ${rWalls} Defensas</span>
+                  <span class="rm-stat-chip">${svgIco('catapult')} ${rSiege} Catapultas</span>
+                  <span class="rm-stat-chip">${svgIco('camp')} ${rCamps} Carpas</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="rm-actions">
+              <button class="rm-act-btn" id="rm-spy">
+                <span class="ra-main">🕵️ Espiar</span>
+                <span class="ra-sub">${state.spiesReady} listos</span>
+              </button>
+              ${!r.martyr ? `<button class="rm-act-btn good" id="rm-trade">
+                <span class="ra-main">🤝 Comerciar</span>
+                <span class="ra-sub">20 rec → +18 oro</span>
+              </button>` : ''}
+              ${!r.martyr && !r.allied ? `<button class="rm-act-btn good" id="rm-ally">
+                <span class="ra-main">🛡️ Aliar</span>
+                <span class="ra-sub">Req. rel ≥ +15</span>
+              </button>` : ''}
+              <button class="rm-act-btn danger" id="rm-atk">
+                <span class="ra-main">⚔️ Atacar</span>
+                <span class="ra-sub">20 oro</span>
+              </button>
+              ${!r.martyr ? `<button class="rm-act-btn danger" id="rm-exec">
+                <span class="ra-main">☠️ Ejecutar Líder</span>
+                <span class="ra-sub">Vuelve Mártir</span>
+              </button>` : ''}
+              <button class="rm-act-btn" id="rm-jump">
+                <span class="ra-main">📍 Ver en Mapa</span>
+                <span class="ra-sub">Centrar cámara</span>
+              </button>
+            </div>
+
+            <div class="rm-footer">
+              <button class="mini-btn" id="rm-list">📋 Ver todos los reinos (${state.rebels.length})</button>
+              <button class="mini-btn" id="rm-close-btn">Cerrar</button>
+            </div>
+          </div>
+        `;
+
+        // Pintar retrato vivo del castillo de este reino con su estilo y facción exacta!
+        const cv = modal.querySelector('#rm-castle-cv');
+        if (cv) {
+          const cctx = cv.getContext('2d');
+          cctx.fillStyle = r.martyr ? '#2a1a1d' : '#283945';
+          cctx.fillRect(0, 0, 112, 84);
+          const spr = getBuildingSprite('castle', r.facId, r.castleStyle || 'bastion');
+          cctx.imageSmoothingEnabled = false;
+          cctx.drawImage(spr.canvas, Math.round(56 - spr.anchorX), Math.round(64 - spr.anchorY));
+        }
+
+        modal.onclick = (e) => { if (e.target === modal) closeRebelModal(); };
+        modal.querySelector('#rm-close').onclick = closeRebelModal;
+        modal.querySelector('#rm-close-btn').onclick = closeRebelModal;
+        modal.querySelector('#rm-list').onclick = () => { closeRebelModal(); openPanel('rebels'); };
+        modal.querySelector('#rm-jump').onclick = () => {
+          const p = isoToWorld(r.gx, r.gy, r.h);
+          cam.targetX = p.x; cam.targetY = p.y; cam.targetZoom = Math.max(cam.targetZoom, 1.35);
+          closeRebelModal();
+        };
+        modal.querySelector('#rm-spy').onclick = () => { sendSpyToRebel(r.id); renderRebelModal(); };
+        const trBtn = modal.querySelector('#rm-trade');
+        if (trBtn) trBtn.onclick = () => { tradeWithRebel(r.id); renderRebelModal(); };
+        const alBtn = modal.querySelector('#rm-ally');
+        if (alBtn) alBtn.onclick = () => { proposeAlliance(r.id); renderRebelModal(); };
+        modal.querySelector('#rm-atk').onclick = () => { attackRebel(r.id); renderRebelModal(); };
+        const exBtn = modal.querySelector('#rm-exec');
+        if (exBtn) exBtn.onclick = () => { executeRebelLeader(r.id); renderRebelModal(); };
       }
 
       // =========================================================================
@@ -4228,12 +4507,21 @@
             return;
           }
         }
-        // Si hace clic cerca de un Reino Rebelde, abre directamente el panel de Reinos Rebeldes
+        // Si hace clic en el castillo o cualquier edificio de un Reino Rebelde, abre la pantalla grande de SOLO ese reino!
+        let clickedRebelId = null;
         for (const r of state.rebels) {
-          if (Math.hypot(r.gx - tile.gx, r.gy - tile.gy) < 3.5) {
-            openPanel('rebels');
-            return;
+          if (Math.hypot(r.gx - tile.gx, r.gy - tile.gy) < 5.0) { clickedRebelId = r.id; break; }
+        }
+        if (!clickedRebelId) {
+          for (const b of state.buildings) {
+            if (b.owner !== 'player' && Math.hypot(b.gx - tile.gx, b.gy - tile.gy) < 2.6) {
+              clickedRebelId = b.owner; break;
+            }
           }
+        }
+        if (clickedRebelId) {
+          openRebelModal(clickedRebelId);
+          return;
         }
         if (selArmy) selectArmy(null);
       }
@@ -4281,7 +4569,8 @@
       window.addEventListener('keydown', (e) => {
         const k = e.key.toLowerCase();
         if (k === 'escape') {
-          if (state.buildMenuOpen) setBuildMenuOpen(false);
+          if (state.selectedRebelId) closeRebelModal();
+          else if (state.buildMenuOpen) setBuildMenuOpen(false);
           else if (state.activeBuild) setBuildMode(null);
           else if (state.routingArmy) { state.routingArmy = false; renderArmyBar(); }
           else if (state.selectedArmyId) selectArmy(null);
