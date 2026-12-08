@@ -2343,6 +2343,7 @@
 
       function seedSettlementAroundCastle(castle, owner = 'player', facId = 'royal', withColonists = true) {
         const { gx, gy } = castle;
+        clearRoadsUnderBuilding('castle', gx, gy);
         const seedRoads = [
           [0,2,'avenue'],[1,2,'avenue'],[-1,2,'avenue'],[0,3,'avenue'],
           [1,3,'avenue'],[2,3,'avenue'],[3,3,'avenue'],[4,3,'street'],
@@ -2478,7 +2479,35 @@
         return false;
       }
 
-      // A* ligero que adapta el camino a montañas, pendientes suaves, caminos existentes y cruces estrechos de agua
+      // Comprueba si una casilla está ocupada por cualquier edificio (casas, granjas, castillos 3×3, etc. — excluye puentes)
+      function isTileOccupiedByBuilding(gx, gy) {
+        for (const b of state.buildings) {
+          if (b.type === 'bridge') continue;
+          if (b.type === 'castle') {
+            if (Math.abs(b.gx - gx) <= 1 && Math.abs(b.gy - gy) <= 1) return true;
+          } else if (b.gx === gx && b.gy === gy) {
+            return true;
+          }
+        }
+        return false;
+      }
+
+      // Borra cualquier tramo de camino que hubiese quedado debajo de un edificio recién construido
+      function clearRoadsUnderBuilding(type, gx, gy) {
+        if (type === 'bridge') return;
+        const r = type === 'castle' ? 1 : 0;
+        for (let dy = -r; dy <= r; dy++) {
+          for (let dx = -r; dx <= r; dx++) {
+            const k = roadKey(gx + dx, gy + dy);
+            if (state.roads.has(k)) {
+              state.roads.delete(k);
+              invalidateRoadVisuals(gx + dx, gy + dy);
+            }
+          }
+        }
+      }
+
+      // A* ligero que adapta el camino a montañas, pendientes suaves, caminos existentes y cruces estrechos de agua (y rodea edificios!)
       function traceTerrainRoad(ax, ay, bx, by, allowWater = true, maxExpand = 520) {
         ax |= 0; ay |= 0; bx |= 0; by |= 0;
         if (ax === bx && ay === by) {
@@ -2519,6 +2548,8 @@
             const ns = sampleTerrain(nx + 0.5, ny + 0.5);
             if (ns.isWater && !allowWater) continue;
             if (ns.isWater && ns.shoreDist > 14) continue;
+            // Nunca atravesar casas, granjas, herrerías ni castillos con un camino!
+            if (nk !== goalK && !ns.isWater && isTileOccupiedByBuilding(nx, ny)) continue;
             const dh = Math.abs(ns.h - cur.h);
             // Penalizar acantilados fuertes para que el camino rodee crestas y busque pasos suaves de montaña
             let stepCost = ns.isWater ? 4.8 : (1.0 + dh * 2.4 + (dh > 1.8 ? 6.5 : 0) + (ns.h > 14 ? 1.8 : 0));
@@ -2591,6 +2622,8 @@
           invalidateRoadVisuals(gx, gy);
           return;
         }
+        // Jamás colocar un camino sobre una casa o edificio existente!
+        if (isTileOccupiedByBuilding(gx, gy)) return;
         const prev = state.roads.get(k);
         // Jerarquía vial: avenue (avenida/plaza) > street (calle de barrio) > path (sendero rural)
         const rank = { path: 1, dirt: 1, street: 2, cobble: 2, avenue: 3 };
@@ -2720,6 +2753,7 @@
             id: state.nextId++, owner, type: 'house', gx, gy, h: s.h,
             facId, dir: styleIdx, organic: true, anim: 1.0,
           });
+          clearRoadsUnderBuilding('house', gx, gy);
           // Solo conectar si no estaba cerca de una calle
           if (!hasRoadNear(gx, gy) && !hasRoadNear(gx - 1, gy - 1)) connectRoadToNetwork(gx, gy, owner, facId, 'street');
           if (owner === 'player' && ownedHouses.length % 3 === 0) {
@@ -2809,6 +2843,7 @@
           b.cityPopGrowth = 0;
         }
         state.buildings.push(b);
+        clearRoadsUnderBuilding(type, gx, gy);
 
         // Registrar silenciosamente en el Perfil Oculto del Jugador (Sección 5)
         state.playerProfile.eco += cfg.axis.eco;
@@ -6890,15 +6925,32 @@
       });
       for (const [a, b, d] of f) this.tri(first + a, first + b, first + d);
     }
-    // Tejado a dos aguas (cumbrera a lo largo de X)
+    // Tejado a dos aguas VOLUMÉTRICO CON GROSOR 3D (cero lámina de papel, aleros y hastiales herméticos!)
     gable(x, y, z, w, d, h, roofC, wallC, wallLayer = T.PLASTER, layer = T.ROOF, over = 0.35) {
       if (this.status === 'ruined') return;
       const x0 = x - w / 2, x1 = x + w / 2, z0 = z - d / 2, z1 = z + d / 2;
-      const ox = over, oz = over, dy = over * h / (d / 2);
-      this.face([[x0 - ox, y - dy, z1 + oz], [x1 + ox, y - dy, z1 + oz], [x1 + ox, y + h, z], [x0 - ox, y + h, z]], roofC, layer, { uv: 0.8 });
-      this.face([[x1 + ox, y - dy, z0 - oz], [x0 - ox, y - dy, z0 - oz], [x0 - ox, y + h, z], [x1 + ox, y + h, z]], mul(col(roofC), 0.9), layer, { uv: 0.8 });
-      for (const xx of [x0, x1]) this.face([[xx, y, z1], [xx, y, z0], [xx, y + h, z]], wallC, wallLayer);
-      this.box(x, y + h - 0.08, z, w + ox * 2, 0.16, 0.22, mul(col(roofC), 0.65), T.PLANK);
+      const ox = over, oz = over, dy = over * h / (d / 2), th = 0.24;
+      const darkWood = '#4a3220', roofDark = mul(col(roofC), 0.72);
+      const yTop = y + h, yEave = y - dy;
+      // Faldón frontal (+Z) con volumen completo (teja arriba, madera abajo, fascia frontal y 2 vigas laterales de hastial!)
+      const fTL = [x0 - ox, yTop, z], fTR = [x1 + ox, yTop, z], fBL = [x0 - ox, yEave, z1 + oz], fBR = [x1 + ox, yEave, z1 + oz];
+      const fTLb = [x0 - ox, yTop - th, z], fTRb = [x1 + ox, yTop - th, z], fBLb = [x0 - ox, yEave - th, z1 + oz], fBRb = [x1 + ox, yEave - th, z1 + oz];
+      this.face([fBL, fBR, fTR, fTL], roofC, layer, { uv: 0.8 });
+      this.face([fBLb, fTLb, fTRb, fBRb], darkWood, T.PLANK);
+      this.face([fBL, fBLb, fBRb, fBR], roofDark, T.PLANK);
+      this.face([fTL, fTLb, fBLb, fBL], darkWood, T.PLANK);
+      this.face([fBR, fBRb, fTRb, fTR], darkWood, T.PLANK);
+      // Faldón trasero (-Z) con volumen completo
+      const bTL = [x1 + ox, yTop, z], bTR = [x0 - ox, yTop, z], bBL = [x1 + ox, yEave, z0 - oz], bBR = [x0 - ox, yEave, z0 - oz];
+      const bTLb = [x1 + ox, yTop - th, z], bTRb = [x0 - ox, yTop - th, z], bBLb = [x1 + ox, yEave - th, z0 - oz], bBRb = [x0 - ox, yEave - th, z0 - oz];
+      this.face([bBL, bBR, bTR, bTL], mul(col(roofC), 0.9), layer, { uv: 0.8 });
+      this.face([bBLb, bTLb, bTRb, bBRb], darkWood, T.PLANK);
+      this.face([bBL, bBLb, bBRb, bBR], roofDark, T.PLANK);
+      this.face([bTL, bTLb, bBLb, bBL], darkWood, T.PLANK);
+      this.face([bBR, bBRb, bTRb, bTR], darkWood, T.PLANK);
+      // Hastiales herméticos cerrando completamente los laterales bajo el grosor del tejado
+      for (const xx of [x0, x1]) this.face([[xx, y - 0.08, z1], [xx, y - 0.08, z0], [xx, y + h - 0.04, z]], wallC, wallLayer);
+      this.box(x, y + h - 0.12, z, w + ox * 2 + 0.04, 0.22, 0.28, mul(col(roofC), 0.65), T.PLANK);
     }
     window(x, y, z, w = 0.7, h = 0.9, face = 0, shutter = null) {
       this.push(x, y, z, face);
@@ -6949,14 +7001,27 @@
   })();
 
   // ===========================================================================
-  // WEBGL: shaders y texturas
+  // WEBGL: shaders 100% PIXEL ART (Bayer 4x4, cel-shading, nubes/agua pixel-art y contornos 1px!)
   // ===========================================================================
-  let gl, canvas, progs, texArray;
+  let gl, canvas, progs, texArray, fbo = null;
+  const PX_MODES = [
+    { scale: 3, label: '🎨 Pixel 3×', levels: 24.0, outline: 0.72 },
+    { scale: 4, label: '🎨 Retro 4×', levels: 18.0, outline: 0.80 },
+    { scale: 2, label: '🎨 Pixel 2×', levels: 28.0, outline: 0.62 },
+    { scale: 1, label: '🎨 HD 1×',    levels: 0.0,  outline: 0.0  },
+  ];
+  let pxModeIdx = 0; // Arranca directo en 100% Pixel Art (3×)!
 
   const NOISE_GLSL = `
     float h21(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
     float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
-      return mix(mix(h21(i),h21(i+vec2(1,0)),f.x), mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x), f.y); }`;
+      return mix(mix(h21(i),h21(i+vec2(1,0)),f.x), mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x), f.y); }
+    float bayer4(vec2 p){
+      ivec2 c = ivec2(floor(p)) & 3;
+      int x = c.x ^ c.y;
+      int v = ((x & 1) << 3) | ((c.y & 1) << 2) | ((x & 2)) | ((c.y & 2) >> 1);
+      return (float(v) + 0.5) / 16.0;
+    }`;
 
   const MAIN_VS = `#version 300 es
     layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm;
@@ -6985,11 +7050,10 @@
     ${NOISE_GLSL}
     void main(){
       float dist = length(vW - uEye);
-      // LOD de textura deliberadamente escalonado: cerca se conservan los
-      // texeles de 256 px; a distancia pasan a bloques cada vez mayores y
-      // nítidos, evitando el desenfoque que rompe el estilo pixel-art.
-      float lod = floor(smoothstep(22., 300., dist) * 4. + .5);
-      float texelSpan = exp2(lod);
+      float b4 = bayer4(gl_FragCoord.xy);
+      // Densidad pixel-art cohesiva en paredes, techos, caminos y terreno
+      float lod = floor(smoothstep(18., 220., dist) * 3. + .5);
+      float texelSpan = exp2(lod + 1.0);
       vec2 pixelUv = (floor(vUv * 256. / texelSpan) + .5) * texelSpan / 256.;
       vec4 tx = textureLod(uTex, vec3(pixelUv, vLayer), lod);
       if (vLayer > 11.5 && vLayer < 14.5 && tx.a < .5) discard;
@@ -7001,33 +7065,40 @@
       }
       vec3 base = vC * tx.rgb * 1.28;
       if (vLayer > .5 && vLayer < 1.5) {
-        // grano fino y manchas del suelo, solo visibles de cerca
+        // grano pixel-art del suelo cuantizado en espacio de mundo
+        vec2 wp = floor(vW.xz * 4.0) / 4.0;
         float near = 1. - smoothstep(18., 70., dist);
-        float micro = (vnoise(vW.xz*18.)-.5)*.13;
-        base *= 1. + ((vnoise(vW.xz*7.)-.5)*.30 + (vnoise(vW.xz*1.3)-.5)*.22 + micro) * near + (vnoise(vW.xz*.11)-.5)*.16;
+        base *= 1. + ((vnoise(wp*2.5)-.5)*.26 + (vnoise(wp*.75)-.5)*.20) * near + (vnoise(wp*.11)-.5)*.14;
       } else if ((vLayer > 5.5 && vLayer < 6.5) || (vLayer > 10.5 && vLayer < 11.5)) {
-        // Pátina orgánica en caminos/adoquines: desgaste arenoso, humedad y variación natural sin repetición!
+        // Pátina orgánica pixel-art en caminos/adoquines sin repetición
+        vec2 wp = floor(vW.xz * 4.0) / 4.0;
         float near = 1. - smoothstep(16., 64., dist);
-        float wear = vnoise(vW.xz * 0.42) * 0.55 + vnoise(vW.xz * 1.65) * 0.45;
-        float grain = (vnoise(vW.xz * 14.0) - 0.5) * 0.14 * near;
-        float damp = smoothstep(0.60, 0.88, vnoise(vW.xz * 0.28 + vec2(9.3, 4.1)));
-        vec3 warmSand = vec3(1.06, 1.01, 0.92);
-        vec3 coolStone = vec3(0.93, 0.96, 1.02);
-        base *= mix(coolStone, warmSand, wear) * (1.0 + grain - damp * 0.12);
+        float wear = vnoise(wp * 0.42) * 0.55 + vnoise(wp * 1.65) * 0.45;
+        float grain = (vnoise(wp * 6.0) - 0.5) * 0.12 * near;
+        float damp = smoothstep(0.60, 0.88, vnoise(wp * 0.28 + vec2(9.3, 4.1)));
+        base *= mix(vec3(0.93, 0.96, 1.02), vec3(1.06, 1.01, 0.92), wear) * (1.0 + grain - damp * 0.12);
       }
       vec3 n = normalize(vN);
       if (dot(n, uEye - vW) < 0.) n = -n;
       if (vLayer > 11.5 && vLayer < 14.5) n = vec3(0,1,0);
-      float sun = max(dot(n, uSunDir), 0.);
-      vec3 light = mix(uGndAmb, uSkyAmb, n.y*.5+.5) + uSunCol * sun;
+      // Iluminación pixel-art escalonada en 4 bandas (cel-shading + Bayer 4x4!)
+      float sunRaw = max(dot(n, uSunDir), 0.);
+      float sunBand = floor(clamp(sunRaw * 3.35 + (b4 - 0.5) * 0.65, 0.0, 3.0)) / 3.0;
+      float hemiBand = floor(clamp((n.y * 0.5 + 0.5) * 2.3 + (b4 - 0.5) * 0.45, 0.0, 2.0)) / 2.0;
+      vec3 light = mix(uGndAmb, uSkyAmb * vec3(0.88, 0.93, 1.06), hemiBand) + uSunCol * (0.08 + sunBand * 0.98);
       if (uNight > 0.) for (int i=0;i<8;i++) {
         vec3 d = uLights[i] - vW; float r2 = dot(d,d);
-        if (r2 < 144.) light += vec3(1.25,.72,.32) * uNight * pow(1. - r2/144., 2.) * (.35 + .65*max(dot(n, normalize(d)),0.));
+        if (r2 < 144.) {
+          float att = pow(1. - r2/144., 2.);
+          float lBand = floor(clamp(att * 3.5 + (b4 - 0.5) * 0.5, 0.0, 3.0)) / 3.0;
+          light += vec3(1.28,.74,.32) * uNight * lBand * (.35 + .65*max(dot(n, normalize(d)),0.));
+        }
       }
       vec3 c = base * light;
-      c = mix(c, tx.rgb * vec3(1.35,.95,.45), vEmit * uNight);
+      c = mix(c, tx.rgb * vec3(1.38,.96,.44), vEmit * uNight);
       float f = 1. - exp(-pow(dist*uFogDen, 2.));
-      o = vec4(mix(c, uFog, f), 1.);
+      float fStep = clamp(floor(f * 12.0 + b4) / 12.0, 0.0, 1.0);
+      o = vec4(mix(c, uFog, fStep), 1.);
     }`;
 
   const SKY_VS = `#version 300 es
@@ -7038,18 +7109,38 @@
     ${NOISE_GLSL}
     void main(){
       vec3 d = normalize(uF + uR*vP.x + uU*vP.y);
-      vec3 c = mix(uFog, uZen, pow(clamp(d.y,0.,1.), .55));
-      float s = max(dot(d,uSunDir),0.);
-      c += uSunCol * (pow(s, 900.)*1.6 + pow(s, 12.)*.16);
-      if (d.y > .02) {
-        vec2 p = d.xz/(d.y+.12)*1.4 + vec2(uTime*.006, 0.);
-        float n = vnoise(p)*.55 + vnoise(p*2.3)*.28 + vnoise(p*5.1)*.17;
-        float cl = smoothstep(.52,.78,n) * smoothstep(.02,.22,d.y);
-        c = mix(c, mix(vec3(.96,.94,.9)*(1.-uNight*.8), uFog, .2), cl*.85);
-        vec2 sp = d.xz/(d.y+.3)*190.;
-        c += step(.9965, h21(floor(sp))) * uNight * (1.-cl) * .9;
+      float b4 = bayer4(gl_FragCoord.xy);
+      // Cielo en bandas pixel-art escalonadas con Bayer 4x4
+      float skyT = pow(clamp(d.y, 0., 1.), .55);
+      float skyBand = clamp(floor(skyT * 10.0 + (b4 - 0.5) * 0.95) / 10.0, 0.0, 1.0);
+      vec3 c = mix(uFog, uZen, skyBand);
+      // Disco solar pixel-art nítido con halo en 2 tonos
+      float s = max(dot(d, uSunDir), 0.);
+      if (uNight < 0.8) {
+        float halo = step(0.992, s);
+        float core = step(0.9978, s);
+        c = mix(c, mix(c, uSunCol * 1.15, 0.45), halo * (1.0 - uNight));
+        c = mix(c, vec3(1.0, 0.97, 0.82), core * (1.0 - uNight));
       }
-      o = vec4(c,1.);
+      if (d.y > .02) {
+        // Nubes 100% PIXEL ART recortadas en rejilla con volumen de 3 tonos (cero borrosidad!)
+        vec2 p = d.xz / (d.y + .14) * 1.45 + vec2(uTime * .005, 0.);
+        vec2 gp = floor(p * 24.0) / 24.0;
+        float n = vnoise(gp) * .56 + vnoise(gp * 2.2) * .28 + vnoise(gp * 4.8) * .16;
+        float nTop = vnoise(gp + vec2(0.08, 0.08)) * .56 + vnoise((gp + vec2(0.08, 0.08)) * 2.2) * .28 + vnoise((gp + vec2(0.08, 0.08)) * 4.8) * .16;
+        float horizonFade = step(0.04 + b4 * 0.10, d.y);
+        if (n > 0.55 && horizonFade > 0.5) {
+          vec3 clHi = mix(vec3(.98, .96, .91), uSunCol, 0.18) * (1. - uNight * .78);
+          vec3 clMid = mix(vec3(.84, .88, .93), uFog, 0.25) * (1. - uNight * .82);
+          vec3 clBelly = mix(vec3(.62, .70, .80), uZen, 0.28) * (1. - uNight * .85);
+          c = n > 0.68 ? clHi : (nTop < n - 0.015 ? clBelly : clMid);
+        } else if (uNight > 0.05) {
+          vec2 sp = d.xz / (d.y + .3) * 165.;
+          float st = step(.9962, h21(floor(sp)));
+          c += st * uNight * (0.7 + 0.3 * sin(uTime * 3.0 + h21(floor(sp)) * 40.0));
+        }
+      }
+      o = vec4(c, 1.);
     }`;
 
   const WATER_VS = `#version 300 es
@@ -7065,25 +7156,112 @@
     ${NOISE_GLSL}
     float wh(vec2 p){ return vnoise(p*.7+uTime*vec2(.35,.2)) + .5*vnoise(p*1.9-uTime*vec2(.3,.5)); }
     void main(){
-      vec2 p = vW.xz; float e=.12, h=wh(p);
+      float b4 = bayer4(gl_FragCoord.xy);
+      vec2 p = floor(vW.xz * 4.5) / 4.5;
+      float e = .22, h = wh(p);
       vec3 n = normalize(vec3((h-wh(p+vec2(e,0)))*1.6, 1., (h-wh(p+vec2(0,e)))*1.6));
       vec3 v = normalize(uEye - vW);
-      float fr = .06 + .94*pow(1.-max(dot(n,v),0.), 4.);
-      vec3 deep = vec3(.12,.24,.30)*(1.-uNight*.7);
-      vec3 c = mix(deep, mix(uFog,uZen,.45), fr);
-      c += uSunCol * pow(max(dot(reflect(-v,n), uSunDir),0.), 120.) * 1.4;
+      float fr = floor(clamp((.06 + .72*pow(1.-max(dot(n,v),0.), 4.0)) * 3.0 + b4, 0.0, 3.0)) / 3.0;
+      vec3 deep = vec3(.10,.30,.46) * (1. - uNight * .74);
+      vec3 midW = vec3(.18,.48,.64) * (1. - uNight * .74);
+      vec3 crest = vec3(.52,.78,.88) * (1. - uNight * .76);
+      vec3 wCol = h > 1.18 ? crest : (h > 0.86 ? midW : deep);
+      vec3 c = mix(wCol, mix(uFog, uZen, .65), fr * 0.36);
+      float spec = pow(max(dot(reflect(-v, n), uSunDir), 0.), 65.);
+      if (spec > 0.38 && h > 0.78) c = mix(c, uSunCol * 1.25, 0.82);
       float dist = length(vW-uEye);
-      float f = 1. - exp(-pow(dist*uFogDen,2.));
-      o = vec4(mix(c,uFog,f), mix(.68+.3*fr, 1., f));
+      float f = clamp(floor((1. - exp(-pow(dist*uFogDen*0.75, 2.))) * 8.0 + b4) / 8.0, 0.0, 0.82);
+      o = vec4(mix(c, uFog, f), mix(.84 + .14 * fr, 1., f));
     }`;
 
   const PART_VS = `#version 300 es
     layout(location=0) in vec3 aPos; layout(location=1) in vec4 aCol; layout(location=2) in float aSize;
     uniform mat4 uVP; uniform float uScale; out vec4 vC;
-    void main(){ gl_Position = uVP*vec4(aPos,1.); vC=aCol; gl_PointSize = clamp(aSize*uScale/gl_Position.w, 1., 220.); }`;
+    void main(){ gl_Position = uVP*vec4(aPos,1.); vC=aCol; gl_PointSize = clamp(floor(aSize*uScale/gl_Position.w + 0.5), 1., 64.); }`;
   const PART_FS = `#version 300 es
     precision mediump float; in vec4 vC; out vec4 o;
-    void main(){ float d = length(gl_PointCoord-.5)*2.; if (d>1.) discard; o = vec4(vC.rgb, vC.a*(1.-d*d)); }`;
+    void main(){ vec2 q = abs(gl_PointCoord - 0.5); if (max(q.x, q.y) > 0.45) discard; o = vec4(vC.rgb, vC.a); }`;
+
+  // Post-proceso 100% PIXEL ART: contornos de tinta 1px por profundidad + Bayer 4x4 + cuantización de paleta!
+  const POST_VS = `#version 300 es
+    out vec2 vUv;
+    void main(){
+      vec2 p = vec2((gl_VertexID<<1)&2, gl_VertexID&2);
+      vUv = p;
+      gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+    }`;
+  const POST_FS = `#version 300 es
+    precision highp float;
+    in vec2 vUv;
+    uniform sampler2D uColor, uDepth;
+    uniform vec2 uTexel;
+    uniform float uLevels, uOutline;
+    out vec4 o;
+    ${NOISE_GLSL}
+    float linD(float z){
+      float near = 0.15, far = 1400.0;
+      return (near * far) / max(0.0001, far - z * (far - near));
+    }
+    void main(){
+      vec3 col = texture(uColor, vUv).rgb;
+      if (uOutline > 0.01) {
+        float dC = linD(texture(uDepth, vUv).r);
+        float dL = linD(texture(uDepth, vUv - vec2(uTexel.x, 0.0)).r);
+        float dR = linD(texture(uDepth, vUv + vec2(uTexel.x, 0.0)).r);
+        float dU = linD(texture(uDepth, vUv + vec2(0.0, uTexel.y)).r);
+        float dD = linD(texture(uDepth, vUv - vec2(0.0, uTexel.y)).r);
+        // Segunda diferencia compensada por pendiente: siluetas 1px nítidas y CERO líneas falsas en terreno plano!
+        float jumpR = (dR - dC) - max(0.0, dC - dL) * 1.18;
+        float jumpL = (dL - dC) - max(0.0, dC - dR) * 1.18;
+        float jumpU = (dU - dC) - max(0.0, dC - dD) * 1.18;
+        float jumpD = (dD - dC) - max(0.0, dC - dU) * 1.18;
+        float jump = max(max(jumpR, jumpL), max(jumpU, jumpD));
+        float thresh = max(0.42, dC * 0.11);
+        float distFade = 1.0 - smoothstep(42.0, 130.0, dC);
+        float edge = step(thresh, jump) * distFade * uOutline;
+        vec3 ink = col * vec3(0.40, 0.36, 0.45);
+        col = mix(col, ink, edge * 0.72);
+      }
+      float lum = dot(col, vec3(0.299, 0.587, 0.114));
+      col = clamp(mix(vec3(lum), col, 1.10), 0.0, 1.0);
+      if (uLevels > 1.0) {
+        float d = (bayer4(gl_FragCoord.xy) - 0.5) / uLevels;
+        col = floor(clamp(col + d, 0.0, 1.0) * uLevels + 0.5) / uLevels;
+      }
+      o = vec4(col, 1.0);
+    }`;
+
+  let fboFailed = false;
+  function ensureFbo(w, h) {
+    if (fboFailed) return null;
+    if (fbo && fbo.w === w && fbo.h === h) return fbo;
+    if (fbo) { gl.deleteFramebuffer(fbo.fb); gl.deleteTexture(fbo.color); gl.deleteTexture(fbo.depth); fbo = null; }
+    const fb = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    const makeTex = (intFmt, fmt, type) => {
+      const tx = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tx);
+      gl.texImage2D(gl.TEXTURE_2D, 0, intFmt, w, h, 0, fmt, type, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      return tx;
+    };
+    const color = makeTex(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE);
+    const depth = makeTex(gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, color, 0);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth, 0);
+    const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    if (!ok) {
+      gl.deleteFramebuffer(fb); gl.deleteTexture(color); gl.deleteTexture(depth);
+      fboFailed = true;
+      return null;
+    }
+    fbo = { fb, color, depth, w, h };
+    return fbo;
+  }
 
   function program(vs, fs) {
     const p = gl.createProgram();
@@ -7783,6 +7961,7 @@
 
   function buildRoad(b, r) {
     if (r.kind === 'bridge') return;
+    if (blocked.has(tileKey(r.gx, r.gy))) return; // Jamás dibujar camino atravesando una casa o edificio!
     const gx = r.gx + 0.5, gy = r.gy + 0.5;
     const isAve = r.kind === 'avenue';
     const isStreet = r.kind === 'street' || r.kind === 'cobble';
@@ -7792,7 +7971,10 @@
     const cRut = mul(c, isAve ? 0.90 : 0.86);
     const cVerge = mul(rampAt(ramp, 0.22), 0.84);
     const layer = (isAve || isStreet) ? T.COBBLE : T.DIRT;
-    const has = (dx, dy) => state.roads.has(tileKey(r.gx + dx, r.gy + dy));
+    const has = (dx, dy) => {
+      const nk = tileKey(r.gx + dx, r.gy + dy);
+      return state.roads.has(nk) && !blocked.has(nk);
+    };
     const lift = isAve ? 0.08 : isStreet ? 0.07 : 0.055;
     const UV_SC = 0.36;
 
@@ -8011,18 +8193,45 @@
   // ===========================================================================
   const models = new Map();
 
-  // Tejado medieval con alero curvo acampanado en 2 tramos
+  // Tejado medieval VOLUMÉTRICO con alero curvo en 2 tramos, grosor sólido 3D, vigas laterales y hastial hermético!
   function curvedGable(b, x, y, z, w, d, h, roofC, wallC, wallLayer = T.PLASTER, layer = T.ROOF) {
     if (b.status === 'ruined') return;
     const x0 = x - w / 2 - 0.36, x1 = x + w / 2 + 0.36;
-    const zMid = d * 0.28, zOut = d * 0.5 + 0.46;
-    const yMid = y + h * 0.46, yOut = y - 0.20;
-    b.face([[x0, yOut, z + zOut], [x1, yOut, z + zOut], [x1, yMid, z + zMid], [x0, yMid, z + zMid]], roofC, layer, { uv: 0.8 });
-    b.face([[x0, yMid, z + zMid], [x1, yMid, z + zMid], [x1, y + h, z], [x0, y + h, z]], mul(col(roofC), 1.05), layer, { uv: 0.8 });
-    b.face([[x1, yOut, z - zOut], [x0, yOut, z - zOut], [x0, yMid, z - zMid], [x1, yMid, z - zMid]], mul(col(roofC), 0.88), layer, { uv: 0.8 });
-    b.face([[x1, yMid, z - zMid], [x0, yMid, z - zMid], [x0, y + h, z], [x1, y + h, z]], mul(col(roofC), 0.94), layer, { uv: 0.8 });
-    for (const xx of [x - w / 2, x + w / 2]) b.face([[xx, y, z + d / 2], [xx, y, z - d / 2], [xx, y + h, z]], wallC, wallLayer);
-    b.box(x, y + h - 0.06, z, w + 0.82, 0.20, 0.24, mul(col(roofC), 0.65), T.PLANK);
+    const zMid = d * 0.27, zOut = d * 0.5 + 0.44;
+    const yMid = y + h * 0.46, yOut = y - 0.18, th = 0.24;
+    const darkWood = '#4a3220', roofDark = mul(col(roofC), 0.72);
+    // Helper para un paño de tejado con grosor 3D sólido (teja arriba, sofito abajo, bordes de madera cerrados!)
+    const thickSlope = (zA, yA, zB, yB, topCol, capFront) => {
+      const aL = [x0, yA, z + zA], aR = [x1, yA, z + zA], bL = [x0, yB, z + zB], bR = [x1, yB, z + zB];
+      const aLb = [x0, yA - th, z + zA], aRb = [x1, yA - th, z + zA], bLb = [x0, yB - th, z + zB], bRb = [x1, yB - th, z + zB];
+      b.face([aL, aR, bR, bL], topCol, layer, { uv: 0.8 });           // teja superior
+      b.face([aLb, bLb, bRb, aRb], darkWood, T.PLANK);               // sofito inferior de madera
+      b.face([aL, bL, bLb, aLb], darkWood, T.PLANK);                 // viga de hastial izquierda (-X)
+      b.face([aR, aRb, bRb, bR], darkWood, T.PLANK);                 // viga de hastial derecha (+X)
+      if (capFront) b.face([aL, aLb, aRb, aR], roofDark, T.PLANK);   // tabla frontal de alero (fascia)
+    };
+    // Faldón frontal (+Z): tramo inferior acampanado + tramo superior a cumbrera
+    thickSlope(zOut, yOut, zMid, yMid, roofC, true);
+    thickSlope(zMid, yMid, 0, y + h, mul(col(roofC), 1.05), false);
+    // Faldón trasero (-Z): tramo inferior acampanado + tramo superior a cumbrera
+    thickSlope(-zOut, yOut, -zMid, yMid, mul(col(roofC), 0.88), true);
+    thickSlope(-zMid, yMid, 0, y + h, mul(col(roofC), 0.94), false);
+    // Hastiales laterales sellados como pentágono curvo exacto bajo el grosor del tejado (CERO hueco al interior!)
+    const yWallEave = y + (yMid - yOut) * ((d * 0.5 - zMid) / Math.max(0.01, zOut - zMid));
+    for (const xx of [x - w / 2, x + w / 2]) {
+      b.face([
+        [xx, y - 0.08, z + d / 2],
+        [xx, Math.max(y, yWallEave - 0.02), z + d / 2],
+        [xx, yMid - 0.04, z + zMid],
+        [xx, y + h - 0.04, z],
+        [xx, yMid - 0.04, z - zMid],
+        [xx, Math.max(y, yWallEave - 0.02), z - d / 2],
+        [xx, y - 0.08, z - d / 2],
+      ], wallC, wallLayer);
+    }
+    // Tapa superior del muro interior para que nunca se vea cielo si miras entre vigas
+    b.box(x, y - 0.08, z, w - 0.04, 0.14, d - 0.04, darkWood, T.PLANK);
+    b.box(x, y + h - 0.14, z, w + 0.84, 0.24, 0.30, mul(col(roofC), 0.64), T.PLANK);
   }
 
   // Rueda medieval con aro y radios reales (aserradero y catapulta!)
@@ -8077,9 +8286,13 @@
       }
       b.window(0, h1 + 0.65, d2 / 2, 0.72, 0.92);
       if (o.dormer && b.status !== 'ruined') {
-        b.box(0, h + roofH * 0.22, d2 * 0.30, 1.15, 1.15, 1.15, o.wall, o.wallLayer ?? T.PLASTER);
-        curvedGable(b, 0, h + roofH * 0.22 + 1.15, d2 * 0.30, 1.15, 1.15, 0.65, o.roof, o.wall, o.wallLayer ?? T.PLASTER, o.roofLayer ?? T.ROOF);
-        b.window(0, h + roofH * 0.22 + 0.22, d2 * 0.30 + 0.58, 0.56, 0.72);
+        // Buhardilla bien orientada (hastial triangular mirando hacia la calle +Z!) y encastrada sin huecos en el tejado principal
+        const dyD = h + roofH * 0.22, dzD = d2 * 0.26;
+        b.box(0, dyD, dzD - 0.22, 1.24, 1.18, 1.75, o.wall, o.wallLayer ?? T.PLASTER);
+        b.push(0, 0, dzD - 0.16, Math.PI / 2);
+        curvedGable(b, 0, dyD + 1.18, 0, 1.85, 1.24, 0.72, o.roof, o.wall, o.wallLayer ?? T.PLASTER, o.roofLayer ?? T.ROOF);
+        b.pop();
+        b.window(0, dyD + 0.20, dzD + 0.66, 0.58, 0.76);
       }
     } else {
       b.box(0, 0.35, 0, w, h - 0.35, d, o.wall, o.wallLayer ?? T.PLASTER);
@@ -8517,7 +8730,12 @@
       } else if (style === 'blacksmith') {
         house(b, -0.9, 0, 3.9, 3.8, 3.3, { ...base, wall: fac.stoneShade, wallLayer: T.STONE, roof: fac.roofDark }); box(-0.9, 0, 4.2, 4.1); smoke(0.3, 5.8, -0.75);
         for (const z of [-1.5, 1.5]) b.box(2.9, 0, z, 0.20, 2.45, 0.20, '#5a3d26', T.PLANK);
-        b.face([[1.0, 3.2, -1.85], [3.25, 2.4, -1.85], [3.25, 2.4, 1.85], [1.0, 3.2, 1.85]], fac.roofDark, T.ROOF);
+        // Tejadillo de forja con grosor 3D sólido y vigas de borde (cero hoja de papel!)
+        b.face([[1.0, 3.22, -1.85], [3.28, 2.42, -1.85], [3.28, 2.42, 1.85], [1.0, 3.22, 1.85]], fac.roofDark, T.ROOF);
+        b.face([[1.0, 3.00, 1.85], [3.28, 2.20, 1.85], [3.28, 2.20, -1.85], [1.0, 3.00, -1.85]], '#4a3220', T.PLANK);
+        b.face([[3.28, 2.42, -1.85], [3.28, 2.20, -1.85], [3.28, 2.20, 1.85], [3.28, 2.42, 1.85]], '#4a3220', T.PLANK);
+        b.face([[1.0, 3.22, 1.85], [3.28, 2.42, 1.85], [3.28, 2.20, 1.85], [1.0, 3.00, 1.85]], '#4a3220', T.PLANK);
+        b.face([[3.28, 2.42, -1.85], [1.0, 3.22, -1.85], [1.0, 3.00, -1.85], [3.28, 2.20, -1.85]], '#4a3220', T.PLANK);
         // Fragua abovedada con campana + brasas luminosas + yunque esculpido con cuerno + tonel de templado!
         b.box(2.1, 0, -1.0, 1.2, 1.05, 1.1, '#68615b', T.STONE);
         addLathe(b, 2.1, 1.05, -1.0, [[0.56, 0.56, 0], [0.36, 0.36, 0.95], [0.26, 0.26, 2.1]], 6, '#544e49', T.STONE);
@@ -9435,12 +9653,12 @@
   // ===========================================================================
   // INTERFAZ
   // ===========================================================================
-  let root, elRes, elNews, elPrompt, elHelp, elMap, elTime, elLoading, elStick, mapCtx;
+  let root, elRes, elNews, elPrompt, elHelp, elMap, elTime, elPx, elLoading, elStick, mapCtx;
   let target = null, mapTimer = 0, scanTimer = 0, frameNo = 0;
 
   const CSS = `
     #fp-root{position:fixed;inset:0;z-index:30;display:none;touch-action:none;user-select:none;-webkit-user-select:none;font-family:system-ui,sans-serif;color:#f4eedf}
-    #fp-root canvas#fp-view{position:absolute;inset:0;width:100%;height:100%;display:block}
+    #fp-root canvas#fp-view{position:absolute;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
     .fp-box{position:absolute;background:rgba(18,26,32,.82);border:1px solid #d8b562;border-radius:8px;padding:6px 10px;font-size:13px;pointer-events:none}
     #fp-res{left:10px;top:10px;font-weight:600}
     #fp-news{left:10px;top:52px;max-width:min(430px,60vw);font-size:12px;opacity:.9}
@@ -9464,18 +9682,21 @@
     root.innerHTML = `<canvas id="fp-view"></canvas><div id="fp-cross"></div>
       <div class="fp-box" id="fp-res"></div><div class="fp-box" id="fp-news"></div>
       <div class="fp-box" id="fp-prompt"></div>
-      <div class="fp-box" id="fp-help">Clic: mirar con el ratón · WASD: caminar · Shift: correr · Espacio: saltar · E: interactuar · N: hora del día · V: volver al mapa</div>
+      <div class="fp-box" id="fp-help">Clic: mirar con el ratón · WASD: caminar · Shift: correr · Espacio: saltar · E: interactuar · P: pixel art · N: hora · V: volver al mapa</div>
       <div class="fp-box" id="fp-loading">Construyendo el mundo…</div>
       <canvas id="fp-map" width="150" height="150"></canvas>
-      <div id="fp-btns"><button id="fp-time"></button><button id="fp-exit">🗺️ Mapa</button></div>
+      <div id="fp-btns"><button id="fp-px"></button><button id="fp-time"></button><button id="fp-exit">🗺️ Mapa</button></div>
       <button class="fp-act" id="fp-use" style="bottom:100px">✋</button><button class="fp-act" id="fp-jump" style="bottom:24px">⤒</button>
       <div id="fp-stick"><i></i></div>`;
     document.body.appendChild(root);
     canvas = root.querySelector('#fp-view');
     elRes = root.querySelector('#fp-res'); elNews = root.querySelector('#fp-news'); elPrompt = root.querySelector('#fp-prompt');
     elHelp = root.querySelector('#fp-help'); elMap = root.querySelector('#fp-map'); elTime = root.querySelector('#fp-time');
+    elPx = root.querySelector('#fp-px');
     elLoading = root.querySelector('#fp-loading'); elStick = root.querySelector('#fp-stick');
     mapCtx = elMap.getContext('2d');
+    elPx.textContent = PX_MODES[pxModeIdx].label;
+    elPx.onclick = cyclePxMode;
     elTime.textContent = TIMES[timeIdx].name;
     elTime.onclick = cycleTime;
     root.querySelector('#fp-exit').onclick = exit;
@@ -9523,6 +9744,7 @@
         return;
       }
       if (k === 'e' && !e.repeat) interact();
+      if (k === 'p' && !e.repeat) cyclePxMode();
       if (k === 'n' && !e.repeat) cycleTime();
       if (k === ' ') { jump(); e.preventDefault(); }
       if (k.startsWith('arrow')) e.preventDefault();
@@ -9538,6 +9760,7 @@
   }
   function jump() { if (player.vy === 0) { player.vy = 6; player.y += 0.5; } }
   function cycleTime() { timeIdx = (timeIdx + 1) % TIMES.length; elTime.textContent = TIMES[timeIdx].name; }
+  function cyclePxMode() { pxModeIdx = (pxModeIdx + 1) % PX_MODES.length; if (elPx) elPx.textContent = PX_MODES[pxModeIdx].label; }
   function interact() {
     if (!target?.open) return;
     document.exitPointerLock?.();
@@ -9649,9 +9872,19 @@
     movePlayer(dt);
     updateDetail();
 
-    const dpr = Math.min(window.devicePixelRatio || 1, touch ? 1.25 : 1.5);
-    const w = Math.round(root.clientWidth * dpr), h = Math.round(root.clientHeight * dpr);
+    const pm = PX_MODES[pxModeIdx];
+    let w, h;
+    if (pm.scale > 1) {
+      w = Math.max(240, Math.round(root.clientWidth / pm.scale));
+      h = Math.max(135, Math.round(root.clientHeight / pm.scale));
+    } else {
+      const dpr = Math.min(window.devicePixelRatio || 1, touch ? 1.25 : 1.5);
+      w = Math.max(240, Math.round(root.clientWidth * dpr));
+      h = Math.max(135, Math.round(root.clientHeight * dpr));
+    }
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    const targetFbo = (pm.scale > 1 || pm.outline > 0 || pm.levels > 0) ? ensureFbo(w, h) : null;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, targetFbo ? targetFbo.fb : null);
     gl.viewport(0, 0, w, h);
     const cam = matrices(w / h), env = TIMES[timeIdx];
     const sun = env.sun.map(v => v / Math.hypot(...env.sun));
@@ -9713,6 +9946,27 @@
     drawParticles(cam.vp, t, h * 0.5 * cam.f);
     gl.bindVertexArray(null);
 
+    // Pase de post-proceso 100% Pixel Art (contornos 1px por profundidad + Bayer 4x4 + paleta retro!)
+    if (targetFbo) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, w, h);
+      gl.disable(gl.DEPTH_TEST);
+      gl.disable(gl.BLEND);
+      const PO = progs.post;
+      gl.useProgram(PO.p);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, targetFbo.color);
+      gl.uniform1i(PO.u.uColor, 0);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, targetFbo.depth);
+      gl.uniform1i(PO.u.uDepth, 1);
+      gl.uniform2f(PO.u.uTexel, 1 / w, 1 / h);
+      gl.uniform1f(PO.u.uLevels, pm.levels);
+      gl.uniform1f(PO.u.uOutline, pm.outline);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.activeTexture(gl.TEXTURE0);
+    }
+
     findTarget();
     mapTimer -= dt;
     if (mapTimer <= 0) {
@@ -9730,9 +9984,15 @@
     try {
       if (!gl) {
         if (!root) initDom();
-        gl = canvas.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'high-performance' });
+        gl = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' });
         if (!gl) throw new Error('WebGL2 no disponible');
-        progs = { main: program(MAIN_VS, MAIN_FS), sky: program(SKY_VS, SKY_FS), water: program(WATER_VS, WATER_FS), part: program(PART_VS, PART_FS) };
+        progs = {
+          main: program(MAIN_VS, MAIN_FS),
+          sky: program(SKY_VS, SKY_FS),
+          water: program(WATER_VS, WATER_FS),
+          part: program(PART_VS, PART_FS),
+          post: program(POST_VS, POST_FS),
+        };
         buildTextures();
         initStaticMeshes();
       }

@@ -3636,20 +3636,36 @@
           if (r1 > 0.01) pushPoly(B.slice(), color);
           if (r0 > 0.01) pushPoly(A.slice().reverse(), mul3(rgb3(color), 0.78));
         };
-        // Tejado medieval con alero ligeramente acampanado/curvo en 2 tramos!
-        const addCurvedGable = (x, y, z, w, d, h, roofC, wallC) => {
-          const x0 = x - w/2 - 0.34, x1 = x + w/2 + 0.34;
+        // Tejado medieval sólido 3D con grosor volumétrico, alero curvo, vigas de borde y hastiales cerrados!
+        const addCurvedGable = (x, y, z, w, d, h, roofC, wallC, alongZ = false) => {
+          const th = 0.24, soffit = mul3(rgb3('#4d331e'), 0.85), trim = '#543822';
+          const pt = (lx, ly, lz) => alongZ ? [x + lz, ly, z + lx] : [x + lx, ly, z + lz];
+          const x0 = -w/2 - 0.34, x1 = w/2 + 0.34;
           const zMid = d * 0.28, zOut = d * 0.5 + 0.44;
           const yMid = y + h * 0.46, yOut = y - 0.20;
-          // Faldón frontal (+Z) en 2 tramos curvos
-          pushPoly([[x0, yOut, z + zOut], [x1, yOut, z + zOut], [x1, yMid, z + zMid], [x0, yMid, z + zMid]], roofC, true);
-          pushPoly([[x0, yMid, z + zMid], [x1, yMid, z + zMid], [x1, y + h, z], [x0, y + h, z]], mul3(rgb3(roofC), 1.06), true);
-          // Faldón trasero (-Z)
-          pushPoly([[x1, yOut, z - zOut], [x0, yOut, z - zOut], [x0, yMid, z - zMid], [x1, yMid, z - zMid]], mul3(rgb3(roofC), 0.88), true);
-          pushPoly([[x1, yMid, z - zMid], [x0, yMid, z - zMid], [x0, y + h, z], [x1, y + h, z]], mul3(rgb3(roofC), 0.94), true);
-          // Hastiales laterales
-          for (const xx of [x - w/2, x + w/2]) pushPoly([[xx, y, z + d/2], [xx, y, z - d/2], [xx, y + h, z]], wallC, true);
-          addBox(x, y + h - 0.06, z, w + 0.78, 0.20, 0.24, mul3(rgb3(roofC), 0.65));
+          const slab = (yA, zA, yB, zB, col) => {
+            pushPoly([pt(x0, yA, zA), pt(x1, yA, zA), pt(x1, yB, zB), pt(x0, yB, zB)], col, true);
+            pushPoly([pt(x0, yA - th, zA), pt(x0, yB - th, zB), pt(x1, yB - th, zB), pt(x1, yA - th, zA)], soffit, true);
+            pushPoly([pt(x0, yA - th, zA), pt(x0, yA, zA), pt(x0, yB, zB), pt(x0, yB - th, zB)], trim, true);
+            pushPoly([pt(x1, yA, zA), pt(x1, yA - th, zA), pt(x1, yB - th, zB), pt(x1, yB, zB)], trim, true);
+          };
+          slab(yOut, zOut, yMid, zMid, roofC);
+          slab(yMid, zMid, y + h, 0, mul3(rgb3(roofC), 1.06));
+          slab(yOut, -zOut, yMid, -zMid, mul3(rgb3(roofC), 0.88));
+          slab(yMid, -zMid, y + h, 0, mul3(rgb3(roofC), 0.94));
+          // Tablas frontales de alero (fascia)
+          pushPoly([pt(x0, yOut - th, zOut), pt(x1, yOut - th, zOut), pt(x1, yOut, zOut), pt(x0, yOut, zOut)], trim, true);
+          pushPoly([pt(x1, yOut - th, -zOut), pt(x0, yOut - th, -zOut), pt(x0, yOut, -zOut), pt(x1, yOut, -zOut)], trim, true);
+          // Hastiales cerrados siguiendo el perfil curvo de 5 vértices
+          for (const sx of [-w/2, w/2]) {
+            pushPoly([
+              pt(sx, y - 0.08, d/2), pt(sx, yMid - 0.05, zMid), pt(sx, y + h - 0.05, 0),
+              pt(sx, yMid - 0.05, -zMid), pt(sx, y - 0.08, -d/2),
+            ], wallC, true);
+          }
+          // Cumbrera maciza
+          if (alongZ) addBox(x, y + h - 0.14, z, 0.28, 0.28, w + 0.78, mul3(rgb3(roofC), 0.65));
+          else addBox(x, y + h - 0.14, z, w + 0.78, 0.28, 0.28, mul3(rgb3(roofC), 0.65));
         };
         const addLantern = (x, y, z) => {
           addBox(x, y + 0.28, z, 0.08, 0.08, 0.36, '#2f2c2a');
@@ -3706,9 +3722,9 @@
             }
             addBox(x, h1 + 0.65, z + d2/2 + 0.06, 0.72, 0.92, 0.08, '#f7d572');
             if (o.dormer) {
-              addBox(x, h + roofH*0.22, z + d2*0.30, 1.15, 1.15, 1.15, wallC);
-              addCurvedGable(x, h + roofH*0.22 + 1.15, z + d2*0.30, 1.15, 1.15, 0.65, roofC, wallC);
-              addBox(x, h + roofH*0.22 + 0.22, z + d2*0.30 + 0.60, 0.56, 0.72, 0.08, '#f7d572');
+              addBox(x, h + roofH*0.20, z + d2*0.24, 1.15, 1.15, 1.45, wallC);
+              addCurvedGable(x, h + roofH*0.20 + 1.15, z + d2*0.24, 1.45, 1.15, 0.68, roofC, wallC, true);
+              addBox(x, h + roofH*0.20 + 0.22, z + d2*0.24 + 0.75, 0.56, 0.72, 0.08, '#f7d572');
             }
           } else {
             addBox(x, 0.35, z, w, h - 0.35, d, wallC);
@@ -3749,9 +3765,12 @@
           addBox(-1.6, 0.35, 3.62, 1.55, 0.10, 0.32, '#7a5430');
         } else if (kind === 'blacksmith') {
           addHouse(-0.9, 0, 3.9, 3.8, 3.3, { wall: fac.stoneShade, roof: fac.roofDark });
-          // Cobertizo abierto de forja + fragua abovedada ardiente + yunque esculpido + tonel de templado!
+          // Cobertizo abierto de forja con tejado sólido 3D + fragua abovedada ardiente + yunque esculpido + tonel de templado!
           for (const zz of [-1.5, 1.5]) addBox(2.9, 0, zz, 0.20, 2.45, 0.20, '#5a3d26');
           pushPoly([[1.0, 3.2, -1.85], [3.25, 2.4, -1.85], [3.25, 2.4, 1.85], [1.0, 3.2, 1.85]], fac.roofDark, true);
+          pushPoly([[1.0, 2.98, 1.85], [3.25, 2.18, 1.85], [3.25, 2.18, -1.85], [1.0, 2.98, -1.85]], '#4a321d', true);
+          pushPoly([[3.25, 2.18, -1.85], [3.25, 2.4, -1.85], [3.25, 2.4, 1.85], [3.25, 2.18, 1.85]], '#543822', true);
+          for (const sz of [-1.85, 1.85]) pushPoly([[1.0, 2.98, sz], [3.25, 2.18, sz], [3.25, 2.4, sz], [1.0, 3.2, sz]], '#543822', true);
           addBox(2.1, 0, -1.0, 1.2, 1.05, 1.1, '#68615b');
           addLathe(2.1, 1.05, -1.0, [[0.56,0],[0.36,0.95],[0.26,2.1]], 6, '#544e49');
           addBox(2.1, 1.02, -0.75, 0.65, 0.22, 0.50, '#ff8e2b');
