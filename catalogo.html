@@ -2136,7 +2136,7 @@
       ];
 
       // =========================================================================
-      // VISOR 3D VOXEL PIXEL-ART (MISMA GEOMETRÍA EXACTA QUE PRIMERA PERSONA!)
+      // VISOR 3D PIXEL-ART ESCULPIDO CON CURVAS (LOW-POLY RETRO — CERO MINECRAFT!)
       // =========================================================================
       const rgb3 = (hex) => typeof hex === 'string'
         ? [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)]
@@ -2146,302 +2146,483 @@
       function collectRolePolys(role, fac, t, moving = true) {
         const quads = [];
         const phase = t * 5.2;
-        const sw = moving ? Math.sin(phase) * 0.52 : 0;
-        const bob = moving ? Math.abs(Math.cos(phase)) * 0.05 : 0;
+        const sw = moving ? Math.sin(phase) * 0.50 : 0;
+        const bob = moving ? Math.abs(Math.cos(phase)) * 0.045 : 0;
 
-        // Helper para añadir una caja voxel transformada con pivote y balanceo en X (misma convención que primera persona!)
-        const addBox = (x, y0, z, w, h, d, color, tf = null, swayAmt = 0) => {
-          const c = rgb3(color);
-          const x0 = x - w / 2, x1 = x + w / 2, z0 = z - d / 2, z1 = z + d / 2, y1 = y0 + h;
-          const faces = [
-            { p: [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], n: [0, 0, 1] },
-            { p: [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], n: [0, 0, -1] },
-            { p: [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], n: [1, 0, 0] },
-            { p: [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], n: [-1, 0, 0] },
-            { p: [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], n: [0, 1, 0] },
-            { p: [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], n: [0, -1, 0] },
-          ];
+        const xfPt = (pt, tf, swayAmt = 0) => {
           const cx = tf ? Math.cos(tf.swing || 0) : 1, sx = tf ? Math.sin(tf.swing || 0) : 0;
           const ox = tf ? tf.ox : 0, oy = tf ? tf.oy : 0, oz = tf ? tf.oz : 0;
-          for (const f of faces) {
-            const pts = f.p.map(pt => {
-              const rx = pt[0], ry = pt[1] * cx - pt[2] * sx, rz = pt[1] * sx + pt[2] * cx;
-              const wx = rx + ox + (swayAmt ? Math.sin(t * 3.8 + ry * 2) * swayAmt : 0);
-              return [wx, ry + oy, rz + oz];
-            });
-            const nx = f.n[0], ny = f.n[1] * cx - f.n[2] * sx, nz = f.n[1] * sx + f.n[2] * cx;
-            quads.push({ pts, n: [nx, ny, nz], c });
+          const ry = pt[1] * cx - pt[2] * sx;
+          const rz = pt[1] * sx + pt[2] * cx;
+          const swx = swayAmt ? Math.sin(t * 4.0 + ry * 2.4) * swayAmt : 0;
+          return [pt[0] + ox + swx, ry + oy, rz + oz];
+        };
+
+        const pushPoly = (pts, color, doubleSided = false) => {
+          const c = rgb3(color);
+          const a = pts[0], b = pts[1], d = pts[pts.length - 1];
+          const e1 = [b[0]-a[0], b[1]-a[1], b[2]-a[2]], e2 = [d[0]-a[0], d[1]-a[1], d[2]-a[2]];
+          let n = [e1[1]*e2[2]-e1[2]*e2[1], e1[2]*e2[0]-e1[0]*e2[2], e1[0]*e2[1]-e1[1]*e2[0]];
+          const l = Math.hypot(...n) || 1;
+          quads.push({ pts, n: [n[0]/l, n[1]/l, n[2]/l], c, doubleSided });
+        };
+
+        // Torno/revolución suave elíptica: perfil [[rx, rz, y], ...] (de abajo hacia arriba) -> normales hacia afuera!
+        const addLathe = (x, y0, z, rings, seg, color, tf = null, capTop = true, capBot = true) => {
+          const ringPts = rings.map(([rx, rz, y]) => {
+            const arr = [];
+            for (let i = 0; i < seg; i++) {
+              const a = (i / seg) * Math.PI * 2;
+              arr.push(xfPt([x + Math.cos(a) * rx, y0 + y, z + Math.sin(a) * rz], tf));
+            }
+            return arr;
+          });
+          for (let r = 0; r < rings.length - 1; r++) {
+            const A = ringPts[r], B = ringPts[r + 1];
+            for (let i = 0; i < seg; i++) {
+              const j = (i + 1) % seg;
+              pushPoly([A[i], B[i], B[j], A[j]], color);
+            }
+          }
+          if (capTop && rings[rings.length - 1][0] > 0.005) {
+            pushPoly(ringPts[rings.length - 1].slice().reverse(), color);
+          }
+          if (capBot && rings[0][0] > 0.005) {
+            pushPoly(ringPts[0].slice(), mul3(rgb3(color), 0.78));
           }
         };
 
-        const addQuad = (pts, color, tf = null, sway = [0, 0, 0, 0]) => {
-          const c = rgb3(color);
-          const cx = tf ? Math.cos(tf.swing || 0) : 1, sx = tf ? Math.sin(tf.swing || 0) : 0;
-          const ox = tf ? tf.ox : 0, oy = tf ? tf.oy : 0, oz = tf ? tf.oz : 0;
-          const tpts = pts.map((pt, i) => {
-            const rx = pt[0] + Math.sin(t * 4.2 + i) * 0.08 * (sway[i] || 0);
-            const ry = pt[1] * cx - pt[2] * sx;
-            const rz = pt[1] * sx + pt[2] * cx + Math.cos(t * 3.4 + i) * 0.05 * (sway[i] || 0);
-            return [rx + ox, ry + oy, rz + oz];
+        // Esferoide / elipsoide esculpido (cabeza ovalada, hombros, mejillas, cascos abombados, cuerpo de caballo!)
+        const addOval = (x, y, z, rx, ry, rz, seg, stacks, color, tf = null, yMin = -1, yMax = 1) => {
+          const rings = [];
+          for (let s = 0; s <= stacks; s++) {
+            const f = yMin + (yMax - yMin) * (s / stacks);
+            const phi = Math.asin(Math.max(-1, Math.min(1, f)));
+            const cr = Math.cos(phi);
+            rings.push([Math.max(0.004, rx * cr), Math.max(0.004, rz * cr), ry * Math.sin(phi)]);
+          }
+          addLathe(x, y, z, rings, seg, color, tf, yMax < 0.99, yMin > -0.99);
+        };
+
+        // Tubo/cilindro inclinado entre 2 puntos p0 -> p1 (cuellos curvos, arcos, lanzas, mangos, brazos curvos!)
+        const addTube = (p0, p1, r0, r1, seg, color, tf = null) => {
+          const dx = p1[0]-p0[0], dy = p1[1]-p0[1], dz = p1[2]-p0[2];
+          const len = Math.hypot(dx, dy, dz) || 1;
+          const ax = [dx/len, dy/len, dz/len];
+          const up = Math.abs(ax[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
+          let u = [ax[1]*up[2]-ax[2]*up[1], ax[2]*up[0]-ax[0]*up[2], ax[0]*up[1]-ax[1]*up[0]];
+          const ul = Math.hypot(...u) || 1; u = u.map(v => v/ul);
+          const v = [ax[1]*u[2]-ax[2]*u[1], ax[2]*u[0]-ax[0]*u[2], ax[0]*u[1]-ax[1]*u[0]];
+          const A = [], B = [];
+          for (let i = 0; i < seg; i++) {
+            const a = (i / seg) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+            const ox = u[0]*ca + v[0]*sa, oy = u[1]*ca + v[1]*sa, oz = u[2]*ca + v[2]*sa;
+            A.push(xfPt([p0[0] + ox*r0, p0[1] + oy*r0, p0[2] + oz*r0], tf));
+            B.push(xfPt([p1[0] + ox*r1, p1[1] + oy*r1, p1[2] + oz*r1], tf));
+          }
+          for (let i = 0; i < seg; i++) {
+            const j = (i + 1) % seg;
+            pushPoly([A[i], A[j], B[j], B[i]], color);
+          }
+          if (r1 > 0.005) pushPoly(B.slice(), color);
+          if (r0 > 0.005) pushPoly(A.slice().reverse(), mul3(rgb3(color), 0.8));
+        };
+
+        // Escudo medieval curvo en forma de gota/escudo heráldico real (sujeto al frente defensivamente con curvatura 3D!)
+        const addHeaterShield = (ox, oy, oz, w, h, mainCol, trimCol, tf) => {
+          const outline = [
+            [-w*0.48,  h*0.48,  0.00],
+            [ 0,       h*0.52,  0.04],
+            [ w*0.48,  h*0.48,  0.00],
+            [ w*0.44,  0.02,    0.00],
+            [ w*0.26, -h*0.32,  0.01],
+            [ 0,      -h*0.52,  0.03],
+            [-w*0.26, -h*0.32,  0.01],
+            [-w*0.44,  0.02,    0.00],
+          ];
+          // Orientar el escudo en guardia frontal-diagonal (+Z/+X) para lucir la heráldica desde todo ángulo frontal
+          const ang = 1.15, ca = Math.cos(ang), sa = Math.sin(ang);
+          const shPt = (px, py, pz) => {
+            const rx = pz * ca - px * sa;
+            const rz = pz * sa + px * ca;
+            return xfPt([ox + rx, oy + py, oz + rz], tf);
+          };
+          const front = outline.map(([px, py, pz]) => shPt(px, py, pz));
+          const back  = outline.map(([px, py, pz]) => shPt(px, py, pz - 0.055));
+          const cF = shPt(0, 0.04, 0.085);
+          const cB = shPt(0, 0.04, -0.04);
+          // Borde exterior dorado/acero en abanico 3D curvo + madera trasera
+          for (let i = 0; i < front.length; i++) {
+            const j = (i + 1) % front.length;
+            pushPoly([cF, front[i], front[j]], trimCol, true);
+            pushPoly([cB, back[j], back[i]], '#574636', true);
+            pushPoly([front[i], back[i], back[j], front[j]], '#9aa6b0', true);
+          }
+          // Campo heráldico interior curvo en relieve
+          const inner = outline.map(([px, py, pz]) => shPt(px * 0.78, py * 0.80, pz + 0.022));
+          const cI = shPt(0, 0.04, 0.105);
+          for (let i = 0; i < inner.length; i++) {
+            const j = (i + 1) % inner.length;
+            pushPoly([cI, inner[i], inner[j]], mainCol, true);
+          }
+          // Cruz dorada sobre la curva frontal + umbo central brillante
+          const barV = [[-0.038, h*0.32, 0.118], [0.038, h*0.32, 0.118], [0.038, -h*0.28, 0.112], [-0.038, -h*0.28, 0.112]]
+            .map(([px, py, pz]) => shPt(px, py, pz));
+          const barH = [[-w*0.27, h*0.14, 0.116], [w*0.27, h*0.14, 0.116], [w*0.27, h*0.02, 0.116], [-w*0.27, h*0.02, 0.116]]
+            .map(([px, py, pz]) => shPt(px, py, pz));
+          pushPoly(barV, trimCol, true);
+          pushPoly(barH, trimCol, true);
+        };
+
+        // Capa fluida curva en 3 tramos que ondea suavemente con el viento
+        const addCape = (yTop, yBot, colMain, colTrim, tf) => {
+          const rows = [
+            { y: yTop, w: 0.21, z: -0.13, sw: 0.0 },
+            { y: yTop - (yTop - yBot) * 0.45, w: 0.27, z: -0.22, sw: 0.04 },
+            { y: yBot, w: 0.34, z: -0.32, sw: 0.10 },
+          ];
+          const rings = rows.map(r => {
+            const arr = [];
+            for (let k = -2; k <= 2; k++) {
+              const u = k / 2;
+              const arch = (1 - u * u) * 0.06;
+              arr.push(xfPt([u * r.w, r.y, r.z - arch], tf, r.sw));
+            }
+            return arr;
           });
-          const a = tpts[0], b = tpts[1], d = tpts[tpts.length - 1];
-          const e1 = [b[0]-a[0], b[1]-a[1], b[2]-a[2]], e2 = [d[0]-a[0], d[1]-a[1], d[2]-a[2]];
-          let n = [e1[1]*e2[2]-e1[2]*e2[1], e1[2]*e2[0]-e1[0]*e2[2], e1[0]*e2[1]-e1[1]*e2[0]];
-          const l = Math.hypot(...n) || 1; n = n.map(v => v / l);
-          quads.push({ pts: tpts, n, c, doubleSided: true });
+          for (let r = 0; r < rings.length - 1; r++) {
+            for (let k = 0; k < 4; k++) {
+              const col = r === 1 && k >= 0 ? colMain : colMain;
+              pushPoly([rings[r][k], rings[r][k+1], rings[r+1][k+1], rings[r+1][k]], col, true);
+            }
+          }
+          // Ribete inferior dorado/contrastado
+          const b0 = rings[2];
+          const b1 = b0.map(p => [p[0], p[1] - 0.06, p[2] - 0.015]);
+          for (let k = 0; k < 4; k++) pushPoly([b0[k], b0[k+1], b1[k+1], b1[k]], colTrim, true);
         };
 
         const buildPerson = (rName, yOff, pSwing, isMoving) => {
-          const skin = '#e8bc96', skinShade = mul3(rgb3(skin), 0.86);
+          const skin = '#eabfa0', skinShade = mul3(rgb3(skin), 0.87);
           const hair = rName === 'sawmill' ? '#5c381f' : rName === 'market' ? '#3a281d' : '#4a3220';
           const pals = {
-            idle:     { tunic: '#cfc5ae', vest: '#6e5238', trim: '#9e825a', pants: '#544a40', boot: '#38291d', sleeve: '#d8ceb8', armor: false },
-            farm:     { tunic: '#dfd5bc', vest: '#5b7240', trim: '#8aa35e', pants: '#5e503d', boot: '#3e2d1e', sleeve: '#e5dcc6', armor: false },
-            sawmill:  { tunic: '#c7b89c', vest: '#7d4f2e', trim: '#54351e', pants: '#453b33', boot: '#2e2117', sleeve: '#d4c6aa', armor: false },
-            market:   { tunic: '#943a34', vest: '#c99b3b', trim: '#f0d27a', pants: '#3b3230', boot: '#2b1e18', sleeve: '#a8453e', armor: false },
-            infantry: { tunic: fac.surcoat, vest: '#8f9aa3', trim: fac.trim, pants: '#525b63', boot: '#33383d', sleeve: '#9ca8b0', armor: true },
-            cavalry:  { tunic: fac.surcoat, vest: '#b4c0c9', trim: fac.trim, pants: '#4f5961', boot: '#2c3136', sleeve: '#aebbc4', armor: true },
-            archers:  { tunic: '#4b613c', vest: '#63462c', trim: fac.banner1, pants: '#403b31', boot: '#302419', sleeve: '#587046', armor: false },
-            spy:      { tunic: '#1e262e', vest: '#2b343e', trim: '#822c2a', pants: '#171d23', boot: '#121519', sleeve: '#222b33', armor: false },
-            fleeing:  { tunic: '#993d35', vest: '#4d3a2f', trim: '#d99a48', pants: '#3d3630', boot: '#292019', sleeve: '#a6463d', armor: false },
+            idle:     { tunic: '#d4cab4', vest: '#705136', trim: '#a6875c', pants: '#544a40', boot: '#3a291c', sleeve: '#ddd4bf', armor: false },
+            farm:     { tunic: '#e3d9c0', vest: '#58733d', trim: '#8aa35e', pants: '#5e503d', boot: '#402e1f', sleeve: '#eae1ca', armor: false },
+            sawmill:  { tunic: '#cbbba0', vest: '#7f4f2d', trim: '#54351e', pants: '#453b33', boot: '#2e2117', sleeve: '#d6c8ad', armor: false },
+            market:   { tunic: '#993b34', vest: '#cfa03c', trim: '#f2d67e', pants: '#3b3230', boot: '#2b1e18', sleeve: '#ad463e', armor: false },
+            infantry: { tunic: fac.surcoat, vest: '#97a3ad', trim: fac.trim, pants: '#545e66', boot: '#363b40', sleeve: '#a4b0b8', armor: true },
+            cavalry:  { tunic: fac.surcoat, vest: '#bac6cf', trim: fac.trim, pants: '#4f5961', boot: '#2e3338', sleeve: '#b4c1ca', armor: true },
+            archers:  { tunic: '#4c633d', vest: '#66472c', trim: fac.banner1, pants: '#403b31', boot: '#302419', sleeve: '#5a7348', armor: false },
+            spy:      { tunic: '#1f2830', vest: '#2c3640', trim: '#8a2d2b', pants: '#171d23', boot: '#121519', sleeve: '#242e38', armor: false },
+            fleeing:  { tunic: '#9e3e36', vest: '#4f3b30', trim: '#dba04b', pants: '#3d3630', boot: '#292019', sleeve: '#ab483f', armor: false },
           };
           const pal = pals[rName] || pals.idle;
           const tfB = { ox: 0, oy: yOff, oz: 0, swing: 0 };
 
-          // Torso y faldón
-          addBox(0, 0.78, 0, 0.46, 0.58, 0.26, pal.tunic, tfB);
-          addBox(0, 0.62, 0, 0.48, 0.19, 0.28, pal.armor ? fac.surcoat : pal.tunic, tfB);
-          addBox(0, 0.62, 0.145, 0.14, 0.18, 0.025, pal.trim, tfB);
+          // === 1. TORSO ESCULPIDO CON CINTURA, PECHO CURVO Y FALDÓN ACAMPANADO ===
+          addLathe(0, 0.56, 0, [
+            [0.275, 0.195, 0.00], // bajo del faldón acampanado
+            [0.23,  0.16,  0.16], // cadera
+            [0.195, 0.14,  0.29], // cintura estrecha
+            [0.245, 0.168, 0.52], // pecho anatómico
+            [0.22,  0.15,  0.71], // hombro con caída natural (trapezius)
+            [0.13,  0.105, 0.79], // cuello de túnica
+          ], 10, pal.tunic, tfB, true, true);
 
+          // Cinturón redondeado alrededor de la cintura + hebilla ovalada dorada
+          addLathe(0, 0.80, 0, [
+            [0.222, 0.165, 0.00],
+            [0.230, 0.172, 0.045],
+            [0.222, 0.165, 0.09],
+          ], 10, '#3a2719', tfB, false, false);
+          addOval(0, 0.845, 0.176, 0.052, 0.046, 0.024, 8, 4, '#e6c25a', tfB);
+
+          // Capas de armadura / ropa por rol (todas con curvas!)
           if (pal.armor) {
-            addBox(0, 0.96, 0, 0.50, 0.40, 0.30, pal.vest, tfB);
-            addBox(0, 0.88, 0.155, 0.22, 0.46, 0.03, fac.surcoat, tfB);
-            addBox(0, 0.94, 0.172, 0.06, 0.34, 0.02, fac.trim, tfB);
-            addBox(0, 1.14, 0.172, 0.18, 0.055, 0.02, fac.trim, tfB);
+            // Coraza pectoral abombada de acero + sobrevesta heráldica central
+            addLathe(0, 0.90, 0, [
+              [0.215, 0.158, 0.00],
+              [0.27,  0.198, 0.22],
+              [0.248, 0.18,  0.41],
+              [0.155, 0.125, 0.47],
+            ], 10, pal.vest, tfB);
+            // Escapulario heráldico frontal con normal hacia +Z
+            const sPts = [[-0.095, 1.32, 0.188], [-0.105, 0.96, 0.212], [0.105, 0.96, 0.212], [0.095, 1.32, 0.188]].map(p => xfPt(p, tfB));
+            const sBot = [[-0.105, 0.96, 0.212], [-0.112, 0.62, 0.200], [0.112, 0.62, 0.200], [0.105, 0.96, 0.212]].map(p => xfPt(p, tfB));
+            pushPoly(sPts, fac.surcoat, true); pushPoly(sBot, fac.surcoat, true);
+            // Cruz dorada sobre la sobrevesta
+            pushPoly([[-0.024, 1.27, 0.222], [-0.024, 0.96, 0.224], [0.024, 0.96, 0.224], [0.024, 1.27, 0.222]].map(p => xfPt(p, tfB)), fac.trim, true);
+            pushPoly([[-0.078, 1.18, 0.222], [-0.078, 1.12, 0.222], [0.078, 1.12, 0.222], [0.078, 1.18, 0.222]].map(p => xfPt(p, tfB)), fac.trim, true);
+            // Hombreras metálicas redondeadas (domos) con ribete dorado!
             for (const s of [-1, 1]) {
-              addBox(s * 0.30, 1.24, 0, 0.18, 0.15, 0.30, '#bac5cd', tfB);
-              addBox(s * 0.31, 1.22, 0, 0.19, 0.04, 0.31, fac.trim, tfB);
+              addOval(s * 0.285, 1.27, 0, 0.135, 0.112, 0.142, 8, 5, '#c2cdd6', tfB, -0.35, 1.0);
+              addLathe(s * 0.285, 1.22, 0, [[0.142, 0.150, 0], [0.138, 0.146, 0.035]], 8, fac.trim, tfB, false, false);
             }
           } else if (rName === 'farm') {
-            addBox(0, 0.78, 0.132, 0.36, 0.44, 0.03, pal.vest, tfB);
-            for (const s of [-1, 1]) addBox(s * 0.13, 1.18, 0, 0.07, 0.20, 0.29, pal.vest, tfB);
-            addBox(0, 1.32, 0.02, 0.30, 0.07, 0.26, '#b5483c', tfB);
-            addBox(0, 0.88, -0.20, 0.30, 0.34, 0.16, '#9c7e4c', tfB);
-            addBox(0, 1.21, -0.20, 0.24, 0.08, 0.12, '#e3c768', tfB);
+            // Peto verde curvo + pañuelo redondeado rojo + saco de grano en la espalda
+            addLathe(0, 0.88, 0.015, [[0.21, 0.155, 0], [0.258, 0.184, 0.24], [0.215, 0.155, 0.42]], 10, pal.vest, tfB);
+            addLathe(0, 1.29, 0.01, [[0.18, 0.15, 0], [0.135, 0.115, 0.085]], 10, '#bd4a3e', tfB);
+            addOval(0, 1.06, -0.22, 0.17, 0.20, 0.12, 8, 5, '#a88952', tfB); // saco de trigo
+            addOval(0, 1.24, -0.21, 0.11, 0.07, 0.09, 8, 4, '#e6ca6a', tfB);
           } else if (rName === 'sawmill') {
-            for (const s of [-1, 1]) addBox(s * 0.14, 0.82, 0, 0.18, 0.54, 0.29, pal.vest, tfB);
-            addBox(0, 1.29, 0.135, 0.16, 0.08, 0.03, '#e6dcc8', tfB);
-            addBox(0, 0.90, -0.18, 0.34, 0.16, 0.12, '#69472c', tfB);
+            // Chaleco grueso de cuero + troncos cilíndricos atados en la espalda
+            addLathe(0, 0.88, 0, [[0.218, 0.158, 0], [0.265, 0.185, 0.25], [0.232, 0.165, 0.43]], 10, pal.vest, tfB);
+            addTube([-0.22, 1.02, -0.22], [0.22, 1.02, -0.22], 0.075, 0.075, 8, '#6b472b', tfB);
+            addTube([-0.19, 1.15, -0.21], [0.19, 1.15, -0.21], 0.065, 0.065, 8, '#7a5232', tfB);
           } else if (rName === 'market') {
-            addBox(0, 0.82, 0.135, 0.16, 0.54, 0.03, pal.vest, tfB);
-            addBox(0, 1.31, 0.01, 0.44, 0.08, 0.30, pal.trim, tfB);
-            addBox(0.24, 0.72, 0.12, 0.14, 0.15, 0.12, '#d4a948', tfB);
+            // Jubón noble burdeos con solapas doradas + cuello acolchado + bolsita redonda de monedas
+            addLathe(0, 0.88, 0.01, [[0.218, 0.165, 0], [0.265, 0.19, 0.24], [0.238, 0.172, 0.43]], 10, pal.vest, tfB);
+            addLathe(0, 1.28, 0.01, [[0.22, 0.17, 0], [0.17, 0.135, 0.09]], 10, pal.trim, tfB);
+            addOval(0.24, 0.77, 0.11, 0.085, 0.095, 0.075, 8, 5, '#deb149', tfB);
           } else if (rName === 'archers') {
-            addBox(0, 0.88, 0, 0.48, 0.44, 0.29, pal.vest, tfB);
-            addBox(0, 1.26, 0.148, 0.42, 0.06, 0.03, fac.banner1, tfB);
-            addBox(0.10, 0.92, -0.21, 0.14, 0.46, 0.12, '#5c3b22', tfB);
-            addBox(0.10, 1.32, -0.21, 0.15, 0.06, 0.13, '#8a613a', tfB);
+            // Coraza de cuero entallada + bandolera + carcaj cilíndrico inclinado con flechas emplumadas
+            addLathe(0, 0.88, 0, [[0.215, 0.158, 0], [0.258, 0.182, 0.25], [0.228, 0.162, 0.43]], 10, pal.vest, tfB);
+            addLathe(0, 1.27, 0, [[0.21, 0.16, 0], [0.16, 0.125, 0.075]], 10, fac.banner1, tfB);
+            addTube([0.04, 0.90, -0.21], [0.16, 1.38, -0.23], 0.065, 0.075, 8, '#5c3b22', tfB);
             for (let k = -1; k <= 1; k++) {
-              addBox(0.10 + k * 0.035, 1.38, -0.21, 0.022, 0.18, 0.022, '#d8c59e', tfB);
-              addBox(0.10 + k * 0.035, 1.52, -0.21, 0.04, 0.06, 0.04, k === 0 ? fac.banner1 : '#f2ece0', tfB);
+              addTube([0.13 + k*0.03, 1.36, -0.22], [0.18 + k*0.04, 1.56, -0.24], 0.013, 0.013, 5, '#dfd0ab', tfB);
+              addOval(0.18 + k*0.04, 1.56, -0.24, 0.028, 0.042, 0.02, 5, 3, k === 0 ? fac.banner1 : '#f2ede1', tfB);
             }
           } else if (rName === 'spy') {
-            addBox(0, 0.84, 0, 0.49, 0.50, 0.29, pal.vest, tfB);
-            addBox(0, 1.31, 0, 0.42, 0.12, 0.30, '#181f26', tfB);
-            addBox(-0.18, 0.82, 0.155, 0.10, 0.12, 0.05, '#42362d', tfB);
-            addBox(0.16, 0.82, 0.155, 0.10, 0.12, 0.05, '#42362d', tfB);
+            // Abrigo oscuro entallado + cuello alto envolvente con ribete carmesí
+            addLathe(0, 0.86, 0, [[0.218, 0.16, 0], [0.262, 0.185, 0.26], [0.232, 0.168, 0.44]], 10, pal.vest, tfB);
+            addLathe(0, 1.27, 0, [[0.205, 0.17, 0], [0.185, 0.16, 0.12]], 10, '#182028', tfB);
+            addLathe(0, 1.37, 0, [[0.19, 0.165, 0], [0.185, 0.16, 0.03]], 10, '#8a2d2b', tfB, false, false);
           } else if (rName === 'fleeing') {
-            addBox(0, 0.86, 0, 0.48, 0.46, 0.28, pal.vest, tfB);
-            addBox(0, 0.90, -0.20, 0.28, 0.32, 0.15, '#7a5a3a', tfB);
+            addLathe(0, 0.88, 0, [[0.215, 0.155, 0], [0.255, 0.178, 0.24], [0.228, 0.162, 0.43]], 10, pal.vest, tfB);
+            addOval(0, 1.06, -0.22, 0.16, 0.19, 0.11, 8, 5, '#7a593a', tfB);
           } else {
-            for (const s of [-1, 1]) addBox(s * 0.15, 0.82, 0, 0.17, 0.52, 0.28, pal.vest, tfB);
-            addBox(0.22, 0.74, 0.08, 0.11, 0.13, 0.10, '#593d26', tfB);
+            addLathe(0, 0.88, 0, [[0.215, 0.155, 0], [0.255, 0.18, 0.24], [0.228, 0.162, 0.43]], 10, pal.vest, tfB);
+            addOval(0.22, 0.78, 0.09, 0.065, 0.08, 0.055, 8, 4, '#593d26', tfB);
           }
 
-          // Cinturón + hebilla
-          addBox(0, 0.80, 0, 0.51, 0.085, 0.31, '#3a271a', tfB);
-          addBox(0, 0.805, 0.158, 0.09, 0.075, 0.028, '#e3be58', tfB);
-
-          // Capa ondeante
+          // Capa fluida ondeante (Infantería, Caballería, Mercader, Espía)
           if (rName === 'infantry' || rName === 'cavalry' || rName === 'spy' || rName === 'market') {
-            const capeC = rName === 'spy' ? '#171e24' : rName === 'market' ? '#7a2b27' : fac.banner2;
-            const lenY = rName === 'spy' || rName === 'cavalry' ? 0.38 : 0.56;
-            addQuad([[-0.23, 1.32, -0.15], [0.23, 1.32, -0.15], [0.28, lenY, -0.25], [-0.28, lenY, -0.25]], capeC, tfB, [0, 0, 0.5, 0.5]);
+            const capeC = rName === 'spy' ? '#171e25' : rName === 'market' ? '#7a2b27' : fac.banner2;
+            const capeTrim = rName === 'spy' ? '#522528' : fac.trim;
+            addCape(1.33, (rName === 'spy' || rName === 'cavalry') ? 0.42 : 0.60, capeC, capeTrim, tfB);
           }
 
-          // Cuello, cabeza y rostro pixel-art
-          addBox(0, 1.36, 0, 0.16, 0.10, 0.15, skinShade, tfB);
-          addBox(0, 1.44, 0, 0.36, 0.36, 0.36, skin, tfB);
-          for (const s of [-1, 1]) addBox(s * 0.19, 1.56, -0.01, 0.04, 0.09, 0.07, skinShade, tfB);
-          addBox(0, 1.55, 0.185, 0.055, 0.065, 0.045, skinShade, tfB);
+          // === 2. CUELLO Y CABEZA OVALADA ESCULPIDA (CERO CUBO MINECRAFT!) ===
+          addLathe(0, 1.33, 0, [[0.09, 0.085, 0], [0.08, 0.078, 0.13]], 8, skinShade, tfB);
+          // Cabeza elipsoidal con mandíbula suave
+          addOval(0, 1.62, 0, 0.185, 0.205, 0.185, 10, 6, skin, tfB);
+          for (const s of [-1, 1]) addOval(s * 0.182, 1.61, -0.01, 0.032, 0.052, 0.038, 6, 4, skinShade, tfB); // orejas redondas
+          addOval(0, 1.59, 0.182, 0.028, 0.036, 0.032, 6, 4, skinShade, tfB); // nariz delicada
+          // Ojos + pupilas + cejas siguiendo la curvatura facial
           for (const s of [-1, 1]) {
-            addBox(s * 0.085, 1.60, 0.182, 0.068, 0.052, 0.02, '#f5f2ea', tfB);
-            addBox(s * 0.078, 1.602, 0.188, 0.036, 0.042, 0.02, '#1f1a17', tfB);
-            addBox(s * 0.085, 1.662, 0.185, 0.08, 0.028, 0.025, hair, tfB);
+            addOval(s * 0.074, 1.64, 0.168, 0.034, 0.026, 0.016, 6, 4, '#f7f4ec', tfB);
+            addOval(s * 0.070, 1.64, 0.178, 0.019, 0.021, 0.014, 6, 3, '#1e1916', tfB);
+            addTube([s * 0.038, 1.685, 0.168], [s * 0.112, 1.678, 0.155], 0.013, 0.011, 5, hair, tfB);
           }
-          if (rName === 'spy') addBox(0, 1.44, 0.02, 0.38, 0.15, 0.37, '#1b2229', tfB);
-          else if (rName === 'sawmill') { addBox(0, 1.41, 0.06, 0.37, 0.14, 0.30, hair, tfB); addBox(0, 1.49, 0.185, 0.18, 0.04, 0.03, hair, tfB); }
-          else addBox(0, 1.495, 0.183, 0.10, 0.024, 0.02, '#a36b54', tfB);
-
-          // Casco / sombrero / capucha / cabello
-          if (rName === 'infantry') {
-            addBox(0, 1.68, 0, 0.40, 0.16, 0.40, '#aeb9c2', tfB);
-            addBox(0, 1.82, 0, 0.32, 0.08, 0.32, '#c8d2da', tfB);
-            addBox(0, 1.68, 0, 0.41, 0.04, 0.41, fac.trim, tfB);
-            addBox(0, 1.56, 0.195, 0.055, 0.15, 0.035, '#c4ced6', tfB);
-            addBox(0, 1.50, -0.17, 0.39, 0.22, 0.07, '#89949e', tfB);
-            addBox(0, 1.88, -0.02, 0.08, 0.12, 0.28, fac.banner1, tfB);
-          } else if (rName === 'cavalry') {
-            addBox(0, 1.45, 0, 0.41, 0.39, 0.41, '#bcc7cf', tfB);
-            addBox(0, 1.82, 0, 0.34, 0.07, 0.34, '#d5dfe6', tfB);
-            addBox(0, 1.60, 0.205, 0.28, 0.045, 0.03, '#1e2226', tfB);
-            addBox(0, 1.48, 0.202, 0.05, 0.34, 0.03, fac.trim, tfB);
-            addBox(0, 1.66, 0.202, 0.34, 0.04, 0.03, fac.trim, tfB);
-            addBox(0, 1.87, -0.04, 0.09, 0.14, 0.24, fac.banner1, tfB);
-            addQuad([[-0.04, 1.98, -0.15], [0.04, 1.98, -0.15], [0.04, 1.68, -0.44], [-0.04, 1.68, -0.44]], fac.banner1, tfB, [0, 0, 0.6, 0.6]);
-          } else if (rName === 'farm') {
-            addBox(0, 1.73, 0, 0.68, 0.055, 0.68, '#dec062', tfB);
-            addBox(0, 1.78, 0, 0.40, 0.05, 0.40, '#6e4929', tfB);
-            addBox(0, 1.82, 0, 0.36, 0.14, 0.36, '#e6cb73', tfB);
+          if (rName === 'spy') {
+            addLathe(0, 1.44, 0.01, [[0.165, 0.165, 0], [0.195, 0.195, 0.09], [0.198, 0.198, 0.16]], 10, '#1a222a', tfB, false, true);
           } else if (rName === 'sawmill') {
-            addBox(0, 1.72, -0.02, 0.40, 0.14, 0.40, '#7a352c', tfB);
-            addBox(0, 1.84, -0.04, 0.32, 0.09, 0.32, '#8f4137', tfB);
-            addBox(0, 1.71, 0, 0.42, 0.055, 0.42, '#5c261f', tfB);
-          } else if (rName === 'market') {
-            addBox(0, 1.73, 0, 0.46, 0.08, 0.46, '#7a2b27', tfB);
-            addBox(0.03, 1.80, -0.01, 0.42, 0.11, 0.42, '#963530', tfB);
-            addBox(0, 1.72, 0, 0.40, 0.035, 0.40, '#e3be58', tfB);
-            addBox(0.21, 1.82, 0.04, 0.05, 0.22, 0.07, '#f5efe0', tfB);
-          } else if (rName === 'archers') {
-            addBox(0, 1.72, -0.01, 0.41, 0.15, 0.42, '#3c522f', tfB);
-            addBox(0, 1.54, -0.17, 0.41, 0.22, 0.09, '#3c522f', tfB);
-            for (const s of [-1, 1]) addBox(s * 0.185, 1.56, -0.01, 0.05, 0.22, 0.38, '#3c522f', tfB);
-            addBox(0, 1.74, -0.22, 0.22, 0.12, 0.14, '#324526', tfB);
-          } else if (rName === 'spy') {
-            addBox(0, 1.71, 0.01, 0.42, 0.16, 0.44, '#181f26', tfB);
-            addBox(0, 1.48, -0.17, 0.42, 0.28, 0.10, '#181f26', tfB);
-            for (const s of [-1, 1]) addBox(s * 0.19, 1.50, 0, 0.055, 0.28, 0.40, '#181f26', tfB);
-            addBox(0, 1.72, -0.23, 0.24, 0.12, 0.14, '#12181e', tfB);
-          } else if (rName === 'fleeing') {
-            addBox(0, 1.74, -0.01, 0.39, 0.12, 0.39, hair, tfB);
-            addBox(0, 1.69, 0, 0.40, 0.065, 0.40, '#c2342d', tfB);
-            addBox(0, 1.64, -0.22, 0.10, 0.12, 0.06, '#c2342d', tfB);
+            // Barba esculpida redondeada + bigote
+            addOval(0, 1.49, 0.07, 0.165, 0.11, 0.135, 10, 5, hair, tfB);
+            addTube([-0.085, 1.545, 0.168], [0.085, 1.545, 0.168], 0.022, 0.022, 6, hair, tfB);
           } else {
-            addBox(0, 1.74, -0.01, 0.39, 0.11, 0.39, hair, tfB);
-            addBox(0, 1.54, -0.16, 0.39, 0.23, 0.08, hair, tfB);
-            for (const s of [-1, 1]) addBox(s * 0.175, 1.63, -0.02, 0.045, 0.15, 0.30, hair, tfB);
-            addBox(-0.06, 1.70, 0.175, 0.16, 0.06, 0.035, hair, tfB);
+            addTube([-0.045, 1.525, 0.166], [0.045, 1.525, 0.166], 0.011, 0.011, 5, '#a66b54', tfB);
           }
 
-          // Piernas articuladas
-          for (const s of [-1, 1]) {
-            const tfLeg = { ox: s * 0.12, oy: yOff + 0.78, oz: 0, swing: isMoving ? s * pSwing : 0 };
-            addBox(0, -0.44, 0, 0.17, 0.44, 0.18, pal.pants, tfLeg);
-            if (pal.armor) {
-              addBox(0, -0.42, 0.02, 0.19, 0.11, 0.19, '#b0bcc4', tfLeg);
-              addBox(0, -0.68, 0, 0.18, 0.26, 0.19, '#919da6', tfLeg);
-            } else {
-              addBox(0, -0.68, 0, 0.18, 0.24, 0.19, pal.boot, tfLeg);
-              addBox(0, -0.48, 0, 0.19, 0.05, 0.20, mul3(rgb3(pal.boot), 1.25), tfLeg);
-            }
-            addBox(0, -0.78, 0.05, 0.19, 0.12, 0.28, pal.boot, tfLeg);
-          }
-
-          // Brazo derecho + arma/herramienta
-          const holdR = (rName !== 'idle' && rName !== 'archers') ? -0.34 : 0;
-          const holdL = (rName === 'infantry' || rName === 'cavalry') ? -0.38 : rName === 'archers' ? -0.58 : 0;
-          const tfR = { ox: -0.32, oy: yOff + 1.33, oz: 0, swing: holdR + (isMoving ? (holdR ? pSwing * 0.22 : pSwing * 0.65) : 0) };
-          addBox(0, -0.34, 0, 0.15, 0.38, 0.15, pal.sleeve, tfR);
-          addBox(0, -0.46, 0, 0.14, 0.13, 0.14, pal.armor ? '#adb9c2' : (rName === 'sawmill' || rName === 'spy' ? '#382a20' : skin), tfR);
-          addBox(0, -0.56, 0.01, 0.12, 0.11, 0.12, pal.armor ? '#99a6b0' : skin, tfR);
+          // === 3. CASCOS, SOMBREROS Y CAPUCHAS CURVOS ESCULPIDOS ===
           if (rName === 'infantry') {
-            addBox(-0.02, -1.10, 0.12, 0.055, 2.25, 0.055, '#7a5634', tfR);
-            addBox(-0.02, 1.12, 0.12, 0.11, 0.08, 0.08, fac.banner1, tfR);
-            addBox(-0.02, 1.18, 0.12, 0.09, 0.34, 0.04, '#dde5eb', tfR);
-            addBox(-0.02, 1.50, 0.12, 0.05, 0.12, 0.03, '#f2f7fa', tfR);
+            // Yelmo bacinete/normando abombado + aro dorado + nasal curvo + penacho en media luna!
+            addOval(0, 1.68, 0, 0.212, 0.195, 0.215, 10, 5, '#bcc7d0', tfB, 0.05, 1.0);
+            addLathe(0, 1.66, 0, [[0.22, 0.22, 0], [0.218, 0.218, 0.045]], 10, fac.trim, tfB, false, false);
+            addTube([0, 1.70, 0.21], [0, 1.56, 0.205], 0.024, 0.018, 6, '#ced8e0', tfB); // nasal
+            addLathe(0, 1.48, -0.04, [[0.215, 0.18, 0], [0.205, 0.19, 0.20]], 8, '#8d98a2', tfB, false, false); // cubrenuca
+            // Penacho arqueado de facción
+            for (let k = -2; k <= 2; k++) {
+              const ang = k * 0.35;
+              addOval(0, 1.88 + Math.cos(ang) * 0.04, Math.sin(ang) * 0.14 - 0.02, 0.038, 0.065, 0.055, 6, 4, fac.banner1, tfB);
+            }
           } else if (rName === 'cavalry') {
-            addBox(-0.02, -0.85, 0.14, 0.065, 2.55, 0.065, '#785432', tfR);
-            addBox(-0.02, -0.35, 0.14, 0.16, 0.16, 0.16, fac.trim, tfR);
-            addBox(-0.02, 1.68, 0.14, 0.08, 0.34, 0.04, '#e6edf2', tfR);
-            addQuad([[-0.02, 1.32, 0.14], [-0.02, 1.64, 0.14], [-0.02, 1.48, -0.48]], fac.banner1, tfR, [0, 0, 0.6]);
+            // Gran yelmo abombado tipo armet/barril con corona curva, visera y penacho largo!
+            addLathe(0, 1.45, 0, [
+              [0.20, 0.21, 0.00],
+              [0.215, 0.225, 0.16],
+              [0.21, 0.215, 0.32],
+              [0.14, 0.14, 0.41],
+              [0.04, 0.04, 0.45],
+            ], 10, '#c4cfd8', tfB);
+            // Visera oscura + cruz dorada frontal
+            addTube([-0.14, 1.63, 0.205], [0.14, 1.63, 0.205], 0.022, 0.022, 6, '#1c2126', tfB);
+            addTube([0, 1.49, 0.222], [0, 1.80, 0.212], 0.020, 0.020, 6, fac.trim, tfB);
+            addTube([-0.15, 1.67, 0.212], [0.15, 1.67, 0.212], 0.018, 0.018, 6, fac.trim, tfB);
+            // Penacho largo fluido en arco
+            addTube([0, 1.88, -0.02], [0, 1.96, -0.22], 0.055, 0.045, 7, fac.banner1, tfB);
+            addTube([0, 1.96, -0.22], [0, 1.72, -0.44], 0.045, 0.022, 7, fac.banner1, tfB);
           } else if (rName === 'farm') {
-            addBox(-0.02, -0.95, 0.10, 0.05, 1.65, 0.05, '#825d38', tfR);
-            addBox(-0.02, 0.66, 0.22, 0.18, 0.05, 0.26, '#939da6', tfR);
+            // Sombrero de paja CIRCULAR cónico con ala ancha ondulada (con doble cara arriba/abajo) y cinta!
+            addLathe(0, 1.71, 0, [
+              [0.20, 0.20,  0.03], // interior bajo ala
+              [0.36, 0.36,  0.00],
+              [0.44, 0.44, -0.04], // borde exterior caído suavemente
+              [0.44, 0.44, -0.02], // espesor del ala
+              [0.34, 0.34,  0.03],
+              [0.20, 0.20,  0.06], // base copa
+              [0.19, 0.19,  0.15],
+              [0.13, 0.13,  0.23], // corona redondeada
+              [0.02, 0.02,  0.26],
+            ], 12, '#e3c668', tfB, true, false);
+            addLathe(0, 1.765, 0, [[0.206, 0.206, 0], [0.202, 0.202, 0.045]], 12, '#6e4929', tfB, false, false);
           } else if (rName === 'sawmill') {
-            addBox(-0.02, -0.68, 0.08, 0.055, 1.02, 0.055, '#7a5430', tfR);
-            addBox(-0.02, 0.14, 0.20, 0.05, 0.28, 0.22, '#bcc7cf', tfR);
-            addBox(-0.02, 0.16, 0.32, 0.03, 0.24, 0.05, '#e8eff5', tfR);
+            // Gorro de lana redondo abombado con borde enrollado y punta caída atrás
+            addOval(0, 1.72, -0.01, 0.21, 0.16, 0.21, 10, 5, '#823930', tfB, -0.05, 1.0);
+            addLathe(0, 1.68, 0, [[0.222, 0.222, 0], [0.218, 0.218, 0.06]], 10, '#5e2720', tfB, false, false);
+            addOval(0, 1.84, -0.14, 0.075, 0.075, 0.085, 7, 4, '#96453b', tfB);
           } else if (rName === 'market') {
-            addBox(0, -0.62, 0.14, 0.04, 0.16, 0.04, '#b88f38', tfR);
-            addBox(0, -0.82, 0.14, 0.16, 0.20, 0.16, '#f2cc66', tfR);
-            addBox(0, -0.64, 0.14, 0.20, 0.05, 0.20, '#594228', tfR);
-            addBox(0, -0.86, 0.14, 0.20, 0.05, 0.20, '#594228', tfR);
-          } else if (rName === 'spy') {
-            addBox(0, -0.56, 0.12, 0.045, 0.05, 0.14, '#362b24', tfR);
-            addBox(0, -0.56, 0.22, 0.09, 0.07, 0.03, '#8a7a5c', tfR);
-            addBox(0, -0.55, 0.40, 0.035, 0.055, 0.34, '#cfd9e0', tfR);
+            // Boina de terciopelo redonda acolchada con ribete dorado y pluma curva!
+            addLathe(0, 1.72, 0, [
+              [0.20, 0.20, 0.00],
+              [0.30, 0.29, 0.07],
+              [0.28, 0.27, 0.14],
+              [0.14, 0.14, 0.19],
+            ], 12, '#8c312c', tfB);
+            addLathe(0, 1.71, 0, [[0.208, 0.208, 0], [0.206, 0.206, 0.035]], 12, '#e8c45d', tfB, false, false);
+            addTube([0.22, 1.79, 0.03], [0.29, 2.04, -0.06], 0.022, 0.032, 6, '#f7f2e4', tfB); // pluma elegante
+          } else if (rName === 'archers' || rName === 'spy') {
+            // Capucha orgánica redondeada envolviendo la cabeza + visera curva frontal + cola cónica atrás
+            const hc = rName === 'spy' ? '#192129' : '#3d5430';
+            addOval(0, 1.67, -0.015, 0.216, 0.218, 0.225, 10, 5, hc, tfB, 0.05, 1.0);
+            addLathe(0, 1.47, -0.05, [[0.225, 0.185, 0], [0.22, 0.21, 0.22]], 10, hc, tfB, false, false);
+            addTube([0, 1.76, -0.14], [0, 1.64, -0.36], 0.125, 0.032, 8, mul3(rgb3(hc), 0.85), tfB);
           } else if (rName === 'fleeing') {
-            addBox(0, -0.58, 0.10, 0.055, 0.56, 0.055, '#5c3c22', tfR);
-            addBox(0, -0.04, 0.10, 0.12, 0.10, 0.12, '#3b2416', tfR);
-            addBox(0, 0.05, 0.10, 0.14, 0.18, 0.14, '#ff8e2b', tfR);
-            addBox(0, 0.16, 0.10, 0.08, 0.12, 0.08, '#fff07a', tfR);
+            // Cabello despeinado + bandana roja circular con lazo atrás
+            addOval(0, 1.69, -0.02, 0.202, 0.165, 0.205, 10, 5, hair, tfB, 0.05, 1.0);
+            addLathe(0, 1.68, 0, [[0.208, 0.208, 0], [0.208, 0.208, 0.06]], 10, '#c7362e', tfB, false, false);
+            addTube([0, 1.69, -0.20], [-0.06, 1.56, -0.28], 0.028, 0.016, 5, '#c7362e', tfB);
+            addTube([0, 1.69, -0.20], [0.06, 1.58, -0.27], 0.028, 0.016, 5, '#c7362e', tfB);
+          } else {
+            // Cabello orgánico abombado con mechón frontal suave (sin clipping en la frente!)
+            addOval(0, 1.68, -0.025, 0.204, 0.180, 0.206, 10, 5, hair, tfB, 0.02, 1.0);
+            addOval(-0.075, 1.745, 0.155, 0.095, 0.052, 0.058, 7, 4, hair, tfB);
           }
 
-          // Brazo izquierdo + escudo/arco
-          const tfL = { ox: 0.32, oy: yOff + 1.33, oz: 0, swing: holdL + (isMoving ? (holdL ? -pSwing * 0.2 : -pSwing * 0.65) : 0) };
-          addBox(0, -0.34, 0, 0.15, 0.38, 0.15, pal.sleeve, tfL);
-          addBox(0, -0.46, 0, 0.14, 0.13, 0.14, pal.armor ? '#adb9c2' : (rName === 'archers' ? '#4a3220' : skin), tfL);
-          addBox(0, -0.56, 0.01, 0.12, 0.11, 0.12, pal.armor ? '#99a6b0' : skin, tfL);
+          // === 4. PIERNAS CILÍNDRICAS AHUSADAS CON RODILLERA Y BOTAS CURVAS ===
+          for (const s of [-1, 1]) {
+            const tfLeg = { ox: s * 0.115, oy: yOff + 0.74, oz: 0, swing: isMoving ? s * pSwing : 0 };
+            addLathe(0, -0.44, 0, [[0.078, 0.082, 0], [0.095, 0.098, 0.44]], 8, pal.pants, tfLeg);
+            if (pal.armor) {
+              addOval(0, -0.40, 0.03, 0.088, 0.068, 0.078, 7, 4, '#bac6cf', tfLeg); // rodillera curva
+              addLathe(0, -0.68, 0, [[0.076, 0.082, 0], [0.088, 0.092, 0.26]], 8, '#95a1ab', tfLeg); // greba
+            } else {
+              addLathe(0, -0.68, 0, [[0.076, 0.082, 0], [0.090, 0.094, 0.25]], 8, pal.boot, tfLeg);
+              addLathe(0, -0.46, 0, [[0.096, 0.100, 0], [0.096, 0.100, 0.04]], 8, mul3(rgb3(pal.boot), 1.25), tfLeg, false, false);
+            }
+            addOval(0, -0.71, 0.055, 0.082, 0.062, 0.135, 8, 4, pal.boot, tfLeg); // pie / bota redondeada
+          }
+
+          // === 5. BRAZOS ANATÓMICOS CON HOMBRO REDONDO, CODO FLEXIONADO + ARMAS EN MANO ===
+          const holdR = (rName !== 'idle' && rName !== 'archers') ? -0.34 : 0;
+          const holdL = (rName === 'infantry' || rName === 'cavalry') ? -0.34 : rName === 'archers' ? -0.52 : 0;
+          const tfR = { ox: -0.275, oy: yOff + 1.27, oz: 0, swing: holdR + (isMoving ? (holdR ? pSwing * 0.20 : pSwing * 0.62) : 0) };
+          const tfL = { ox:  0.275, oy: yOff + 1.27, oz: 0, swing: holdL + (isMoving ? (holdL ? -pSwing * 0.18 : -pSwing * 0.62) : 0) };
+
+          for (const [tfArm, side] of [[tfR, -1], [tfL, 1]]) {
+            const elbow = [side * 0.035, -0.26, -0.01];
+            const wrist = [side * 0.015, -0.49, 0.075];
+            if (!pal.armor) addOval(0, -0.01, 0, 0.092, 0.092, 0.092, 8, 4, pal.sleeve, tfArm);
+            addTube([0, -0.01, 0], elbow, 0.082, 0.070, 8, pal.sleeve, tfArm);
+            addOval(elbow[0], elbow[1], elbow[2], 0.070, 0.068, 0.070, 7, 4, pal.sleeve, tfArm);
+            const cuffCol = pal.armor ? '#b2bec7' : (rName === 'sawmill' || rName === 'spy' || (rName === 'archers' && side === 1) ? '#3c2b1e' : pal.sleeve);
+            addTube(elbow, wrist, 0.068, 0.056, 8, cuffCol, tfArm);
+            addOval(wrist[0], wrist[1] - 0.035, wrist[2] + 0.015, 0.062, 0.060, 0.066, 7, 4, pal.armor ? '#9aa7b0' : skin, tfArm);
+          }
+
+          // Armas/herramientas en brazo derecho (tfR)
+          if (rName === 'infantry') {
+            addTube([-0.02, -1.08, 0.10], [-0.02, 1.18, 0.10], 0.028, 0.026, 7, '#7a5634', tfR);
+            addOval(-0.02, 1.15, 0.10, 0.055, 0.045, 0.055, 6, 4, fac.banner1, tfR);
+            addLathe(-0.02, 1.18, 0.10, [[0.02, 0.02, 0], [0.055, 0.022, 0.10], [0.004, 0.004, 0.42]], 6, '#e2eaf0', tfR);
+          } else if (rName === 'cavalry') {
+            addTube([-0.02, -0.82, 0.12], [-0.02, 1.65, 0.12], 0.038, 0.022, 8, '#785432', tfR);
+            addLathe(-0.02, -0.42, 0.12, [[0.09, 0.09, 0], [0.042, 0.042, 0.18]], 8, fac.trim, tfR);
+            addLathe(-0.02, 1.65, 0.12, [[0.032, 0.02, 0], [0.004, 0.004, 0.36]], 6, '#edf3f7', tfR);
+            pushPoly([xfPt([-0.02, 1.32, 0.12], tfR), xfPt([-0.02, 1.62, 0.12], tfR), xfPt([-0.02, 1.47, -0.46], tfR, 0.09)], fac.banner1, true);
+          } else if (rName === 'farm') {
+            addTube([-0.02, -0.94, 0.08], [-0.02, 0.72, 0.08], 0.025, 0.024, 6, '#825d38', tfR);
+            addTube([-0.02, 0.68, 0.08], [-0.02, 0.62, 0.34], 0.045, 0.022, 6, '#96a0a8', tfR);
+          } else if (rName === 'sawmill') {
+            addTube([-0.02, -0.68, 0.08], [-0.02, 0.36, 0.08], 0.028, 0.026, 6, '#7a5430', tfR);
+            // Hoja de hacha en media luna biselada
+            const axF = [[-0.02, 0.14, 0.10], [-0.02, 0.32, 0.10], [-0.02, 0.38, 0.32], [-0.02, 0.22, 0.36], [-0.02, 0.06, 0.30]].map(p => xfPt(p, tfR));
+            pushPoly(axF, '#d2dce3', true);
+          } else if (rName === 'market') {
+            addTube([0, -0.56, 0.12], [0, -0.66, 0.12], 0.015, 0.015, 5, '#b88f38', tfR);
+            addLathe(0, -0.84, 0.12, [[0.095, 0.095, 0], [0.085, 0.085, 0.035]], 8, '#594228', tfR);
+            addLathe(0, -0.805, 0.12, [[0.078, 0.078, 0], [0.082, 0.082, 0.065], [0.078, 0.078, 0.13]], 8, '#ffde6b', tfR, false, false);
+            addLathe(0, -0.675, 0.12, [[0.105, 0.105, 0], [0.095, 0.095, 0.025], [0.02, 0.02, 0.075]], 8, '#594228', tfR);
+          } else if (rName === 'spy') {
+            addTube([0, -0.54, 0.05], [0, -0.54, 0.20], 0.022, 0.022, 6, '#362b24', tfR);
+            addTube([0, -0.54, 0.20], [0, -0.52, 0.50], 0.026, 0.005, 6, '#d6e0e8', tfR);
+          } else if (rName === 'fleeing') {
+            addTube([0, -0.58, 0.09], [0, -0.02, 0.09], 0.026, 0.038, 7, '#5c3c22', tfR);
+            addOval(0, 0.09, 0.09, 0.075, 0.12, 0.075, 7, 4, '#ff8e2b', tfR);
+            addOval(0, 0.15, 0.09, 0.045, 0.08, 0.045, 6, 3, '#fff27a', tfR);
+          }
+
+          // Escudo heráldico curvo o Arco largo curvo en brazo izquierdo (tfL)
           if (rName === 'infantry' || rName === 'cavalry') {
-            addBox(0.09, -0.68, 0.10, 0.06, 0.58, 0.44, '#aeb9c2', tfL);
-            addBox(0.11, -0.63, 0.10, 0.05, 0.48, 0.34, fac.banner1, tfL);
-            addBox(0.125, -0.52, 0.10, 0.03, 0.26, 0.08, fac.trim, tfL);
-            addBox(0.125, -0.42, 0.10, 0.03, 0.08, 0.24, fac.trim, tfL);
-            addBox(0.09, -0.78, 0.10, 0.06, 0.12, 0.26, '#aeb9c2', tfL);
+            addHeaterShield(0.11, -0.44, 0.14, 0.46, 0.64, fac.banner1, fac.trim, tfL);
           } else if (rName === 'archers') {
-            addBox(0.02, -0.70, 0.22, 0.05, 0.34, 0.06, '#8c5e32', tfL);
-            addBox(0.02, -0.38, 0.18, 0.045, 0.34, 0.055, '#9e6b3a', tfL);
-            addBox(0.02, -0.06, 0.09, 0.04, 0.22, 0.05, '#9e6b3a', tfL);
-            addBox(0.02, -1.02, 0.18, 0.045, 0.34, 0.055, '#9e6b3a', tfL);
-            addBox(0.02, -1.20, 0.09, 0.04, 0.22, 0.05, '#9e6b3a', tfL);
-            addBox(0.02, -1.16, 0.02, 0.016, 1.28, 0.016, '#e6dec8', tfL);
-            addBox(0.04, -0.54, 0.26, 0.025, 0.025, 0.56, '#d9c496', tfL);
+            // Arco largo verdaderamente curvo en 6 segmentos suaves + cuerda + flecha!
+            const bowPts = [];
+            for (let k = -3; k <= 3; k++) {
+              const u = k / 3;
+              bowPts.push([0.02, -0.52 + u * 0.68, 0.30 - u * u * 0.22]);
+            }
+            for (let i = 0; i < bowPts.length - 1; i++) addTube(bowPts[i], bowPts[i+1], 0.022, 0.020, 6, '#966435', tfL);
+            addTube(bowPts[0], bowPts[bowPts.length - 1], 0.008, 0.008, 4, '#ebe3ce', tfL);
+            addTube([0.04, -0.52, 0.08], [0.04, -0.52, 0.60], 0.013, 0.013, 5, '#e0cca0', tfL);
           }
         };
 
         if (role === 'cavalry') {
+          // === CORCEL DE GUERRA ESCULPIDO CON CURVAS ANATÓMICAS ===
           const hBob = moving ? Math.abs(Math.sin(phase)) * 0.08 : 0;
           const tfH = { ox: 0, oy: hBob, oz: 0, swing: 0 };
-          const coat = '#73482b', darkCoat = '#54331d', mane = '#291a10';
-          addBox(0, 0.88, 0, 0.72, 0.66, 1.54, coat, tfH);
-          addBox(0, 0.94, 0.62, 0.68, 0.58, 0.36, darkCoat, tfH);
-          addBox(0, 0.94, -0.62, 0.70, 0.58, 0.36, darkCoat, tfH);
-          addBox(0, 0.78, 0, 0.78, 0.78, 1.18, fac.banner1, tfH);
-          addBox(0, 0.76, 0, 0.80, 0.08, 1.20, fac.trim, tfH);
-          addBox(0, 1.54, -0.02, 0.58, 0.12, 0.58, '#3d2718', tfH);
-          addBox(0, 1.62, -0.26, 0.54, 0.14, 0.10, '#4f331f', tfH);
-          addBox(0, 1.62, 0.24, 0.50, 0.12, 0.10, '#4f331f', tfH);
-          addBox(0, 1.28, 0.76, 0.36, 0.52, 0.42, coat, tfH);
-          addBox(0, 1.62, 0.92, 0.30, 0.44, 0.36, coat, tfH);
-          addBox(0, 1.38, 0.58, 0.12, 0.42, 0.14, mane, tfH);
-          addBox(0, 1.72, 0.74, 0.12, 0.42, 0.14, mane, tfH);
-          addBox(0, 1.84, 1.12, 0.32, 0.34, 0.42, coat, tfH);
-          addBox(0, 1.78, 1.44, 0.24, 0.24, 0.32, darkCoat, tfH);
-          addBox(0, 1.98, 1.18, 0.20, 0.10, 0.34, '#b8c3cc', tfH);
-          addBox(0, 1.84, 1.48, 0.27, 0.06, 0.06, '#3b2518', tfH);
+          const coat = '#784b2d', darkCoat = '#59361f', mane = '#291a10';
+          // Cuerpo equino musculoso (tronco ovalado + pecho y ancas redondeadas)
+          addOval(0, 1.22, 0.0,  0.38, 0.36, 0.84, 12, 6, coat, tfH);
+          addOval(0, 1.26, 0.56, 0.36, 0.35, 0.36, 10, 5, darkCoat, tfH); // pecho fuerte
+          addOval(0, 1.25, -0.56, 0.37, 0.35, 0.36, 10, 5, darkCoat, tfH); // ancas
+          // Gualdrapa / manta heráldica curva abrazando el tronco del corcel + borde dorado
+          addLathe(0, 0.78, 0, [[0.425, 0.66, 0], [0.415, 0.65, 0.35], [0.395, 0.62, 0.74]], 12, fac.banner1, tfH, true, false);
+          addLathe(0, 0.76, 0, [[0.43, 0.665, 0], [0.43, 0.665, 0.06]], 12, fac.trim, tfH, false, false);
+          // Silla de montar curva con respaldo y pomo
+          addOval(0, 1.56, -0.02, 0.28, 0.08, 0.30, 10, 4, '#3d2718', tfH);
+          addOval(0, 1.64, -0.24, 0.24, 0.09, 0.08, 8, 4, '#523420', tfH);
+          addOval(0, 1.63, 0.22,  0.20, 0.08, 0.07, 8, 4, '#523420', tfH);
+          // Cuello equino arqueado suave (2 tubos gruesos + crin esculpida)
+          addTube([0, 1.32, 0.60], [0, 1.72, 0.88], 0.24, 0.175, 10, coat, tfH);
+          addTube([0, 1.72, 0.88], [0, 2.02, 1.04], 0.175, 0.145, 10, coat, tfH);
+          addTube([0, 1.46, 0.45], [0, 1.80, 0.73], 0.075, 0.068, 6, mane, tfH);
+          addTube([0, 1.80, 0.73], [0, 2.08, 0.92], 0.068, 0.050, 6, mane, tfH);
+          // Cabeza equina afinada hacia el hocico + testera metálica + ojos + orejas cónicas + riendas
+          addTube([0, 2.02, 1.00], [0, 1.84, 1.54], 0.165, 0.105, 9, coat, tfH);
+          addOval(0, 1.83, 1.55, 0.10, 0.095, 0.10, 8, 4, darkCoat, tfH); // hocico suave
+          addTube([0, 2.11, 1.08], [0, 1.95, 1.44], 0.085, 0.055, 7, '#bcc7d0', tfH); // testera acero
           for (const s of [-1, 1]) {
-            addBox(s * 0.165, 1.96, 1.16, 0.03, 0.06, 0.06, '#181412', tfH);
-            addBox(s * 0.11, 2.16, 0.98, 0.07, 0.18, 0.08, coat, tfH);
+            addOval(s * 0.14, 2.01, 1.12, 0.028, 0.032, 0.032, 6, 3, '#171311', tfH); // ojos
+            addTube([s * 0.09, 2.10, 0.96], [s * 0.11, 2.30, 0.98], 0.042, 0.012, 6, coat, tfH); // orejas
+            addTube([s * 0.11, 1.84, 1.42], [s * 0.24, 1.66, 0.34], 0.012, 0.012, 4, '#2b1b10', tfH); // riendas
           }
-          addQuad([[-0.08, 1.42, -0.78], [0.08, 1.42, -0.78], [0.11, 0.62, -1.16], [-0.11, 0.62, -1.16]], mane, tfH, [0, 0, 0.4, 0.4]);
+          // Cola fluida arqueada en 3 tramos
+          addTube([0, 1.38, -0.82], [0, 1.24, -1.04], 0.072, 0.082, 6, mane, tfH);
+          addTube([0, 1.24, -1.04], [0, 0.88, -1.18], 0.082, 0.062, 6, mane, tfH);
+          addTube([0, 0.88, -1.18], [0, 0.56, -1.22], 0.062, 0.025, 6, mane, tfH);
+          // 4 patas cilíndricas ahusadas con articulación y cascos redondos
           for (let k = 0; k < 4; k++) {
             const hSw = moving ? Math.sin(phase + (k === 0 || k === 3 ? 0 : Math.PI)) * 0.55 : 0;
-            const tfHL = { ox: k % 2 ? 0.24 : -0.24, oy: hBob + 0.94, oz: k < 2 ? 0.56 : -0.56, swing: hSw };
-            addBox(0, -0.46, 0, 0.18, 0.48, 0.20, '#664026', tfHL);
-            addBox(0, -0.82, 0, 0.14, 0.38, 0.16, '#52321c', tfHL);
-            addBox(0, -0.94, 0.02, 0.17, 0.14, 0.20, '#221811', tfHL);
+            const tfHL = { ox: k % 2 ? 0.23 : -0.23, oy: hBob + 0.94, oz: k < 2 ? 0.56 : -0.56, swing: hSw };
+            addLathe(0, -0.46, 0, [[0.072, 0.076, 0], [0.105, 0.112, 0.48]], 8, '#664026', tfHL);
+            addOval(0, -0.47, 0, 0.078, 0.068, 0.078, 7, 4, '#593720', tfHL);
+            addLathe(0, -0.84, 0, [[0.058, 0.062, 0], [0.070, 0.074, 0.38]], 8, '#54331d', tfHL);
+            addLathe(0, -0.95, 0.01, [[0.082, 0.092, 0], [0.066, 0.072, 0.12]], 8, '#221811', tfHL);
           }
-          buildPerson('cavalry', 0.94 + hBob, 0, false);
+          buildPerson('cavalry', 0.96 + hBob, 0, false);
         } else {
           buildPerson(role, bob, sw, moving);
         }
@@ -2514,12 +2695,13 @@
         };
 
         for (const q of quads) {
-          const nx1 = q.n[0] * cyaw + q.n[2] * syaw;
+          let nx1 = q.n[0] * cyaw + q.n[2] * syaw;
           const ny1 = q.n[1];
           const nz1 = -q.n[0] * syaw + q.n[2] * cyaw;
-          const ny2 = ny1 * cp - nz1 * sp;
-          const nz2 = ny1 * sp + nz1 * cp;
+          let ny2 = ny1 * cp - nz1 * sp;
+          let nz2 = ny1 * sp + nz1 * cp;
           if (!q.doubleSided && nz2 <= -0.02) continue;
+          if (q.doubleSided && nz2 < 0) { nx1 = -nx1; ny2 = -ny2; nz2 = -nz2; }
 
           const spts = [];
           for (const pt of q.pts) {
