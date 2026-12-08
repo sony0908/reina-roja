@@ -2163,6 +2163,7 @@
         budget: { farm: 2, sawmill: 1, smithy: 1, defense: 0, troops: 1, cavalry: 0, siege: 0 }, // 0..10 por sector
         budgetProg: { farm: 0, sawmill: 0, smithy: 0, defense: 0, troops: 0, cavalry: 0, siege: 0 },
         budgetBuilt: { farm: 0, sawmill: 0, smithy: 0, defense: 0, troops: 0, cavalry: 0, siege: 0 },
+        selectedBudgetCastleId: null,
         spiesReady: 0,
         spiesTraining: [],   // { ticksLeft }
         playerCastle: null,  // { gx, gy, h, styleId }
@@ -3083,33 +3084,179 @@
       }
 
       // =========================================================================
-      // 6. BUCLE DE SIMULACIÓN ECONÓMICA, PRESUPUESTO AUTÓNOMO + EVOLUCIÓN REINA ROJA
+      // 6. BUCLE DE SIMULACIÓN ECONÓMICA, INVERSIONES POR CASTILLO/REINO + EVOLUCIÓN REINA ROJA
       // =========================================================================
       const BUDGET_SECTORS = [
         { id: 'farm',    icon: '🌾', name: 'Granjas',              cat: 'eco', goldPerLvl: 0.9, woodCost: 8,  foodCost: 0, baseSpd: 8,  perLvl: 5.8, bar: 'green', desc: 'Coloca granjas solas en praderas fértiles.' },
         { id: 'sawmill', icon: '🌲', name: 'Aserraderos',          cat: 'eco', goldPerLvl: 0.9, woodCost: 6,  foodCost: 0, baseSpd: 8,  perLvl: 5.8, bar: '',      desc: 'Coloca aserraderos junto a bosques cercanos.' },
-        { id: 'smithy',  icon: '⚒️', name: 'Herreros y Mercados',  cat: 'eco', goldPerLvl: 1.2, woodCost: 10, foodCost: 0, baseSpd: 7,  perLvl: 5.2, bar: 'sky',   desc: 'Construye herrerías y mercados en tus calles.' },
-        { id: 'defense', icon: '🏰', name: 'Cuarteles y Defensas', cat: 'war', goldPerLvl: 1.4, woodCost: 12, foodCost: 0, baseSpd: 6,  perLvl: 4.8, bar: 'red',   desc: 'Levanta cuarteles, torres vigía y carpas.' },
-        { id: 'troops',  icon: '🛡️', name: 'Infantería y Arqueros',cat: 'war', goldPerLvl: 1.3, woodCost: 0,  foodCost: 5, baseSpd: 10, perLvl: 6.5, bar: 'red',   desc: 'Recluta infantería y arqueros automáticamente.' },
-        { id: 'cavalry', icon: '🐎', name: 'Caballería Real',      cat: 'war', goldPerLvl: 1.8, woodCost: 0,  foodCost: 6, baseSpd: 7,  perLvl: 5.2, bar: '',      desc: 'Entrena caballería para tus legiones.' },
+        { id: 'smithy',  icon: '⚒️', name: 'Herreros y Mercados',  cat: 'eco', goldPerLvl: 1.2, woodCost: 10, foodCost: 0, baseSpd: 7,  perLvl: 5.2, bar: 'sky',   desc: 'Construye herrerías y mercados en las calles del castillo.' },
+        { id: 'defense', icon: '🏰', name: 'Cuarteles y Defensas', cat: 'war', goldPerLvl: 1.4, woodCost: 12, foodCost: 0, baseSpd: 6,  perLvl: 4.8, bar: 'red',   desc: 'Levanta cuarteles, torres vigía y carpas en su perímetro.' },
+        { id: 'troops',  icon: '🛡️', name: 'Infantería y Arqueros',cat: 'war', goldPerLvl: 1.3, woodCost: 0,  foodCost: 5, baseSpd: 10, perLvl: 6.5, bar: 'red',   desc: 'Recluta infantería y arqueros junto a este castillo.' },
+        { id: 'cavalry', icon: '🐎', name: 'Caballería Real',      cat: 'war', goldPerLvl: 1.8, woodCost: 0,  foodCost: 6, baseSpd: 7,  perLvl: 5.2, bar: '',      desc: 'Entrena caballería para las legiones locales.' },
         { id: 'siege',   icon: '☄️', name: 'Asedio y Catapultas',  cat: 'war', goldPerLvl: 2.0, woodCost: 10, foodCost: 0, baseSpd: 6,  perLvl: 4.6, bar: 'red',   desc: 'Construye catapultas de campaña y defensa.' },
       ];
 
-      function getBudgetGoldCost() {
+      const CASTLE_FOCUS_META = {
+        farm:    { icon: '🌾', label: 'Granero Regional' },
+        sawmill: { icon: '🌲', label: 'Polo Maderero' },
+        smithy:  { icon: '⚒️', label: 'Gremio Mercantil' },
+        defense: { icon: '🏰', label: 'Bastión Defensivo' },
+        troops:  { icon: '🛡️', label: 'Guarnición Militar' },
+        cavalry: { icon: '🐎', label: 'Marca de Caballería' },
+        siege:   { icon: '☄️', label: 'Ciudadela de Asedio' },
+      };
+
+      function makeZeroBudget() {
+        return { farm: 0, sawmill: 0, smithy: 0, defense: 0, troops: 0, cavalry: 0, siege: 0 };
+      }
+
+      // Cada castillo (del jugador o de un reino rival) evalúa su bioma, recursos vecinos, amenazas y personalidad
+      // para decidir en qué invertir de forma autónoma!
+      function evaluateCastleInterests(castle, rebel = null) {
+        if (!castle) return;
+        const centerS = sampleTerrain(castle.gx + 0.5, castle.gy + 0.5);
+        const biome = centerS.biome;
+        let forestSum = 0, fertileSum = 0, landCnt = 0;
+        for (let k = 0; k < 8; k++) {
+          const ang = (k / 8) * Math.PI * 2;
+          const s = sampleTerrain(castle.gx + Math.cos(ang) * 8.5, castle.gy + Math.sin(ang) * 8.5);
+          if (!s.isWater) {
+            landCnt++;
+            forestSum += s.forestMask || 0;
+            fertileSum += s.h < 9.5 ? 1 : 0.25;
+          }
+        }
+        const avgForest = landCnt ? forestSum / landCnt : 0.2;
+        const avgFertile = landCnt ? fertileSum / landCnt : 0.5;
+
+        const owner = castle.owner || 'player';
+        const localB = state.buildings.filter(b => b.owner === owner && isBuildingActive(b) && Math.hypot(b.gx - castle.gx, b.gy - castle.gy) <= 18);
+        const localFarms = localB.filter(b => b.type === 'farm').length;
+        const localSaw = localB.filter(b => b.type === 'sawmill').length;
+        const localMkt = localB.filter(b => b.type === 'market' || (b.type === 'house' && b.dir === 5)).length;
+        const localDef = localB.filter(b => b.type === 'barracks' || b.type === 'watchtower' || b.type === 'wall' || b.type === 'catapult').length;
+
+        // Distancia a castillos o ejércitos hostiles
+        let minHostile = Infinity;
+        for (const other of state.buildings) {
+          if (other.type !== 'castle' || !isBuildingActive(other) || other.owner === owner) continue;
+          if (areOwnersHostile(owner, other.owner)) minHostile = Math.min(minHostile, Math.hypot(other.gx - castle.gx, other.gy - castle.gy));
+        }
+        for (const a of state.armies) {
+          if (a.owner === owner || !areOwnersHostile(owner, a.owner)) continue;
+          minHostile = Math.min(minHostile, Math.hypot(a.gx - castle.gx, a.gy - castle.gy));
+        }
+        const nearThreat = minHostile < 75;
+        const atWar = rebel ? (rebel.martyr || (rebel.atWarWith && rebel.atWarWith.length > 0) || rebel.relation < -35) : (minHostile < 55);
+
+        // Pesos de interés propios de ESTE castillo
+        const w = { farm: 0.7, sawmill: 0.6, smithy: 0.7, defense: 0.7, troops: 0.7, cavalry: 0.4, siege: 0.3 };
+        const reasons = [];
+
+        // 1) Intereses por bioma y geografía local
+        if (biome === 0) { w.farm += 3.2; w.smithy += 1.6; w.troops += 0.7; reasons.push('praderas fértiles'); }
+        else if (biome === 5) { w.sawmill += 3.4; w.smithy += 1.2; w.troops += 1.2; reasons.push('bosques boreales'); }
+        else if (biome === 3 || biome === 4) { w.cavalry += 3.2; w.smithy += 2.6; w.farm += 0.6; reasons.push('rutas abiertas y caballería'); }
+        else if (biome === 1 || biome === 2) { w.defense += 3.5; w.siege += 2.5; w.troops += 2.0; reasons.push('bastión en tierras heladas'); }
+
+        if (avgForest > 0.38 && biome !== 2 && biome !== 3) { w.sawmill += 1.4; if (!reasons.includes('bosques boreales')) reasons.push('bosques cercanos'); }
+        if (avgFertile > 0.72 && (biome === 0 || biome === 4) && localFarms < 2) { w.farm += 1.0; }
+
+        // 2) Personalidad individual del castillo (distingue incluso castillos del mismo reino y bioma!)
+        const pId = castle.budgetPersonality !== undefined
+          ? castle.budgetPersonality
+          : Math.floor(hash2D(castle.gx * 3 + 7, castle.gy * 5 + 11, (castle.id || 1) * 19) * 5);
+        castle.budgetPersonality = pId;
+        if (pId === 0) { w.farm += 2.2; w.smithy += 0.7; }
+        else if (pId === 1) { w.smithy += 2.4; w.sawmill += 0.9; }
+        else if (pId === 2) { w.defense += 2.3; w.siege += 1.3; }
+        else if (pId === 3) { w.cavalry += 2.5; w.troops += 1.1; }
+        else { w.troops += 2.3; w.defense += 1.0; }
+
+        // 3) Necesidades locales dinámicas y tensión militar
+        if (localFarms < 1 && (biome === 0 || biome === 4 || biome === 5)) w.farm += 0.8;
+        if (localSaw < 1 && avgForest > 0.25) w.sawmill += 0.7;
+        if (localMkt >= 3) w.smithy *= 0.72;
+        if (localDef >= 4 && !atWar) w.defense *= 0.68;
+
+        if (!rebel) {
+          if (state.food < 35) { w.farm += 2.4; reasons.push('escasez de alimento'); }
+          if (state.wood < 30) { w.sawmill += 2.0; reasons.push('falta de madera'); }
+        } else {
+          if (rebel.profile.mil > rebel.profile.eco) { w.troops += 1.8; w.defense += 1.4; w.cavalry += 1.0; reasons.push('doctrina belicosa'); }
+          else { w.farm += 1.2; w.smithy += 1.5; w.sawmill += 1.0; reasons.push('expansión económica'); }
+          if (rebel.countermeasures.includes('fortify')) { w.defense += 2.2; w.siege += 1.8; }
+          if (rebel.countermeasures.includes('guerrilla') || rebel.countermeasures.includes('raid')) { w.cavalry += 2.0; w.troops += 1.5; }
+          if (rebel.martyr) { w.troops += 2.5; w.siege += 2.0; w.defense += 1.5; reasons.push('furia mártir'); }
+          if (rebel.allied) { w.smithy += 1.6; w.farm += 1.2; reasons.push('comercio aliado'); }
+        }
+
+        if (nearThreat || atWar) {
+          w.defense += 1.9; w.troops += 2.1; w.siege += 1.1; w.cavalry += 0.9;
+          reasons.push('frontera tensa');
+        }
+
+        // 4) Convertir intereses en niveles 0..8 respetando el presupuesto sano del castillo
+        const ranked = BUDGET_SECTORS.map(s => ({ id: s.id, score: w[s.id] || 0 })).sort((a, b) => b.score - a.score);
+        const topId = ranked[0].id;
+        const focusMeta = CASTLE_FOCUS_META[topId] || { icon: '⚖️', label: 'Desarrollo Mixto' };
+        castle.budgetFocus = `${focusMeta.icon} ${focusMeta.label}`;
+        castle.budgetFocusKey = topId;
+        const topNames = ranked.slice(0, 2).map(x => BUDGET_SECTORS.find(s => s.id === x.id).name).join(' y ');
+        castle.budgetReason = `${reasons.slice(0, 2).join(' + ') || 'interés local'} → prioriza ${topNames}.`;
+
+        if (castle.budgetAuto !== false) {
+          const poolPts = rebel ? 11 : (state.gold < 18 ? 4 : state.gold > 130 ? 11 : 8);
+          const next = makeZeroBudget();
+          const activeTop = ranked.slice(0, 4);
+          const sumTop = activeTop.reduce((s, x) => s + x.score, 0) || 1;
+          for (const item of activeTop) {
+            next[item.id] = clamp(Math.round((item.score / sumTop) * poolPts), 0, 8);
+          }
+          if (next[topId] < 2) next[topId] = 2;
+          castle.budget = next;
+        }
+      }
+
+      function ensureCastleBudget(castle, rebel = null) {
+        if (!castle) return null;
+        if (!castle.budget) {
+          castle.budget = makeZeroBudget();
+          castle.budgetProg = makeZeroBudget();
+          castle.budgetBuilt = makeZeroBudget();
+          castle.budgetAuto = true;
+          evaluateCastleInterests(castle, rebel);
+        }
+        if (!castle.budgetProg) castle.budgetProg = makeZeroBudget();
+        if (!castle.budgetBuilt) castle.budgetBuilt = makeZeroBudget();
+        if (castle.budgetAuto === undefined) castle.budgetAuto = true;
+        if (!castle.budgetFocus) evaluateCastleInterests(castle, rebel);
+        return castle;
+      }
+
+      function getCastleBudgetGoldCost(castle) {
+        if (!castle) return 0;
+        ensureCastleBudget(castle);
         let sum = 0;
-        for (const s of BUDGET_SECTORS) sum += (state.budget[s.id] || 0) * s.goldPerLvl;
+        for (const s of BUDGET_SECTORS) sum += (castle.budget[s.id] || 0) * s.goldPerLvl;
         return +sum.toFixed(1);
       }
 
-      // Colocación orgánica inteligente para edificios financiados por el Presupuesto Real (igual que las casas automáticas!)
-      function autoPlaceBudgetBuilding(type, forcedDir = null, preferForest = false, ringMin = 4.5, ringMax = 15.5) {
+      function getBudgetGoldCost() {
         const castles = getPlayerCastles();
-        if (!castles.length) return false;
-        const castle = castles[Math.floor(Math.random() * castles.length)];
+        if (!castles.length) return 0;
+        let sum = 0;
+        for (const c of castles) sum += getCastleBudgetGoldCost(c);
+        return +sum.toFixed(1);
+      }
+
+      // Colocación orgánica alrededor de un castillo específico (del jugador o de un reino rival!)
+      function autoPlaceBudgetBuildingAt(castle, type, owner = 'player', facId = 'royal', forcedDir = null, preferForest = false, ringMin = 4.5, ringMax = 15.5) {
+        if (!castle) return false;
         const cfg = BUILDINGS_CATALOG[type];
         if (!cfg) return false;
         let best = null, bestScore = -Infinity;
-        for (let attempt = 0; attempt < 72; attempt++) {
+        for (let attempt = 0; attempt < 64; attempt++) {
           const ang = Math.random() * Math.PI * 2;
           const dist = ringMin + Math.random() * (ringMax - ringMin);
           const gx = Math.round(castle.gx + Math.cos(ang) * dist);
@@ -3128,87 +3275,146 @@
         if (!best) return false;
         const dir = forcedDir !== null ? forcedDir : (cfg.dirs > 1 ? Math.floor(Math.random() * cfg.dirs) : 0);
         const b = {
-          id: state.nextId++, owner: 'player', type,
-          gx: best.gx, gy: best.gy, h: best.h, facId: 'royal', dir, organic: true, anim: 1.0,
+          id: state.nextId++, owner, type,
+          gx: best.gx, gy: best.gy, h: best.h, facId, dir, organic: true, anim: 1.0,
         };
         state.buildings.push(b);
         clearRoadsUnderBuilding(type, best.gx, best.gy);
-        if (type !== 'wall' && type !== 'bridge') connectRoadToNetwork(best.gx, best.gy, 'player', 'royal');
-        state.playerProfile.eco += cfg.axis.eco * 0.5;
-        state.playerProfile.mil += cfg.axis.mil * 0.5;
-        state.playerProfile.def += cfg.axis.def * 0.5;
-        state.playerProfile.exp += cfg.axis.exp * 0.5;
-        autoAssignJobs();
+        if (type !== 'wall' && type !== 'bridge') connectRoadToNetwork(best.gx, best.gy, owner, facId);
+        if (owner === 'player') {
+          state.playerProfile.eco += cfg.axis.eco * 0.5;
+          state.playerProfile.mil += cfg.axis.mil * 0.5;
+          state.playerProfile.def += cfg.axis.def * 0.5;
+          state.playerProfile.exp += cfg.axis.exp * 0.5;
+          autoAssignJobs();
+        }
         markTerritoryDirty();
         return b;
       }
 
-      function autoRecruitBudgetUnit(unitKey) {
-        const castles = getPlayerCastles();
-        if (!castles.length) return false;
-        const pArmies = state.armies.filter(a => a.owner === 'player' && !a.inCampId);
-        // Suma a una legión existente con espacio (< 28 tropas), o funda una nueva junto a un castillo!
-        let target = pArmies.find(a => armyTotalUnits(a) < 28);
-        if (!target) {
-          const c = castles[Math.floor(Math.random() * castles.length)];
-          const sx = c.gx + 2.2 + (Math.random() - 0.5) * 2.5, sy = c.gy + 2.0 + (Math.random() - 0.5) * 2.5;
-          target = createArmy('player', 'royal', sx, sy, { infantry: 0, archers: 0, cavalry: 0, siege: 0 }, ARMY_NAMES[state.armies.length % ARMY_NAMES.length], 'line');
+      function autoRecruitBudgetUnitAt(castle, unitKey, owner = 'player', facId = 'royal', rebel = null) {
+        if (!castle) return false;
+        const ownArmies = state.armies.filter(a => a.owner === owner && !a.inCampId);
+        // Prioriza reforzar una legión cercana a ESTE castillo (< 28 tropas), o funda una nueva junto al castillo!
+        let target = ownArmies
+          .filter(a => armyTotalUnits(a) < (owner === 'player' ? 28 : 22))
+          .sort((a, b) => Math.hypot(a.gx - castle.gx, a.gy - castle.gy) - Math.hypot(b.gx - castle.gx, b.gy - castle.gy))[0];
+        if (!target || Math.hypot(target.gx - castle.gx, target.gy - castle.gy) > 28) {
+          if (owner !== 'player' && ownArmies.length >= 4) target = ownArmies[0];
+          else {
+            const sx = castle.gx + 2.2 + (Math.random() - 0.5) * 2.5, sy = castle.gy + 2.0 + (Math.random() - 0.5) * 2.5;
+            const aName = owner === 'player'
+              ? `${castle.cityName ? `Guardia de ${castle.cityName}` : ARMY_NAMES[state.armies.length % ARMY_NAMES.length]}`
+              : `Hueste de ${rebel?.name || 'Rebeldes'}`;
+            target = createArmy(owner, facId, sx, sy, { infantry: 0, archers: 0, cavalry: 0, siege: 0 }, aName, 'line');
+          }
         }
+        if (!target) return false;
         target.units[unitKey] = (target.units[unitKey] || 0) + 1;
-        state.playerProfile.mil += unitKey === 'siege' ? 8 : unitKey === 'cavalry' ? 6 : 4;
+        if (owner === 'player') state.playerProfile.mil += unitKey === 'siege' ? 8 : unitKey === 'cavalry' ? 6 : 4;
+        else if (rebel) rebel.strength += unitKey === 'siege' ? 3 : unitKey === 'cavalry' ? 2 : 1.2;
         return target;
       }
 
-      function processKingdomBudgets() {
-        for (const sec of BUDGET_SECTORS) {
-          const lvl = state.budget[sec.id] || 0;
-          if (lvl <= 0) continue;
-          const goldTick = lvl * sec.goldPerLvl;
-          if (state.gold < goldTick * 0.6) continue; // Espera a tener oro suficiente sin dejar el tesoro en negativo
-          const gain = sec.baseSpd + lvl * sec.perLvl;
-          state.budgetProg[sec.id] = clamp((state.budgetProg[sec.id] || 0) + gain, 0, 100);
-          if (state.budgetProg[sec.id] < 100) continue;
-          // Verificar pequeños insumos de madera/comida al completar la obra/reclutamiento
-          if (state.wood < sec.woodCost || state.food < sec.foodCost) continue;
+      function executeCastleBudgetSector(castle, sec, owner, facId, rebel = null) {
+        const cnt = castle.budgetBuilt[sec.id] || 0;
+        const cLabel = owner === 'player' ? (castle.cityName || 'Capital Real') : (rebel?.name || 'Reino Rival');
+        if (sec.id === 'farm') {
+          if (autoPlaceBudgetBuildingAt(castle, 'farm', owner, facId, 0, false, 4.5, 16))
+            return `🌾 ${cLabel} invirtió en una nueva Granja orgánica.`;
+        } else if (sec.id === 'sawmill') {
+          if (autoPlaceBudgetBuildingAt(castle, 'sawmill', owner, facId, 0, true, 5.0, 17))
+            return `🌲 ${cLabel} levantó un nuevo Aserradero junto al bosque.`;
+        } else if (sec.id === 'smithy') {
+          if (cnt % 2 === 0) {
+            if (autoPlaceBudgetBuildingAt(castle, 'house', owner, facId, 5, false, 3.0, 11.5))
+              return `⚒️ ${cLabel} abrió una nueva Herrería con forja.`;
+          } else {
+            if (autoPlaceBudgetBuildingAt(castle, 'market', owner, facId, 0, false, 3.5, 12.5))
+              return `🏪 ${cLabel} inauguró un nuevo Mercado comercial.`;
+          }
+        } else if (sec.id === 'defense') {
+          const pick = ['barracks', 'watchtower', 'war_camp'][cnt % 3];
+          if (autoPlaceBudgetBuildingAt(castle, pick, owner, facId, 0, false, 5.5, 16))
+            return `🏰 ${cLabel} construyó ${BUILDINGS_CATALOG[pick].name} en su perímetro.`;
+        } else if (sec.id === 'troops') {
+          const uk = cnt % 3 === 2 ? 'archers' : 'infantry';
+          const a = autoRecruitBudgetUnitAt(castle, uk, owner, facId, rebel);
+          if (a) return `🛡️ ${cLabel} reclutó +1 ${UNIT_TYPES[uk].name} en "${a.name}".`;
+        } else if (sec.id === 'cavalry') {
+          const a = autoRecruitBudgetUnitAt(castle, 'cavalry', owner, facId, rebel);
+          if (a) return `🐎 ${cLabel} entrenó +1 Caballería en "${a.name}".`;
+        } else if (sec.id === 'siege') {
+          if (cnt % 2 === 0) {
+            const a = autoRecruitBudgetUnitAt(castle, 'siege', owner, facId, rebel);
+            if (a) return `☄️ ${cLabel} fabricó +1 Asedio en "${a.name}".`;
+          } else {
+            if (autoPlaceBudgetBuildingAt(castle, 'catapult', owner, facId, null, false, 6.0, 15))
+              return `☄️ ${cLabel} instaló una Catapulta defensiva.`;
+          }
+        }
+        return null;
+      }
 
-          let doneMsg = null;
-          const cnt = state.budgetBuilt[sec.id] || 0;
-          if (sec.id === 'farm') {
-            if (autoPlaceBudgetBuilding('farm', 0, false, 4.5, 16)) doneMsg = '🌾 Presupuesto Real: se fundó una nueva Granja orgánica.';
-          } else if (sec.id === 'sawmill') {
-            if (autoPlaceBudgetBuilding('sawmill', 0, true, 5.0, 17)) doneMsg = '🌲 Presupuesto Real: se levantó un nuevo Aserradero junto al bosque.';
-          } else if (sec.id === 'smithy') {
-            if (cnt % 2 === 0) {
-              if (autoPlaceBudgetBuilding('house', 5, false, 3.0, 11.5)) doneMsg = '⚒️ Presupuesto Real: se abrió una nueva Herrería con forja en tu ciudad.';
-            } else {
-              if (autoPlaceBudgetBuilding('market', 0, false, 3.5, 12.5)) doneMsg = '🏪 Presupuesto Real: se inauguró un nuevo Mercado comercial.';
-            }
-          } else if (sec.id === 'defense') {
-            const pick = ['barracks', 'watchtower', 'war_camp'][cnt % 3];
-            const b = autoPlaceBudgetBuilding(pick, 0, false, 5.5, 16);
-            if (b) doneMsg = `🏰 Presupuesto Real: se construyó ${BUILDINGS_CATALOG[pick].name} en el perímetro.`;
-          } else if (sec.id === 'troops') {
-            const uk = cnt % 3 === 2 ? 'archers' : 'infantry';
-            const a = autoRecruitBudgetUnit(uk);
-            if (a) doneMsg = `🛡️ Presupuesto Real: +1 ${UNIT_TYPES[uk].name} se unió a "${a.name}".`;
-          } else if (sec.id === 'cavalry') {
-            const a = autoRecruitBudgetUnit('cavalry');
-            if (a) doneMsg = `🐎 Presupuesto Real: +1 Caballería se unió a "${a.name}".`;
-          } else if (sec.id === 'siege') {
-            if (cnt % 2 === 0) {
-              const a = autoRecruitBudgetUnit('siege');
-              if (a) doneMsg = `☄️ Presupuesto Real: +1 Catapulta de Asedio se unió a "${a.name}".`;
-            } else {
-              if (autoPlaceBudgetBuilding('catapult', null, false, 6.0, 15)) doneMsg = '☄️ Presupuesto Real: se instaló una Catapulta defensiva junto al castillo.';
+      function processKingdomBudgets() {
+        // 1) Cada castillo propio del jugador decide e invierte de manera independiente según sus intereses!
+        const playerCastles = getPlayerCastles();
+        for (const castle of playerCastles) {
+          ensureCastleBudget(castle, null);
+          if (castle.budgetAuto !== false && (state.turn % 3 === 1 || !castle.budgetFocus)) {
+            evaluateCastleInterests(castle, null);
+          }
+          for (const sec of BUDGET_SECTORS) {
+            const lvl = castle.budget[sec.id] || 0;
+            if (lvl <= 0) continue;
+            const goldTick = lvl * sec.goldPerLvl;
+            if (state.gold < goldTick * 0.6) continue;
+            const gain = sec.baseSpd + lvl * sec.perLvl;
+            castle.budgetProg[sec.id] = clamp((castle.budgetProg[sec.id] || 0) + gain, 0, 100);
+            if (castle.budgetProg[sec.id] < 100) continue;
+            if (state.wood < sec.woodCost || state.food < sec.foodCost) continue;
+
+            const doneMsg = executeCastleBudgetSector(castle, sec, 'player', 'royal', null);
+            if (doneMsg) {
+              state.wood = Math.max(0, state.wood - sec.woodCost);
+              state.food = Math.max(0, state.food - sec.foodCost);
+              castle.budgetProg[sec.id] = 0;
+              castle.budgetBuilt[sec.id] = (castle.budgetBuilt[sec.id] || 0) + 1;
+              logEvent(doneMsg, 'good');
             }
           }
+        }
 
-          if (doneMsg) {
-            state.wood = Math.max(0, state.wood - sec.woodCost);
-            state.food = Math.max(0, state.food - sec.foodCost);
-            state.budgetProg[sec.id] = 0;
-            state.budgetBuilt[sec.id] = cnt + 1;
-            logEvent(doneMsg, 'good');
+        // 2) Cada castillo de cada Reino Rebelde/Rival también invierte según sus propios intereses locales!
+        for (const rebel of state.rebels) {
+          const rebCastles = state.buildings.filter(b => b.owner === rebel.id && b.type === 'castle' && isBuildingActive(b));
+          const rebTotalBld = state.buildings.filter(b => b.owner === rebel.id && isBuildingActive(b)).length;
+          for (let ci = 0; ci < rebCastles.length; ci++) {
+            const rc = rebCastles[ci];
+            ensureCastleBudget(rc, rebel);
+            if (state.turn % 4 === 1 || !rc.budgetFocus) evaluateCastleInterests(rc, rebel);
+            if (ci === 0) {
+              rebel.budgetFocus = rc.budgetFocus;
+              rebel.budgetReason = rc.budgetReason;
+              rebel.budget = rc.budget;
+            }
+            for (const sec of BUDGET_SECTORS) {
+              const lvl = rc.budget[sec.id] || 0;
+              if (lvl <= 0) continue;
+              // Límite prudente de infraestructura por reino rebelde para mantener el mapa limpio y ágil
+              const isBuildingSec = sec.id === 'farm' || sec.id === 'sawmill' || sec.id === 'smithy' || sec.id === 'defense';
+              if (isBuildingSec && rebTotalBld >= 18 + rebCastles.length * 4) continue;
+              const gain = (sec.baseSpd + lvl * sec.perLvl) * 0.52;
+              rc.budgetProg[sec.id] = clamp((rc.budgetProg[sec.id] || 0) + gain, 0, 100);
+              if (rc.budgetProg[sec.id] < 100) continue;
+              const doneMsg = executeCastleBudgetSector(rc, sec, rebel.id, rebel.facId, rebel);
+              if (doneMsg) {
+                rc.budgetProg[sec.id] = 0;
+                rc.budgetBuilt[sec.id] = (rc.budgetBuilt[sec.id] || 0) + 1;
+                if (sec.id === 'defense' || sec.id === 'siege') rebel.strength += 4;
+                else if (sec.id === 'farm' || sec.id === 'smithy') rebel.strength += 1.5;
+              }
+            }
           }
         }
       }
@@ -4271,7 +4477,11 @@
         const badgeArm = document.getElementById('badge-armies');
         if (badgeArm) badgeArm.textContent = String(pTroops);
         const badgeBudget = document.getElementById('badge-budget');
-        if (badgeBudget) badgeBudget.textContent = String(Object.values(state.budget || {}).filter(v => v > 0).length);
+        if (badgeBudget) {
+          const pCastles = getPlayerCastles();
+          const activeCastles = pCastles.filter(c => { ensureCastleBudget(c); return Object.values(c.budget).some(v => v > 0); }).length;
+          badgeBudget.textContent = String(activeCastles || pCastles.length);
+        }
         document.getElementById('badge-spies').textContent = String(state.spiesReady);
         document.getElementById('badge-rebels').textContent = String(state.rebels.length);
         renderArmyBar();
@@ -4592,8 +4802,9 @@
           '<strong>Tesoro:</strong> El oro proviene del Castillo, Impuestos, Mercados y Aliados. Se gasta en edificios, tropas, espías y presupuesto automático.',
         ],
         budget: [
-          '<strong>📊 Presupuesto Real:</strong> Asigna oro anual (0 a 10) a cada sector para que tu reino construya <strong>granjas, aserraderos, herrerías, mercados, cuarteles y tropas</strong> de forma autónoma alrededor de tus castillos.',
-          '<strong>Velocidad:</strong> Cuanto mayor sea el presupuesto de un sector, más rápido se llena su barra y más seguido brotan nuevas construcciones y refuerzos en el mapa 2D y 3D.',
+          '<strong>📊 Inversiones por Castillo:</strong> Cada castillo —incluso dentro del mismo reino— tiene su propio gobernador e intereses según su bioma, bosques, tierras fértiles y amenazas cercanas.',
+          '<strong>🤖 Autónomo vs 🎛️ Manual:</strong> Por defecto cada castillo decide solo en qué invertir (granjas, aserraderos, herrerías, defensas o ejército). Puedes ajustar cualquier castillo a mano o devolverlo a su gobernador.',
+          '<strong>🏴 Reinos Rivales:</strong> Cada castillo rebelde también gestiona sus propias inversiones y crece alrededor de su ciudadela según sus propios objetivos.',
         ],
         pop: [
           '<strong>👥 Pueblo:</strong> Tu población crece sola cuando mejoras las condiciones del reino: casas disponibles, comida abundante y buena felicidad (impuestos bajos/medios).',
@@ -4719,10 +4930,15 @@
         } else if (state.activePanel === 'budget') {
           const eco = getEconomyBreakdown();
           const bTotal = eco.budgetGold;
-          const renderSec = (sec) => {
-            const lvl = state.budget[sec.id] || 0;
-            const prog = Math.round(state.budgetProg[sec.id] || 0);
-            const built = state.budgetBuilt[sec.id] || 0;
+          const pCastles = getPlayerCastles();
+          pCastles.forEach(c => ensureCastleBudget(c, null));
+          let curC = pCastles.find(c => c.id === state.selectedBudgetCastleId) || pCastles[0] || null;
+          if (curC) state.selectedBudgetCastleId = curC.id;
+
+          const renderSec = (sec, c) => {
+            const lvl = c.budget[sec.id] || 0;
+            const prog = Math.round(c.budgetProg[sec.id] || 0);
+            const built = c.budgetBuilt[sec.id] || 0;
             const costYr = +(lvl * sec.goldPerLvl).toFixed(1);
             const yrs = lvl > 0 ? Math.max(1, Math.ceil(100 / (sec.baseSpd + lvl * sec.perLvl))) : 0;
             const needsRes = lvl > 0 && prog >= 99 && (state.wood < sec.woodCost || state.food < sec.foodCost);
@@ -4748,18 +4964,77 @@
               </div>
             `;
           };
+
+          const curCost = curC ? getCastleBudgetGoldCost(curC) : 0;
+          const curBiome = curC ? (BIOMES[sampleTerrain(curC.gx + 0.5, curC.gy + 0.5).biome] || BIOMES[0]) : BIOMES[0];
+          const curName = curC ? (curC.cityName || (curC.isCapital ? 'Capital Real' : `Castillo #${curC.id}`)) : 'Sin castillo';
+
+          // Resumen de inversiones autónomas de todos los Reinos Rebeldes (castillo por castillo)
+          const rivalRows = state.rebels.map(r => {
+            const rCastles = state.buildings.filter(b => b.owner === r.id && b.type === 'castle' && isBuildingActive(b));
+            rCastles.forEach(rc => ensureCastleBudget(rc, r));
+            return rCastles.map((rc, idx) => {
+              const rBi = BIOMES[sampleTerrain(rc.gx + 0.5, rc.gy + 0.5).biome] || BIOMES[0];
+              const top3 = BUDGET_SECTORS
+                .map(s => ({ s, v: rc.budget[s.id] || 0 }))
+                .filter(x => x.v > 0)
+                .sort((a, b) => b.v - a.v)
+                .slice(0, 3)
+                .map(x => `${x.s.icon}${x.v}`).join(' ');
+              const cTitle = rCastles.length > 1 ? `${r.name} · C${idx + 1}` : r.name;
+              return `
+                <div style="display:flex;flex-direction:column;gap:3px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.06)">
+                  <div class="row">
+                    <strong style="font-size:11.5px">${rBi.icon} ${cTitle}</strong>
+                    <span class="tag ${r.martyr ? 'martyr' : r.allied ? 'ally' : ''}">${rc.budgetFocus || '⚖️ Mixto'}</span>
+                  </div>
+                  <div class="row">
+                    <span class="sub" style="font-size:10.5px">${rc.budgetReason || 'Evalúa intereses locales.'}</span>
+                    <span style="font-family:var(--mono);font-size:10.5px;white-space:nowrap;color:#f5d673">${top3 || '—'}</span>
+                  </div>
+                </div>
+              `;
+            }).join('');
+          }).join('');
+
           drawer.innerHTML = `
-            ${drawerHeader('📊 Presupuesto Real', 'budget')}
+            ${drawerHeader('📊 Presupuestos por Castillo', 'budget')}
             <div class="box">
               <div class="row">
-                <span>Inversión anual</span>
+                <span>Inversión total del reino</span>
                 <strong style="font-family:var(--mono);color:#f5d673">-${bTotal} ${svgIco('gold')}/año</strong>
               </div>
               <div class="row">
                 <span class="sub">Balance de oro neto</span>
                 <strong style="font-family:var(--mono);color:${eco.netGold >= 0 ? '#98b569' : '#e0584d'}">${eco.netGold >= 0 ? '+' : ''}${eco.netGold} ${svgIco('gold')}/año</strong>
               </div>
-              <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">
+              <div class="sub" style="margin-top:2px">Cada castillo decide sus propias inversiones según su bioma, recursos y amenazas:</div>
+              <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:2px">
+                ${pCastles.map(c => {
+                  const nm = c.cityName || (c.isCapital ? 'Capital' : `Castillo`);
+                  const act = curC && c.id === curC.id;
+                  const fIco = (CASTLE_FOCUS_META[c.budgetFocusKey] || {}).icon || '🏰';
+                  return `<button class="mini-btn${act ? ' active' : ''}" data-bcastle="${c.id}" title="${c.budgetFocus || ''} (${c.budgetAuto !== false ? 'Autónomo' : 'Manual'})">${c.isCapital ? '👑' : '🏰'} ${nm} ${fIco}</button>`;
+                }).join('')}
+              </div>
+            </div>
+            ${curC ? `
+            <div class="box">
+              <div class="row">
+                <strong style="color:var(--accent)">${curC.isCapital ? '👑' : '🏰'} ${curName}</strong>
+                <button class="mini-btn" id="dr-b-jump" title="Centrar cámara en este castillo">📍 Ir</button>
+              </div>
+              <div class="row">
+                <span class="tag ally">${curC.budgetFocus || '⚖️ Desarrollo Mixto'}</span>
+                <span class="tag">${curBiome.icon} ${curBiome.name}</span>
+              </div>
+              <div class="sub">${curC.budgetReason || 'Ajusta sus inversiones a las necesidades locales.'}</div>
+              <div class="row" style="margin-top:2px">
+                <span class="sub">Gasto de este castillo: <strong style="color:#f5d673">-${curCost}${svgIco('gold')}/a</strong></span>
+                <button class="mini-btn${curC.budgetAuto !== false ? ' active' : ''}" id="dr-b-auto" title="Si está activo, el gobernador de este castillo decide en qué invertir">${curC.budgetAuto !== false ? '🤖 Autónomo' : '🎛️ Manual'}</button>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:2px">
+                <button class="mini-btn" data-bpreset="auto">🤖 Gobernador</button>
                 <button class="mini-btn" data-bpreset="agri">🌾 Agrícola</button>
                 <button class="mini-btn" data-bpreset="ind">⚒️ Industrial</button>
                 <button class="mini-btn" data-bpreset="mil">⚔️ Militar</button>
@@ -4768,29 +5043,61 @@
               </div>
             </div>
             <div class="box">
-              <div class="row"><strong style="color:var(--accent)">🏘️ Economía y Obras</strong><span class="sub">Se construyen solas</span></div>
-              ${BUDGET_SECTORS.filter(s => s.cat === 'eco').map(renderSec).join('')}
+              <div class="row"><strong style="color:var(--accent)">🏘️ Economía y Obras</strong><span class="sub">Alrededor de ${curName}</span></div>
+              ${BUDGET_SECTORS.filter(s => s.cat === 'eco').map(s => renderSec(s, curC)).join('')}
             </div>
             <div class="box">
-              <div class="row"><strong style="color:#e58b84">⚔️ Ejército y Defensas</strong><span class="sub">Reclutamiento autónomo</span></div>
-              ${BUDGET_SECTORS.filter(s => s.cat === 'war').map(renderSec).join('')}
+              <div class="row"><strong style="color:#e58b84">⚔️ Ejército y Defensas</strong><span class="sub">Guarnición de ${curName}</span></div>
+              ${BUDGET_SECTORS.filter(s => s.cat === 'war').map(s => renderSec(s, curC)).join('')}
+            </div>` : ''}
+            <div class="box">
+              <div class="row"><strong style="color:#f5d673">🏴 Otros Reinos y sus Castillos</strong><span class="sub">${state.rebels.length} rival${state.rebels.length === 1 ? '' : 'es'}</span></div>
+              ${rivalRows || '<div class="sub">Aún no existen reinos rivales. Cuando nazcan, cada castillo rival invertirá según sus propios intereses.</div>'}
             </div>
           `;
-          const setLvl = (id, v) => { state.budget[id] = clamp(v, 0, 10); updateHud(); renderSideDrawer(); };
-          drawer.querySelectorAll('[data-brange]').forEach(inp => inp.oninput = () => setLvl(inp.dataset.brange, Number(inp.value)));
-          drawer.querySelectorAll('[data-binc]').forEach(b => b.onclick = () => setLvl(b.dataset.binc, (state.budget[b.dataset.binc] || 0) + 1));
-          drawer.querySelectorAll('[data-bdec]').forEach(b => b.onclick = () => setLvl(b.dataset.bdec, (state.budget[b.dataset.bdec] || 0) - 1));
-          const PRESETS = {
-            agri: { farm: 7, sawmill: 5, smithy: 2, defense: 0, troops: 1, cavalry: 0, siege: 0 },
-            ind:  { farm: 3, sawmill: 6, smithy: 7, defense: 2, troops: 1, cavalry: 0, siege: 0 },
-            mil:  { farm: 2, sawmill: 2, smithy: 1, defense: 5, troops: 7, cavalry: 5, siege: 4 },
-            bal:  { farm: 3, sawmill: 3, smithy: 3, defense: 2, troops: 3, cavalry: 1, siege: 1 },
-            zero: { farm: 0, sawmill: 0, smithy: 0, defense: 0, troops: 0, cavalry: 0, siege: 0 },
-          };
-          drawer.querySelectorAll('[data-bpreset]').forEach(b => b.onclick = () => {
-            Object.assign(state.budget, PRESETS[b.dataset.bpreset]);
-            updateHud(); renderSideDrawer();
+          drawer.querySelectorAll('[data-bcastle]').forEach(b => b.onclick = () => {
+            state.selectedBudgetCastleId = Number(b.dataset.bcastle);
+            renderSideDrawer();
           });
+          if (curC) {
+            const jumpB = drawer.querySelector('#dr-b-jump');
+            if (jumpB) jumpB.onclick = () => {
+              const pt = isoToWorld(curC.gx, curC.gy, sampleTerrain(curC.gx, curC.gy).h);
+              cam.targetX = pt.x; cam.targetY = pt.y;
+            };
+            const autoB = drawer.querySelector('#dr-b-auto');
+            if (autoB) autoB.onclick = () => {
+              curC.budgetAuto = !(curC.budgetAuto !== false);
+              if (curC.budgetAuto) evaluateCastleInterests(curC, null);
+              updateHud(); renderSideDrawer();
+            };
+            const setLvl = (id, v) => {
+              curC.budgetAuto = false;
+              curC.budget[id] = clamp(v, 0, 10);
+              updateHud(); renderSideDrawer();
+            };
+            drawer.querySelectorAll('[data-brange]').forEach(inp => inp.oninput = () => setLvl(inp.dataset.brange, Number(inp.value)));
+            drawer.querySelectorAll('[data-binc]').forEach(b => b.onclick = () => setLvl(b.dataset.binc, (curC.budget[b.dataset.binc] || 0) + 1));
+            drawer.querySelectorAll('[data-bdec]').forEach(b => b.onclick = () => setLvl(b.dataset.bdec, (curC.budget[b.dataset.bdec] || 0) - 1));
+            const PRESETS = {
+              agri: { farm: 7, sawmill: 5, smithy: 2, defense: 0, troops: 1, cavalry: 0, siege: 0 },
+              ind:  { farm: 3, sawmill: 6, smithy: 7, defense: 2, troops: 1, cavalry: 0, siege: 0 },
+              mil:  { farm: 2, sawmill: 2, smithy: 1, defense: 5, troops: 7, cavalry: 5, siege: 4 },
+              bal:  { farm: 3, sawmill: 3, smithy: 3, defense: 2, troops: 3, cavalry: 1, siege: 1 },
+              zero: { farm: 0, sawmill: 0, smithy: 0, defense: 0, troops: 0, cavalry: 0, siege: 0 },
+            };
+            drawer.querySelectorAll('[data-bpreset]').forEach(b => b.onclick = () => {
+              const pKey = b.dataset.bpreset;
+              if (pKey === 'auto') {
+                curC.budgetAuto = true;
+                evaluateCastleInterests(curC, null);
+              } else {
+                curC.budgetAuto = false;
+                Object.assign(curC.budget, PRESETS[pKey]);
+              }
+              updateHud(); renderSideDrawer();
+            });
+          }
         } else if (state.activePanel === 'pop') {
           const counts = { idle: 0, farm: 0, sawmill: 0, market: 0 };
           for (const c of state.citizens) counts[c.job] = (counts[c.job] || 0) + 1;
@@ -5007,6 +5314,30 @@
                   <span class="rm-stat-chip">${svgIco('catapult')} ${rSiege} Catapultas</span>
                   <span class="rm-stat-chip">${svgIco('camp')} ${rCamps} Carpas</span>
                 </div>
+              </div>
+
+              <div class="rm-panel full">
+                <div class="rm-panel-title"><span>📊 Inversiones por Castillo</span><span class="sub">Decisión propia de cada ciudadela</span></div>
+                ${(() => {
+                  const rcs = state.buildings.filter(x => x.owner === r.id && x.type === 'castle' && isBuildingActive(x));
+                  if (!rcs.length) return '<div class="sub">Sin castillos activos.</div>';
+                  return rcs.map((rc, idx) => {
+                    ensureCastleBudget(rc, r);
+                    const top3 = BUDGET_SECTORS.map(s => ({ s, v: rc.budget[s.id] || 0 })).filter(x => x.v > 0).sort((a, b) => b.v - a.v).slice(0, 3);
+                    return `
+                      <div style="padding:5px 7px;border-radius:7px;background:rgba(255,255,255,0.04);display:flex;flex-direction:column;gap:3px">
+                        <div class="row">
+                          <strong>🏰 ${rcs.length > 1 ? `Ciudadela #${idx + 1}` : r.name} (${rc.gx}, ${rc.gy})</strong>
+                          <span class="tag ${r.martyr ? 'martyr' : r.allied ? 'ally' : ''}">${rc.budgetFocus}</span>
+                        </div>
+                        <div class="row">
+                          <span class="sub">${rc.budgetReason}</span>
+                          <span style="font-family:var(--mono);font-size:11px;white-space:nowrap;color:#f5d673">${top3.map(x => `${x.s.icon}${x.v}`).join(' ')}</span>
+                        </div>
+                      </div>
+                    `;
+                  }).join('');
+                })()}
               </div>
             </div>
 
@@ -5225,9 +5556,12 @@
             </div>
           `;
         } else if (b.type === 'castle') {
+          ensureCastleBudget(b, null);
           const cSt = getCityStats(b);
           const cRate = cSt.growthRate > 0 ? `+${cSt.growthRate}%/año` : cSt.status;
           const eco = getEconomyBreakdown();
+          const cCost = getCastleBudgetGoldCost(b);
+          const cTop = BUDGET_SECTORS.map(s => ({ s, v: b.budget[s.id] || 0 })).filter(x => x.v > 0).sort((a, b2) => b2.v - a.v).slice(0, 3);
           bodyHtml = `
             <div class="rm-panel full">
               <div class="rm-panel-title"><span>${b.isCapital ? '👑 Capital Real' : '🏰 Ciudad / Colonia Propia'}</span><span class="tag">${CASTLE_STYLES.find(s => s.id === (b.styleId || state.castleStyle))?.name || 'Bastión'}</span></div>
@@ -5235,7 +5569,7 @@
                 <span class="rm-stat-chip">👥 Ciudad: ${cSt.pop}/${cSt.popCap}</span>
                 <span class="rm-stat-chip">🏘️ Casas: ${cSt.houses}</span>
                 <span class="rm-stat-chip">🏗️ Obras: ${cSt.buildingsCount}</span>
-                <span class="rm-stat-chip">🪙 Reino: ${eco.netGold >= 0 ? '+' : ''}${eco.netGold}/año</span>
+                <span class="rm-stat-chip">💰 Reino: ${eco.netGold >= 0 ? '+' : ''}${eco.netGold}/año</span>
               </div>
               <div class="mini-bar-row" title="Crecimiento poblacional de esta ciudad">
                 <span>🌱</span>
@@ -5243,12 +5577,23 @@
                 <strong>${Math.round(b.cityPopGrowth || 0)}%</strong>
               </div>
               <div class="row"><span class="sub">Estado de la ciudad</span><span class="tag ${cSt.growthRate > 0 ? 'ally' : ''}">${cRate}</span></div>
+              <div style="padding:6px 8px;border-radius:7px;background:rgba(255,255,255,0.04);display:flex;flex-direction:column;gap:3px;margin-top:2px">
+                <div class="row">
+                  <strong style="font-size:11.5px">📊 Inversión local (${b.budgetAuto !== false ? '🤖 Autónomo' : '🎛️ Manual'})</strong>
+                  <span class="tag ally">${b.budgetFocus}</span>
+                </div>
+                <div class="row">
+                  <span class="sub">${b.budgetReason}</span>
+                  <span style="font-family:var(--mono);font-size:11px;white-space:nowrap;color:#f5d673">-${cCost}/a · ${cTop.map(x => `${x.s.icon}${x.v}`).join(' ') || '0'}</span>
+                </div>
+              </div>
               <div style="margin-top:2px">
                 <button class="mini-btn" id="bm-cycle-castle">🎨 Cambiar estilo del castillo</button>
               </div>
-              <div class="rm-actions" style="grid-template-columns:repeat(3,1fr)">
+              <div class="rm-actions" style="grid-template-columns:repeat(4,1fr)">
+                <button class="rm-act-btn" id="bm-go-budget"><span class="ra-main">📊 Presup.</span><span class="ra-sub">Este castillo</span></button>
                 <button class="rm-act-btn" id="bm-go-pop"><span class="ra-main">👥 Pueblo</span><span class="ra-sub">Trabajos</span></button>
-                <button class="rm-act-btn" id="bm-go-eco"><span class="ra-main">🪙 Tesoro</span><span class="ra-sub">Impuestos</span></button>
+                <button class="rm-act-btn" id="bm-go-eco"><span class="ra-main">💰 Tesoro</span><span class="ra-sub">Impuestos</span></button>
                 <button class="rm-act-btn" id="bm-go-army"><span class="ra-main">⚔️ Ejército</span><span class="ra-sub">Tropas</span></button>
               </div>
             </div>
@@ -5361,6 +5706,7 @@
         };
         const rotB = modal.querySelector('#bm-rot');
         if (rotB) rotB.onclick = () => { b.dir = ((b.dir || 0) + 1) % cfg.dirs; renderBuildingModal(); };
+        const gb = modal.querySelector('#bm-go-budget'); if (gb) gb.onclick = () => { state.selectedBudgetCastleId = b.id; closeBuildingModal(); openPanel('budget'); };
         const gp = modal.querySelector('#bm-go-pop'); if (gp) gp.onclick = () => { closeBuildingModal(); openPanel('pop'); };
         const ge = modal.querySelector('#bm-go-eco'); if (ge) ge.onclick = () => { closeBuildingModal(); openPanel('eco'); };
         const ga = modal.querySelector('#bm-go-army'); if (ga) ga.onclick = () => { closeBuildingModal(); openPanel('army'); };
