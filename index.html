@@ -7005,6 +7005,15 @@
         float near = 1. - smoothstep(18., 70., dist);
         float micro = (vnoise(vW.xz*18.)-.5)*.13;
         base *= 1. + ((vnoise(vW.xz*7.)-.5)*.30 + (vnoise(vW.xz*1.3)-.5)*.22 + micro) * near + (vnoise(vW.xz*.11)-.5)*.16;
+      } else if ((vLayer > 5.5 && vLayer < 6.5) || (vLayer > 10.5 && vLayer < 11.5)) {
+        // Pátina orgánica en caminos/adoquines: desgaste arenoso, humedad y variación natural sin repetición!
+        float near = 1. - smoothstep(16., 64., dist);
+        float wear = vnoise(vW.xz * 0.42) * 0.55 + vnoise(vW.xz * 1.65) * 0.45;
+        float grain = (vnoise(vW.xz * 14.0) - 0.5) * 0.14 * near;
+        float damp = smoothstep(0.60, 0.88, vnoise(vW.xz * 0.28 + vec2(9.3, 4.1)));
+        vec3 warmSand = vec3(1.06, 1.01, 0.92);
+        vec3 coolStone = vec3(0.93, 0.96, 1.02);
+        base *= mix(coolStone, warmSand, wear) * (1.0 + grain - damp * 0.12);
       }
       vec3 n = normalize(vN);
       if (dot(n, uEye - vW) < 0.) n = -n;
@@ -7125,16 +7134,76 @@
       () => bricks(32, 16, 200, 50, 130, 3),
       () => { speckle(212, 20, 4, 4); for (let k = 0; k < 40; k++) px(R(k, 5) * S, R(k, 6) * S, 6, 3, 184); },
       () => { for (let x = 0; x < S; x += 16) { const v = 190 + (R(x, 7) - 0.5) * 55; px(x, 0, 16, S, v); px(x, 0, 2, S, 112); for (let k = 0; k < 14; k++) px(x + 3 + R(x, k) * 10, R(k, x) * S, 2, 10 + R(k, x + 1) * 18, v - 28); } },
-      () => { px(0, 0, S, S, 120); for (let row = 0; row < 8; row++) for (let x = -16; x < S; x += 16) { const o = (row % 2) * 8, v = 196 + (R(x, row, 8) - 0.5) * 60; px(x + o + 1, row * 16, 14, 13, v); px(x + o + 3, row * 16 + 13, 10, 2, v - 30); px(x + o + 1, row * 16, 14, 3, v - 45); } },
-      () => { px(0, 0, S, S, 128); for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { const x = i * 16 + (j % 2) * 8, y = j * 16, v = 202 + (R(i, j, 9) - 0.5) * 66; for (const xx of [x, x - S]) { px(xx + 3, y + 1, 10, 14, v); px(xx + 1, y + 3, 14, 10, v); px(xx + 4, y + 3, 7, 3, v + 22); } } },
+      () => { px(0, 0, S, S, 120); for (let row = 0; row < 16; row++) for (let x = -16; x < S; x += 16) { const o = (row % 2) * 8, v = 196 + (R(x, row, 8) - 0.5) * 60; px(x + o + 1, row * 16, 14, 13, v); px(x + o + 3, row * 16 + 13, 10, 2, v - 30); px(x + o + 1, row * 16, 14, 3, v - 45); } },
+      // 6: T.COBBLE — Adoquines medievales orgánicos 256×256 sin costuras (tamaños variados, bisel 3D, mortero arenoso y vetas!)
+      () => {
+        // Mortero arenoso granulado en toda la superficie 256×256
+        speckle(128, 34, 2, 61);
+        const rows = 12, rowH = S / rows;
+        const wrapPx = (x, y, w, h, v) => {
+          for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) {
+            if (x + ox + w > 0 && x + ox < S && y + oy + h > 0 && y + oy < S) px(x + ox, y + oy, w, h, v);
+          }
+        };
+        for (let r = 0; r < rows; r++) {
+          const y0 = Math.round(r * rowH), y1 = Math.round((r + 1) * rowH), rh = y1 - y0;
+          const cols = (r % 2 === 0) ? 9 : 8;
+          const baseW = S / cols;
+          let curX = Math.round(((r * 37) % 100) / 100 * baseW);
+          for (let ci = 0; ci < cols; ci++) {
+            const xA = curX;
+            const xB = (ci === cols - 1) ? curX + (S - (curX - Math.round(((r * 37) % 100) / 100 * baseW))) : Math.round(xA + baseW * (0.78 + R(ci, r, 62) * 0.42));
+            curX = xB;
+            const sw = Math.max(12, (xB - xA) - 3), sh = Math.max(10, rh - 3);
+            const sx = xA + 1, sy = y0 + 1 + Math.round((R(ci, r, 63) - 0.5) * 2);
+            const v = 186 + (R(ci, r, 64) - 0.5) * 62;
+            // Sombra inferior y derecha (relieve hundido en mortero)
+            wrapPx(sx + 1, sy + 2, sw, sh - 1, v - 56);
+            // Cuerpo redondeado de la piedra (esquinas suavizadas en cruz)
+            wrapPx(sx + 2, sy, sw - 4, sh, v);
+            wrapPx(sx, sy + 2, sw, sh - 4, v);
+            wrapPx(sx + 1, sy + 1, sw - 2, sh - 2, v);
+            // Bisel iluminado superior-izquierdo + borde en sombra inferior-derecho
+            wrapPx(sx + 2, sy + 1, sw - 5, 2, v + 32);
+            wrapPx(sx + 1, sy + 2, 2, sh - 5, v + 22);
+            wrapPx(sx + 2, sy + sh - 3, sw - 4, 2, v - 32);
+            wrapPx(sx + sw - 3, sy + 2, 2, sh - 4, v - 24);
+            // Micrograno de granito/arenisca dentro de cada adoquín
+            for (let g = 0; g < 6; g++) {
+              const gx = sx + 2 + Math.floor(R(g, ci * 7 + r, 65) * Math.max(1, sw - 5));
+              const gy = sy + 2 + Math.floor(R(ci * 5 + r, g, 66) * Math.max(1, sh - 5));
+              wrapPx(gx, gy, 2, 2, v + (g % 2 ? 18 : -24));
+            }
+          }
+        }
+      },
       () => { for (let y = 0; y < S; y += 2) for (let x = 0; x < S; x += 2) px(x, y, 2, 2, 204 + ((x + y) % 4 ? 10 : -10) + (R(x, y, 10) - 0.5) * 14); },
       () => { px(0, 0, S, S, 158); for (let k = 0; k < 620; k++) { const x = R(k, 11) * S, y = R(k, 12) * S, v = 165 + R(k, 13) * 90; px(x, y, 6, 4, v); px(x + 2, y + 4, 4, 2, v - 40); } },
       () => { speckle(180, 30, 4, 14); for (let k = 0; k < 90; k++) px(R(k, 15) * S, R(k, 16) * S, 3, 14 + R(k, 17) * 26, 118 + R(k, 18) * 40); },
       () => { px(0, 0, S, S, 170); for (let k = 0; k < 900; k++) px(R(k, 19) * S, R(k, 20) * S, 2, 8 + R(k, 21) * 12, 160 + R(k, 22) * 90); for (let y = 30; y < S; y += 32) px(0, y, S, 3, 130); },
-      () => { speckle(202, 36, 4, 23); for (let k = 0; k < 130; k++) { const x = R(k, 24) * S, y = R(k, 25) * S; px(x, y, 5, 4, 150); px(x, y, 5, 2, 238); } },
-      () => { c.clearRect(0, 0, S, S); for (let k = 0; k < 24; k++) { let x = 10 + R(k, 26) * 108; const top = 12 + R(k, 27) * 70, lean = (R(k, 28) - 0.5) * 1.1; for (let y = S - 1; y > top; y -= 3) { const w = 1 + (y - top) / (S - top) * 5; px(x - w / 2, y - 3, w, 3, 150 + (1 - (y - top) / (S - top)) * 100); x += lean; } } },
-      () => { c.clearRect(0, 0, S, S); for (let k = 0; k < 5; k++) { const x = 22 + k * 20 + R(k, 29) * 8, y = 24 + R(k, 30) * 46; c.fillStyle = '#5d7a3c'; c.fillRect(x, y, 4, S - y); px(x - 7, y - 4, 18, 10, 255); px(x - 3, y - 9, 10, 20, 255); c.fillStyle = '#e8b83a'; c.fillRect(x - 1, y - 3, 6, 6); } },
-      () => { c.clearRect(0, 0, S, S); for (let k = 0; k < 15; k++) { const x = 6 + k * 8 + R(k, 31) * 4, top = 14 + R(k, 32) * 26; px(x, top, 3, S - top, 170); for (let y = top - 8; y < top + 20; y += 6) { px(x - 4, y, 5, 6, 240); px(x + 2, y + 3, 5, 6, 205); } } },
+      // 11: T.DIRT — Tierra pisada medieval 256×256 con gravilla, guijarros biselados y arena orgánica
+      () => {
+        speckle(194, 46, 2, 23);
+        // Parches suaves de arcilla compacta y arena suelta
+        for (let k = 0; k < 140; k++) {
+          const x = Math.floor(R(k, 24, 71) * S), y = Math.floor(R(k, 25, 72) * S);
+          const rw = 8 + Math.floor(R(k, 26, 73) * 18), rh = 6 + Math.floor(R(k, 27, 74) * 14);
+          const v = R(k, 28, 75) > 0.5 ? 214 : 168;
+          for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) if (x + ox + rw > 0 && x + ox < S && y + oy + rh > 0 && y + oy < S) px(x + ox, y + oy, rw, rh, v);
+        }
+        // Guijarros y piedrecitas incrustadas con luz y sombra
+        for (let k = 0; k < 220; k++) {
+          const x = Math.floor(R(k, 24) * S), y = Math.floor(R(k, 25) * S);
+          const w = 3 + Math.floor(R(k, 26) * 5), h = 2 + Math.floor(R(k, 27) * 4);
+          const v = 165 + Math.floor(R(k, 28) * 60);
+          px(x, y + 1, w, h, v - 42);
+          px(x, y, w, h - 1, v);
+          px(x + 1, y, Math.max(1, w - 2), 1, v + 30);
+        }
+      },
+      () => { c.clearRect(0, 0, S, S); for (let k = 0; k < 34; k++) { let x = 14 + R(k, 26) * (S - 28); const top = 16 + R(k, 27) * 130, lean = (R(k, 28) - 0.5) * 1.4; for (let y = S - 1; y > top; y -= 4) { const w = 2 + (y - top) / (S - top) * 7; px(x - w / 2, y - 4, w, 4, 150 + (1 - (y - top) / (S - top)) * 100); x += lean; } } },
+      () => { c.clearRect(0, 0, S, S); for (let k = 0; k < 8; k++) { const x = 22 + k * 28 + R(k, 29) * 12, y = 44 + R(k, 30) * 90; c.fillStyle = '#5d7a3c'; c.fillRect(x, y, 4, S - y); px(x - 9, y - 5, 22, 12, 255); px(x - 4, y - 11, 12, 24, 255); c.fillStyle = '#e8b83a'; c.fillRect(x - 2, y - 4, 8, 8); } },
+      () => { c.clearRect(0, 0, S, S); for (let k = 0; k < 22; k++) { const x = 8 + k * 11 + R(k, 31) * 5, top = 22 + R(k, 32) * 52; px(x, top, 4, S - top, 170); for (let y = top - 10; y < top + 34; y += 8) { px(x - 5, y, 7, 8, 240); px(x + 2, y + 4, 7, 8, 205); } } },
       () => { px(0, 0, S, S, 210); speckle(205, 40, 16, 33); for (let i = 0; i <= S; i += 32) { px(i - 3, 0, 6, S, 70); px(0, i - 3, S, 6, 70); } },
     ];
     for (let i = 0; i < layers; i++) {
@@ -7667,50 +7736,126 @@
     return biome === 1 || biome === 2 ? RAMPS.roadCold : biome === 3 || biome === 4 ? RAMPS.roadDesert : biome === 5 ? RAMPS.roadBoreal : RAMPS.roadWarm;
   }
 
-  // Cinta de camino que sigue el relieve (y se suelda suavemente a la altura de los puentes!)
-  function ribbon(b, ax, ay, bx, by, width, c, layer, lift) {
-    const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy), nx = -dy / len * width / 2 / TILE, ny = dx / len * width / 2 / TILE;
-    const steps = Math.max(2, Math.ceil(len * 5));
-    for (let i = 0; i < steps; i++) {
-      const pts = [], uvs = [];
-      for (const [t, s] of [[i / steps, -1], [(i + 1) / steps, -1], [(i + 1) / steps, 0], [i / steps, 0], [i / steps, 1], [(i + 1) / steps, 1]]) {
-        const gx = ax + dx * t + nx * s, gy = ay + dy * t + ny * s;
+  // Cinta de camino orgánica: ancho ondulado natural, corona central, roderas y bordes de tierra que se hunden suavemente en el pasto!
+  function ribbon(b, ax, ay, bx, by, width, c, cRut, cVerge, layer, lift) {
+    const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len * width / 2 / TILE, ny = dx / len * width / 2 / TILE;
+    const steps = Math.max(3, Math.ceil(len * 6));
+    const UV_SC = 0.36;
+    const cols = [
+      { s: -1.36, dy: -lift - 0.05 }, // borde exterior enterrado bajo el pasto (fusión suave!)
+      { s: -0.94, dy: -0.015 },       // hombro de tierra/borde
+      { s: -0.36, dy:  0.008 },       // rodera izquierda
+      { s:  0.36, dy:  0.008 },       // rodera derecha
+      { s:  0.94, dy: -0.015 },       // hombro de tierra/borde
+      { s:  1.36, dy: -lift - 0.05 }, // borde exterior enterrado bajo el pasto
+    ];
+    const sampleRow = (t) => {
+      const cx = ax + dx * t, cy = ay + dy * t;
+      // Ondulación orgánica del ancho y ligera deriva lateral para evitar bordes rectilíneos
+      const wavL = 0.86 + smoothNoise(cx * 1.15 + 3.1, cy * 1.15 - 1.7, 913) * 0.30;
+      const wavR = 0.86 + smoothNoise(cx * 1.15 - 2.4, cy * 1.15 + 4.3, 919) * 0.30;
+      return cols.map(col => {
+        const wMul = col.s < 0 ? wavL : wavR;
+        const gx = cx + nx * col.s * wMul, gy = cy + ny * col.s * wMul;
         const ty = terrainY(gx, gy), byBridge = bridgeSurfaceY(gx, gy);
         const ySurf = byBridge > -1e8 ? Math.max(ty, byBridge - 0.02) : ty;
-        pts.push([gx * TILE, ySurf + lift + (s === 0 ? 0.03 : 0), gy * TILE]);
-        uvs.push([gx * TILE * 0.7, gy * TILE * 0.7]);
-      }
-      const q = (idx, tint) => b.face(idx.map(k => pts[k]), tint, layer, { uvs: idx.map(k => uvs[k]) });
-      q([0, 1, 2, 3], c); q([3, 2, 5, 4], c);
+        const y = (byBridge > -1e8 && Math.abs(col.s) > 1.0) ? ySurf - 0.02 : ySurf + lift + col.dy;
+        return { p: [gx * TILE, y, gy * TILE], uv: [gx * TILE * UV_SC, gy * TILE * UV_SC] };
+      });
+    };
+    let prev = sampleRow(0);
+    for (let i = 1; i <= steps; i++) {
+      const cur = sampleRow(i / steps);
+      const quad = (a, bIdx, tint, lyr) => b.face(
+        [prev[a].p, cur[a].p, cur[bIdx].p, prev[bIdx].p],
+        tint, lyr, { uvs: [prev[a].uv, cur[a].uv, cur[bIdx].uv, prev[bIdx].uv] }
+      );
+      // Hombro exterior izquierdo (tierra fundida en pasto) -> rodera -> corona central -> rodera -> hombro derecho
+      quad(0, 1, cVerge, T.DIRT);
+      quad(1, 2, cRut, layer);
+      quad(2, 3, c, layer);
+      quad(3, 4, cRut, layer);
+      quad(4, 5, cVerge, T.DIRT);
+      prev = cur;
     }
   }
 
   function buildRoad(b, r) {
     if (r.kind === 'bridge') return;
     const gx = r.gx + 0.5, gy = r.gy + 0.5;
-    const width = r.kind === 'avenue' ? 4.4 : r.kind === 'street' || r.kind === 'cobble' ? 3.2 : 1.9;
-    const stone = r.kind === 'avenue';
-    const c = rampAt(roadRamp(r.biome || 0), stone ? 0.38 : r.kind === 'street' ? 0.34 : 0.24);
-    const layer = stone ? T.COBBLE : T.DIRT;
+    const isAve = r.kind === 'avenue';
+    const isStreet = r.kind === 'street' || r.kind === 'cobble';
+    const width = isAve ? 4.2 : isStreet ? 3.1 : 1.95;
+    const ramp = roadRamp(r.biome || 0);
+    const c = rampAt(ramp, isAve ? 0.44 : isStreet ? 0.36 : 0.28);
+    const cRut = mul(c, isAve ? 0.90 : 0.86);
+    const cVerge = mul(rampAt(ramp, 0.22), 0.84);
+    const layer = (isAve || isStreet) ? T.COBBLE : T.DIRT;
     const has = (dx, dy) => state.roads.has(tileKey(r.gx + dx, r.gy + dy));
-    const lift = stone ? 0.09 : 0.07;
+    const lift = isAve ? 0.08 : isStreet ? 0.07 : 0.055;
+    const UV_SC = 0.36;
+
     let links = 0;
-    for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) if (has(dx, dy)) { ribbon(b, gx, gy, gx + dx * 0.5, gy + dy * 0.5, width, c, layer, lift); links++; }
-    for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) if (has(dx, dy) && !has(dx, 0) && !has(0, dy)) { ribbon(b, gx, gy, gx + dx * 0.5, gy + dy * 0.5, width, c, layer, lift); links++; }
-    const ring = [], rad = width / 2 / TILE * (links ? 1 : 1.2);
-    for (let i = 0; i < 10; i++) {
-      const a = i / 10 * Math.PI * 2, x = gx + Math.cos(a) * rad, y = gy + Math.sin(a) * rad;
-      ring.push([x, y]);
+    for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) if (has(dx, dy)) { ribbon(b, gx, gy, gx + dx * 0.5, gy + dy * 0.5, width, c, cRut, cVerge, layer, lift); links++; }
+    for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) if (has(dx, dy) && !has(dx, 0) && !has(0, dy)) { ribbon(b, gx, gy, gx + dx * 0.5, gy + dy * 0.5, width, c, cRut, cVerge, layer, lift); links++; }
+
+    // Núcleo orgánico de intersección / plazoleta con doble anillo (adoquín interior + hombro de tierra que se hunde en el pasto!)
+    const segs = 12, rad = width / 2 / TILE * (links ? 0.98 : 1.18);
+    const inner = [], outer = [];
+    for (let i = 0; i < segs; i++) {
+      const a = (i / segs) * Math.PI * 2;
+      const wav = 0.88 + smoothNoise((gx + Math.cos(a) * rad) * 1.15, (gy + Math.sin(a) * rad) * 1.15, 929) * 0.26;
+      const ix = gx + Math.cos(a) * rad * wav, iy = gy + Math.sin(a) * rad * wav;
+      const ox = gx + Math.cos(a) * rad * wav * 1.36, oy = gy + Math.sin(a) * rad * wav * 1.36;
+      inner.push([ix, iy, terrainY(ix, iy) + lift + 0.005]);
+      outer.push([ox, oy, terrainY(ox, oy) - 0.05]);
     }
-    for (let i = 0; i < 10; i++) {
-      const tri = [[gx, gy], ring[i], ring[(i + 1) % 10]];
-      b.face(tri.map(([x, y]) => [x * TILE, terrainY(x, y) + lift + 0.015, y * TILE]), c, layer, { uvs: tri.map(([x, y]) => [x * TILE * 0.7, y * TILE * 0.7]) });
+    const cy = terrainY(gx, gy) + lift + 0.025;
+    for (let i = 0; i < segs; i++) {
+      const j = (i + 1) % segs;
+      const tri = [[gx, gy, cy], inner[i], inner[j]];
+      b.face(tri.map(([x, y, h]) => [x * TILE, h, y * TILE]), c, layer, { uvs: tri.map(([x, y]) => [x * TILE * UV_SC, y * TILE * UV_SC]) });
+      // Faldón exterior de tierra fundiéndose suavemente bajo el césped
+      const skirt = [inner[i], outer[i], outer[j], inner[j]];
+      b.face(skirt.map(([x, y, h]) => [x * TILE, h, y * TILE]), cVerge, T.DIRT, { uvs: skirt.map(([x, y]) => [x * TILE * UV_SC, y * TILE * UV_SC]) });
     }
-    // Bordillo de piedra en las avenidas
-    if (stone) for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) if (!has(dx, dy)) {
-      for (let k = -3; k <= 3; k++) {
-        const x = gx + dx * 0.4 + dy * k * 0.1, y = gy + dy * 0.4 + dx * k * 0.1;
-        if (hash2D(r.gx * 9 + k, r.gy + dx * 5 + dy, 61) > 0.35) b.blob(x * TILE, terrainY(x, y) + 0.06, y * TILE, 0.24, 0.12, 0.22, mul(c, 0.95), T.STONE, r.gx + k, 0.25, 0);
+
+    // Losas de bordillo bajas, planas e irregulares + matojos de pasto en los hombros (cero bolos en fila!)
+    if (isAve || isStreet) {
+      for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
+        if (has(dx, dy)) continue;
+        const edgeDist = (width * 0.5 / TILE) * 1.02;
+        for (let k = -2; k <= 2; k++) {
+          const hVal = hash2D(r.gx * 13 + k, r.gy * 7 + dx * 5 + dy * 3, 67);
+          const jitter = (hash2D(r.gx + k, r.gy + dx, 71) - 0.5) * 0.08;
+          const along = k * 0.19 + (hash2D(k, r.gx + r.gy, 73) - 0.5) * 0.07;
+          const sx = gx + dx * (edgeDist + jitter) + dy * along;
+          const sy = gy + dy * (edgeDist + jitter) + dx * along;
+          const yBase = terrainY(sx, sy);
+          if (isAve && hVal > 0.34) {
+            // Losa plana irregular incrustada al ras del suelo (bordillo medieval gastado!)
+            const stW = (0.34 + hash2D(r.gx, k, 75) * 0.28), stD = (0.20 + hash2D(r.gy, k, 77) * 0.14), stH = 0.09 + hash2D(k, dx, 79) * 0.06;
+            const yaw = (dx ? Math.PI * 0.5 : 0) + (hash2D(r.gx + k, r.gy, 83) - 0.5) * 0.35;
+            const stCol = mul(c, 0.84 + hash2D(r.gx, r.gy + k, 89) * 0.26);
+            b.push(sx * TILE, yBase - 0.02, sy * TILE, yaw);
+            b.box(0, 0, 0, stW, stH, stD, stCol, T.STONE);
+            b.pop();
+          } else if (hVal < 0.28 && (r.biome || 0) !== 2 && (r.biome || 0) !== 3) {
+            // Matojo de pasto natural creciendo justo en la grieta del borde del camino
+            const a = hash2D(r.gx + k, r.gy, 97) * 3.14;
+            const th = 0.22 + hash2D(k, r.gy, 101) * 0.18;
+            for (let m = 0; m < 2; m++) {
+              const cx = Math.cos(a + m * 1.57) * 0.24, cz = Math.sin(a + m * 1.57) * 0.24;
+              b.face([
+                [sx * TILE - cx, yBase - 0.02, sy * TILE - cz],
+                [sx * TILE + cx, yBase - 0.02, sy * TILE + cz],
+                [sx * TILE + cx, yBase + th, sy * TILE + cz],
+                [sx * TILE - cx, yBase + th, sy * TILE - cz],
+              ], [122, 136, 78], T.TUFT, { uvs: [[0, 1], [1, 1], [1, 0], [0, 0]], sway: [0, 0, 0.42, 0.42] });
+            }
+          }
+        }
       }
     }
   }
