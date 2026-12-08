@@ -790,6 +790,9 @@
     <span class="bm-lbl" id="bm-lbl">Obras</span>
   </button>
 
+  <!-- ENTRAR AL MODO EN PRIMERA PERSONA (bajo el botón de Obras) -->
+  <button class="mini-btn" id="btn-fp" title="Recorrer tu reino en primera persona (V)" style="position:fixed;left:10px;top:146px;z-index:22;padding:7px 10px;background:rgba(18,26,32,.9);border:1px solid #d8b562;color:#f4eedf">🚶 1ª persona</button>
+
   <nav id="build-drawer" aria-label="Menú de construcción">
     <div class="bd-head">
       <strong>🔨 Construir</strong>
@@ -1133,6 +1136,86 @@
         return { base, alpha, prefetch };
       }
 
+      // Rampa de color del suelo (compartida por la vista isométrica y la primera persona)
+      function groundRamp(biome, slope, h, hEff, inland, meadow, moist, gx, gy, bNoise) {
+        let ramp;
+        if (biome === 2) {
+          // Desierto Helado: planicies de nieve y hielo azulado
+          if (slope > 1.95 && h > 2.2) ramp = RAMPS.iceCliff;
+          else if (inland < 0.75 && h < 1.5) ramp = RAMPS.glacierIce;
+          else ramp = (meadow + bNoise * 0.12 > 0.52 || hEff > 7.5) ? RAMPS.tundraSnow : RAMPS.glacierIce;
+        } else if (biome === 1) {
+          // Tundra Helada: liquen helado + parches de nieve
+          if (inland < 0.65 && h < 1.4) ramp = RAMPS.iceCliff;
+          else if (slope > 2.05 && h > 2.4) ramp = RAMPS.iceCliff;
+          else if (hEff > 7.2 || (meadow + bNoise * 0.10 > 0.55)) ramp = RAMPS.tundraSnow;
+          else ramp = RAMPS.tundraGround;
+        } else if (biome === 3) {
+          // Desierto Dorado: dunas de arena y acantilados de arenisca roja
+          if (slope > 1.95 && h > 2.2) ramp = RAMPS.redCliff;
+          else if (hEff > 11.5) ramp = RAMPS.redCliff;
+          else ramp = (meadow + Math.sin(gx * 0.32 + gy * 0.18) * 0.12 > 0.52) ? RAMPS.desertSand : RAMPS.desertDune;
+        } else if (biome === 4) {
+          // Sabana Árida: pasto seco dorado + tierra rojiza
+          if (inland < 0.65 && h < 1.4) ramp = RAMPS.sand;
+          else if (slope > 2.05 && h > 2.4) ramp = RAMPS.redCliff;
+          else if (hEff > 12.5) ramp = RAMPS.redCliff;
+          else ramp = (meadow + (0.5 - moist) * 0.3 > 0.52) ? RAMPS.savannaGrass : RAMPS.savannaEarth;
+        } else if (biome === 5) {
+          // Bosque Boreal: colinas verde profundo y picos nevados
+          if (inland < 0.65 && h < 1.4) ramp = RAMPS.wetCoast;
+          else if (slope > 2.1 && h > 2.4) ramp = RAMPS.cliff;
+          else if (hEff > 13.0) ramp = RAMPS.tundraSnow;
+          else if (hEff > 9.5) ramp = RAMPS.highland;
+          else ramp = RAMPS.borealGround;
+        } else {
+          // Valle Otoñal (bioma clásico)
+          if (inland < 0.65 && h < 1.4) ramp = RAMPS.wetCoast;
+          else if (slope > 2.15 && h > 2.4) ramp = RAMPS.cliff;
+          else if (hEff < 2.0 && inland < 2.2) ramp = RAMPS.sand;
+          else if (hEff < 5.5 && slope < 1.35) {
+            const dm = meadow + (0.5 - moist) * 0.35 + bNoise * 0.08;
+            ramp = dm > 0.60 ? RAMPS.ochreField : dm > 0.50 ? RAMPS.amberField : RAMPS.olive;
+          } else if (hEff < 9.5) ramp = (moist < 0.35 && meadow > 0.56 && slope < 1.2) ? RAMPS.amberField : RAMPS.olive;
+          else if (hEff < 14.5) ramp = RAMPS.highland;
+          else ramp = RAMPS.peak;
+        }
+        return ramp;
+      }
+
+      // Devuelve la paleta del árbol que crece en ese punto, o -1 si no hay árbol
+      function pickTree(biome, h, inland, fMask, tr, cr, gx, gy, lodId) {
+        let canTree = false, palIdx = 0;
+        if (biome === 2) {
+          // Desierto Helado: casi sin árboles, más bloques de hielo/rocas
+          canTree = false;
+        } else if (biome === 3) {
+          // Desierto Dorado: solo palmeras/matorrales cerca de oasis u orillas
+          canTree = (inland < 2.8 && h > 0.6 && h < 4.5 && tr > 0.86);
+          palIdx = 5;
+        } else if (biome === 1) {
+          // Tundra Helada: bosques ralos de abetos nevados
+          canTree = (h >= 2.0 && h <= 11.5 && fMask > 0.50 && tr > (lodId >= 2 ? 0.72 : 0.80));
+          palIdx = cr > 0.30 ? 4 : 0;
+        } else if (biome === 4) {
+          // Sabana Árida: árboles dispersos dorados/oliva
+          canTree = (h >= 1.8 && h <= 10.5 && fMask > 0.52 && tr > (lodId >= 2 ? 0.82 : 0.88));
+          palIdx = cr > 0.55 ? 2 : 5;
+        } else if (biome === 5) {
+          // Bosque Boreal: coníferas muy densas
+          canTree = (h >= 1.5 && h <= 13.5 && fMask > 0.40 && tr > (lodId >= 2 ? 0.52 : 0.64));
+          palIdx = cr > 0.78 ? 4 : 0;
+        } else {
+          // Valle Otoñal
+          const isFor = (h >= 3.2 && h <= 14.2 && fMask > 0.46) || (h >= 1.6 && h < 3.5 && fMask > 0.56);
+          const cut = lodId >= 2 ? (h > 6.5 ? 0.56 : 0.70) : (h > 6.5 ? 0.66 : 0.78);
+          canTree = isFor && tr > cut;
+          const cn = fbm(gx * 0.22, gy * 0.22, WORLD_SEED + 1721, 2);
+          palIdx = h > 9.6 ? (cr > 0.82 ? 1 : 0) : (cn > 0.60 && cr > 0.32) ? (cr > 0.78 ? 3 : 2) : (cr > 0.42 ? 1 : 0);
+        }
+        return canTree ? palIdx : -1;
+      }
+
       function bakeChunk(lodId, cx, cy) {
         const cfg = LOD_CONFIGS[lodId];
         const S = cfg.chunkCells, SUB = cfg.sub, res = cfg.resScale, N = S * SUB;
@@ -1277,48 +1360,7 @@
             const hEff = h + bNoise;
             const cliffRamp = (biome === 1 || biome === 2) ? RAMPS.iceCliff : (biome === 3 || biome === 4) ? RAMPS.redCliff : RAMPS.cliff;
 
-            let ramp;
-            if (biome === 2) {
-              // Desierto Helado: planicies de nieve y hielo azulado
-              if (slope > 1.95 && h > 2.2) ramp = RAMPS.iceCliff;
-              else if (inland < 0.75 && h < 1.5) ramp = RAMPS.glacierIce;
-              else ramp = (meadow + bNoise * 0.12 > 0.52 || hEff > 7.5) ? RAMPS.tundraSnow : RAMPS.glacierIce;
-            } else if (biome === 1) {
-              // Tundra Helada: liquen helado + parches de nieve
-              if (inland < 0.65 && h < 1.4) ramp = RAMPS.iceCliff;
-              else if (slope > 2.05 && h > 2.4) ramp = RAMPS.iceCliff;
-              else if (hEff > 7.2 || (meadow + bNoise * 0.10 > 0.55)) ramp = RAMPS.tundraSnow;
-              else ramp = RAMPS.tundraGround;
-            } else if (biome === 3) {
-              // Desierto Dorado: dunas de arena y acantilados de arenisca roja
-              if (slope > 1.95 && h > 2.2) ramp = RAMPS.redCliff;
-              else if (hEff > 11.5) ramp = RAMPS.redCliff;
-              else ramp = (meadow + Math.sin(gx * 0.32 + gy * 0.18) * 0.12 > 0.52) ? RAMPS.desertSand : RAMPS.desertDune;
-            } else if (biome === 4) {
-              // Sabana Árida: pasto seco dorado + tierra rojiza
-              if (inland < 0.65 && h < 1.4) ramp = RAMPS.sand;
-              else if (slope > 2.05 && h > 2.4) ramp = RAMPS.redCliff;
-              else if (hEff > 12.5) ramp = RAMPS.redCliff;
-              else ramp = (meadow + (0.5 - moist) * 0.3 > 0.52) ? RAMPS.savannaGrass : RAMPS.savannaEarth;
-            } else if (biome === 5) {
-              // Bosque Boreal: colinas verde profundo y picos nevados
-              if (inland < 0.65 && h < 1.4) ramp = RAMPS.wetCoast;
-              else if (slope > 2.1 && h > 2.4) ramp = RAMPS.cliff;
-              else if (hEff > 13.0) ramp = RAMPS.tundraSnow;
-              else if (hEff > 9.5) ramp = RAMPS.highland;
-              else ramp = RAMPS.borealGround;
-            } else {
-              // Valle Otoñal (bioma clásico)
-              if (inland < 0.65 && h < 1.4) ramp = RAMPS.wetCoast;
-              else if (slope > 2.15 && h > 2.4) ramp = RAMPS.cliff;
-              else if (hEff < 2.0 && inland < 2.2) ramp = RAMPS.sand;
-              else if (hEff < 5.5 && slope < 1.35) {
-                const dm = meadow + (0.5 - moist) * 0.35 + bNoise * 0.08;
-                ramp = dm > 0.60 ? RAMPS.ochreField : dm > 0.50 ? RAMPS.amberField : RAMPS.olive;
-              } else if (hEff < 9.5) ramp = (moist < 0.35 && meadow > 0.56 && slope < 1.2) ? RAMPS.amberField : RAMPS.olive;
-              else if (hEff < 14.5) ramp = RAMPS.highland;
-              else ramp = RAMPS.peak;
-            }
+            const ramp = groundRamp(biome, slope, h, hEff, inland, meadow, moist, gx, gy, bNoise);
 
             let topCol;
             if (lodId === 0 && h >= 3.2 && h <= 14.0 && fMask > 0.49 && slope < 1.55 && biome !== 2 && biome !== 3) {
@@ -1383,34 +1425,8 @@
               const tKeyX = Math.floor(gx * 2), tKeyY = Math.floor(gy * 2);
               const tr = hash2D(tKeyX, tKeyY, WORLD_SEED + 1609);
               const cr = hash2D(tKeyX, tKeyY, WORLD_SEED + 1789);
-              let canTree = false, palIdx = 0;
-              if (biome === 2) {
-                // Desierto Helado: casi sin árboles, más bloques de hielo/rocas
-                canTree = false;
-              } else if (biome === 3) {
-                // Desierto Dorado: solo palmeras/matorrales cerca de oasis u orillas
-                canTree = (inland < 2.8 && h > 0.6 && h < 4.5 && tr > 0.86);
-                palIdx = 5;
-              } else if (biome === 1) {
-                // Tundra Helada: bosques ralos de abetos nevados
-                canTree = (h >= 2.0 && h <= 11.5 && fMask > 0.50 && tr > (lodId >= 2 ? 0.72 : 0.80));
-                palIdx = cr > 0.30 ? 4 : 0;
-              } else if (biome === 4) {
-                // Sabana Árida: árboles dispersos dorados/oliva
-                canTree = (h >= 1.8 && h <= 10.5 && fMask > 0.52 && tr > (lodId >= 2 ? 0.82 : 0.88));
-                palIdx = cr > 0.55 ? 2 : 5;
-              } else if (biome === 5) {
-                // Bosque Boreal: coníferas muy densas
-                canTree = (h >= 1.5 && h <= 13.5 && fMask > 0.40 && tr > (lodId >= 2 ? 0.52 : 0.64));
-                palIdx = cr > 0.78 ? 4 : 0;
-              } else {
-                // Valle Otoñal
-                const isFor = (h >= 3.2 && h <= 14.2 && fMask > 0.46) || (h >= 1.6 && h < 3.5 && fMask > 0.56);
-                const cut = lodId >= 2 ? (h > 6.5 ? 0.56 : 0.70) : (h > 6.5 ? 0.66 : 0.78);
-                canTree = isFor && tr > cut;
-                const cn = fbm(gx * 0.22, gy * 0.22, WORLD_SEED + 1721, 2);
-                palIdx = h > 9.6 ? (cr > 0.82 ? 1 : 0) : (cn > 0.60 && cr > 0.32) ? (cr > 0.78 ? 3 : 2) : (cr > 0.42 ? 1 : 0);
-              }
+              const palIdx = pickTree(biome, h, inland, fMask, tr, cr, gx, gy, lodId);
+              const canTree = palIdx >= 0;
               if (canTree) {
                 const size = lodId === 1 ? (tr > 0.86 ? 1 : 0) : (h > 11.5 ? 0 : (tr > 0.84 ? 2 : 1));
                 foliage.push({ kind: 'tree', x: bx, y: by + 1, palIdx, size, seed: tKeyX * 31 + tKeyY * 17 });
@@ -5364,6 +5380,8 @@
       const keysDown = new Set();
       window.addEventListener('keydown', (e) => {
         const k = e.key.toLowerCase();
+        if (window.PrimeraPersona?.active) return;
+        if (k === 'v' && !e.repeat) { e.preventDefault(); window.PrimeraPersona?.enter(); return; }
         if (k === 'escape') {
           if (state.selectedBuildingId) closeBuildingModal();
           else if (state.selectedRebelId) closeRebelModal();
@@ -6631,6 +6649,13 @@
         }
         updateDynamicUnits(dt);
 
+        // En primera persona la simulación sigue, pero dibuja el motor 3D
+        if (window.PrimeraPersona?.active) {
+          window.PrimeraPersona.frame(dt, simTime);
+          requestAnimationFrame(render);
+          return;
+        }
+
         const panSpeed = (520 / cam.targetZoom) * dt;
         if (keysDown.has('w') || keysDown.has('arrowup')) cam.targetY -= panSpeed;
         if (keysDown.has('s') || keysDown.has('arrowdown')) cam.targetY += panSpeed;
@@ -6696,7 +6721,2095 @@
       lodCaches[0].set(chunkKey(c0x, c0y), bakeChunk(0, c0x, c0y));
       updateHud();
       requestAnimationFrame(render);
+
+      // Puente de solo lectura hacia el modo en primera persona (primera-persona.js)
+      window.ReinaRoja = {
+        state, sampleTerrain, groundRamp, pickTree, hash2D, smoothNoise, fbm, WORLD_SEED,
+        RAMPS, FACTIONS, TREE_PALETTES, HOUSE_STYLES, BIOMES, BUILDINGS_CATALOG,
+        isBuildingActive, openBuildingModal, openRebelModal, logEvent,
+        closeModals: () => { closeBuildingModal(); closeRebelModal(); },
+        clearKeys: () => keysDown.clear(),
+        // Casilla que está al centro de la pantalla isométrica
+        viewCenter: () => ({ gx: (cam.x / HALF_W + cam.y / HALF_H) * 0.5, gy: (cam.y / HALF_H - cam.x / HALF_W) * 0.5 }),
+        centerOn: (gx, gy) => {
+          const s = sampleTerrain(gx, gy), p = isoToWorld(gx, gy, s.h);
+          cam.x = cam.targetX = p.x; cam.y = cam.targetY = p.y;
+        },
+      };
     })();
+  </script>
+  <script>
+/* =============================================================================
+ * REINA ROJA — Modo en primera persona (WebGL2, sin dependencias)
+ * Recorre a pie el mismo mundo de la vista isométrica: terreno, biomas, árboles,
+ * caminos, edificios, aldeanos y ejércitos. La simulación sigue corriendo.
+ * ===========================================================================*/
+(() => {
+  'use strict';
+  const RR = window.ReinaRoja;
+  if (!RR) return;
+  const { state, sampleTerrain, hash2D, smoothNoise, fbm, WORLD_SEED, RAMPS, FACTIONS, TREE_PALETTES } = RR;
+
+  const TILE = 6;          // metros por casilla
+  const HM = 2.2;          // metros por unidad de elevación
+  const CH = 16;           // casillas por trozo de mundo
+  const SUB = 4;           // vértices de terreno por casilla (cerca)
+  const EYE = 1.7;
+  const BRIDGE_Y = 0.85;
+  const WATER_Y = 0.15;
+
+  const touch = matchMedia('(pointer: coarse)').matches;
+  // Anillos de detalle: la geometría más densa se reserva para los pies del
+  // jugador y el horizonte usa pocos polígonos grandes, como un paisaje pixel-art.
+  const RADII = touch ? [1, 2, 4] : [1, 3, 6];
+
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const rgb = (hex) => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
+  const mix = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+  const mul = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
+  const col = (c) => typeof c === 'string' ? rgb(c) : c;
+  const rampAt = (ramp, v) => {
+    const s = clamp(v, 0, 0.999) * (ramp.length - 1), i = Math.floor(s);
+    return mix(ramp[i], ramp[Math.min(ramp.length - 1, i + 1)], s - i);
+  };
+
+  // Capas de textura
+  const T = { PLAIN: 0, GROUND: 1, STONE: 2, PLASTER: 3, PLANK: 4, ROOF: 5, COBBLE: 6, CLOTH: 7, LEAF: 8, BARK: 9, STRAW: 10, DIRT: 11, TUFT: 12, FLOWER: 13, WHEAT: 14, GLASS: 15 };
+
+  // ===========================================================================
+  // GEOMETRÍA
+  // ===========================================================================
+  const STRIDE = 32;
+  class Builder {
+    constructor() { this.cap = 4096; this.buf = new ArrayBuffer(this.cap * STRIDE); this.views(); this.n = 0; this.idx = []; this.m = [0, 0, 0, 1, 0]; this.stack = []; this.status = 'active'; }
+    views() { this.f = new Float32Array(this.buf); this.b = new Int8Array(this.buf); this.u = new Uint8Array(this.buf); }
+    push(x, y, z, a = 0) {
+      this.stack.push(this.m);
+      const [ox, oy, oz, c, s] = this.m, na = Math.atan2(s, c) + a;
+      this.m = [ox + x * c + z * s, oy + y, oz - x * s + z * c, Math.cos(na), Math.sin(na)];
+    }
+    pop() { this.m = this.stack.pop(); }
+    // fx: >0 se mece con el viento, <0 brilla de noche
+    vert(p, n, c, layer, u, v, fx = 0) {
+      if (this.n >= this.cap) {
+        this.cap *= 2; const nb = new ArrayBuffer(this.cap * STRIDE);
+        new Uint8Array(nb).set(this.u); this.buf = nb; this.views();
+      }
+      const [ox, oy, oz, cs, sn] = this.m;
+      let y = p[1];
+      let r = c[0], g = c[1], b = c[2];
+      if (this.status !== 'active') {
+        const ruined = this.status === 'ruined';
+        if (ruined && y > 0) y *= 0.55;
+        const lum = r * 0.3 + g * 0.59 + b * 0.11, d = ruined ? 0.65 : 0.45, k = ruined ? 0.6 : 0.78;
+        r = lerp(r, lum, d) * k; g = lerp(g, lum, d) * k + (ruined ? 0 : 6); b = lerp(b, lum, d) * k;
+        if (fx < 0) { fx = 0; r = 24; g = 26; b = 30; }
+      }
+      const o = this.n * 8, bo = this.n * STRIDE;
+      this.f[o] = ox + p[0] * cs + p[2] * sn; this.f[o + 1] = oy + y; this.f[o + 2] = oz - p[0] * sn + p[2] * cs;
+      this.b[bo + 12] = (n[0] * cs + n[2] * sn) * 127; this.b[bo + 13] = n[1] * 127; this.b[bo + 14] = (-n[0] * sn + n[2] * cs) * 127; this.b[bo + 15] = 0;
+      this.u[bo + 16] = clamp(r, 0, 255); this.u[bo + 17] = clamp(g, 0, 255); this.u[bo + 18] = clamp(b, 0, 255); this.u[bo + 19] = layer;
+      this.f[o + 5] = u; this.f[o + 6] = v; this.f[o + 7] = fx;
+      return this.n++;
+    }
+    tri(a, b, c) { this.idx.push(a, b, c); }
+    face(pts, c, layer, opt = {}) {
+      c = col(c);
+      const [a, b, d] = [pts[0], pts[1], pts[pts.length - 1]];
+      const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], e2 = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
+      let n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+      const l = Math.hypot(...n) || 1; n = n.map(v => v / l);
+      const ul = Math.hypot(...e1) || 1, t = e1.map(v => v / ul);
+      const bt = [n[1] * t[2] - n[2] * t[1], n[2] * t[0] - n[0] * t[2], n[0] * t[1] - n[1] * t[0]];
+      const first = this.n, sc = opt.uv || 0.5;
+      pts.forEach((p, i) => {
+        const r = [p[0] - a[0], p[1] - a[1], p[2] - a[2]];
+        const u = opt.uvs ? opt.uvs[i][0] : (r[0] * t[0] + r[1] * t[1] + r[2] * t[2]) * sc;
+        const v = opt.uvs ? opt.uvs[i][1] : -(r[0] * bt[0] + r[1] * bt[1] + r[2] * bt[2]) * sc;
+        this.vert(p, n, c, layer, u, v, opt.sway ? opt.sway[i] : (opt.fx || 0));
+      });
+      for (let i = 1; i < pts.length - 1; i++) this.tri(first, first + i, first + i + 1);
+    }
+    // Caja apoyada en y0, centrada en (x,z) — opt.all cierra también la cara inferior (ideal para personajes/extremidades!)
+    box(x, y0, z, w, h, d, c, layer = T.PLAIN, opt) {
+      const x0 = x - w / 2, x1 = x + w / 2, z0 = z - d / 2, z1 = z + d / 2, y1 = y0 + h;
+      this.face([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], c, layer, opt);
+      this.face([[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], c, layer, opt);
+      this.face([[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], c, layer, opt);
+      this.face([[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], c, layer, opt);
+      this.face([[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], c, layer, opt);
+      if (opt && opt.all) this.face([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], mul(col(c), 0.78), layer, opt);
+    }
+    // Cilindro / cono truncado
+    cyl(x, y0, z, r0, r1, h, c, layer = T.PLAIN, seg = 10, opt = {}) {
+      c = col(c);
+      const first = this.n, slope = (r0 - r1) / (h || 1), il = 1 / Math.hypot(1, slope);
+      for (let i = 0; i <= seg; i++) {
+        const a = i / seg * Math.PI * 2, cs = Math.cos(a), sn = Math.sin(a), u = i / seg * Math.max(1, Math.round(Math.PI * r0));
+        const n = [cs * il, slope * il, sn * il];
+        this.vert([x + cs * r0, y0, z + sn * r0], n, c, layer, u, 0, opt.sway0 || 0);
+        this.vert([x + cs * r1, y0 + h, z + sn * r1], n, c, layer, u, -h * 0.5, opt.sway1 || 0);
+      }
+      for (let i = 0; i < seg; i++) {
+        const k = first + i * 2;
+        this.tri(k, k + 2, k + 3); this.tri(k, k + 3, k + 1);
+      }
+      if (opt.cap && r1 > 0) {
+        const ring = [];
+        for (let i = 0; i < seg; i++) { const a = i / seg * Math.PI * 2; ring.push([x + Math.cos(a) * r1, y0 + h, z + Math.sin(a) * r1]); }
+        this.face(ring, c, layer);
+      }
+    }
+    // Esfera irregular (copas, rocas, arbustos)
+    blob(x, y, z, rx, ry, rz, c, layer, seed, jit = 0.22, detail = 1, sway = 0) {
+      c = col(c);
+      const { v, f } = ICO[detail], first = this.n;
+      v.forEach((p, i) => {
+        const k = 1 + (hash2D(seed, i, 5) - 0.5) * jit * 2, lit = 0.82 + 0.3 * (p[1] * 0.5 + 0.5);
+        this.vert([x + p[0] * rx * k, y + p[1] * ry * k, z + p[2] * rz * k], p, mul(c, lit), layer, (p[0] + p[2]) * rx * 0.7, p[1] * ry * 0.7, sway);
+      });
+      for (const [a, b, d] of f) this.tri(first + a, first + b, first + d);
+    }
+    // Tejado a dos aguas (cumbrera a lo largo de X)
+    gable(x, y, z, w, d, h, roofC, wallC, wallLayer = T.PLASTER, layer = T.ROOF, over = 0.35) {
+      if (this.status === 'ruined') return;
+      const x0 = x - w / 2, x1 = x + w / 2, z0 = z - d / 2, z1 = z + d / 2;
+      const ox = over, oz = over, dy = over * h / (d / 2);
+      this.face([[x0 - ox, y - dy, z1 + oz], [x1 + ox, y - dy, z1 + oz], [x1 + ox, y + h, z], [x0 - ox, y + h, z]], roofC, layer, { uv: 0.8 });
+      this.face([[x1 + ox, y - dy, z0 - oz], [x0 - ox, y - dy, z0 - oz], [x0 - ox, y + h, z], [x1 + ox, y + h, z]], mul(col(roofC), 0.9), layer, { uv: 0.8 });
+      for (const xx of [x0, x1]) this.face([[xx, y, z1], [xx, y, z0], [xx, y + h, z]], wallC, wallLayer);
+      this.box(x, y + h - 0.08, z, w + ox * 2, 0.16, 0.22, mul(col(roofC), 0.65), T.PLANK);
+    }
+    window(x, y, z, w = 0.7, h = 0.9, face = 0, shutter = null) {
+      this.push(x, y, z, face);
+      this.box(0, -0.08, 0.02, w + 0.18, 0.1, 0.14, '#6b5a48', T.PLANK);
+      this.face([[-w / 2, 0, 0.04], [w / 2, 0, 0.04], [w / 2, h, 0.04], [-w / 2, h, 0.04]], '#e8c878', T.GLASS, { uvs: [[0, 1], [1, 1], [1, 0], [0, 0]], fx: -1 });
+      this.box(0, h, 0.03, w + 0.14, 0.1, 0.1, '#4e3a28', T.PLANK);
+      for (const s of [-1, 1]) {
+        this.box(s * (w / 2 + 0.03), 0, 0.03, 0.07, h, 0.09, '#4e3a28', T.PLANK);
+        if (shutter) this.box(s * (w / 2 + 0.24), 0, 0.03, 0.34, h, 0.06, shutter, T.PLANK);
+      }
+      this.pop();
+    }
+    door(x, y, z, w = 1.1, h = 2.1, face = 0) {
+      this.push(x, y, z, face);
+      this.box(0, 0, 0.03, w, h, 0.1, '#6a4529', T.PLANK, { uv: 0.9 });
+      this.box(0, h, 0.05, w + 0.3, 0.18, 0.18, '#4a3120', T.PLANK);
+      for (const s of [-1, 1]) this.box(s * (w / 2 + 0.07), 0, 0.05, 0.14, h, 0.16, '#4a3120', T.PLANK);
+      for (const yy of [0.4, h - 0.5]) this.box(0, yy, 0.09, w * 0.9, 0.08, 0.02, '#2c2c30');
+      this.box(w * 0.3, h * 0.48, 0.12, 0.09, 0.09, 0.07, '#d8b562');
+      this.box(0, -0.12, 0.35, w + 0.5, 0.16, 0.6, '#8d877c', T.STONE);
+      this.pop();
+    }
+    flag(x, y, z, fac, w = 1.4, h = 0.8) {
+      if (this.status === 'ruined') return;
+      this.cyl(x, y, z, 0.06, 0.05, h + 1, '#3a2e24', T.BARK, 5);
+      const top = y + h + 0.95, n = 5;
+      for (let i = 0; i < n; i++) {
+        const a = x + w * i / n, b = x + w * (i + 1) / n, s0 = i / n * 0.9, s1 = (i + 1) / n * 0.9;
+        this.face([[a, top - h, z], [b, top - h, z], [b, top, z], [a, top, z]], i === 2 ? fac.trim : fac.banner1, T.CLOTH, { sway: [s0, s1, s1, s0] });
+      }
+    }
+  }
+
+  const ICO = (() => {
+    const t = (1 + Math.sqrt(5)) / 2;
+    let v = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]]
+      .map(p => { const l = Math.hypot(...p); return p.map(c => c / l); });
+    const f = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+    const base = { v: v.slice(), f };
+    const mid = new Map(), f2 = [];
+    const m = (a, b) => {
+      const k = a < b ? a * 100 + b : b * 100 + a;
+      if (!mid.has(k)) { const p = [0, 1, 2].map(i => v[a][i] + v[b][i]), l = Math.hypot(...p); mid.set(k, v.push(p.map(c => c / l)) - 1); }
+      return mid.get(k);
+    };
+    for (const [a, b, c] of f) { const ab = m(a, b), bc = m(b, c), ca = m(c, a); f2.push([a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]); }
+    return [base, { v, f: f2 }];
+  })();
+
+  // ===========================================================================
+  // WEBGL: shaders y texturas
+  // ===========================================================================
+  let gl, canvas, progs, texArray;
+
+  const NOISE_GLSL = `
+    float h21(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
+    float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+      return mix(mix(h21(i),h21(i+vec2(1,0)),f.x), mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x), f.y); }`;
+
+  const MAIN_VS = `#version 300 es
+    layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm;
+    layout(location=2) in vec4 aCol; layout(location=3) in vec3 aUvFx;
+    uniform mat4 uVP, uModel; uniform float uTime;
+    out vec3 vW, vN, vC; out vec2 vUv; flat out float vLayer; out float vEmit;
+    void main(){
+      vec4 w = uModel * vec4(aPos,1.);
+      float fx = aUvFx.z;
+      if (fx > 0.) {
+        w.x += sin(uTime*2.1 + w.x*.45 + w.z*.3) * .14 * fx;
+        w.z += cos(uTime*1.7 + w.z*.5) * .11 * fx;
+      }
+      vW = w.xyz; vN = mat3(uModel) * aNrm; vC = aCol.rgb; vUv = aUvFx.xy;
+      vLayer = floor(aCol.a*255.+.5); vEmit = max(0., -fx);
+      gl_Position = uVP * w;
+    }`;
+
+  const MAIN_FS = `#version 300 es
+    precision highp float; precision highp sampler2DArray;
+    in vec3 vW, vN, vC; in vec2 vUv; flat in float vLayer; in float vEmit;
+    uniform sampler2DArray uTex;
+    uniform vec3 uEye, uSunDir, uSunCol, uSkyAmb, uGndAmb, uFog; uniform float uFogDen, uNight;
+    uniform vec3 uLights[8];
+    out vec4 o;
+    ${NOISE_GLSL}
+    void main(){
+      float dist = length(vW - uEye);
+      // LOD de textura deliberadamente escalonado: cerca se conservan los
+      // texeles de 256 px; a distancia pasan a bloques cada vez mayores y
+      // nítidos, evitando el desenfoque que rompe el estilo pixel-art.
+      float lod = floor(smoothstep(22., 300., dist) * 4. + .5);
+      float texelSpan = exp2(lod);
+      vec2 pixelUv = (floor(vUv * 256. / texelSpan) + .5) * texelSpan / 256.;
+      vec4 tx = textureLod(uTex, vec3(pixelUv, vLayer), lod);
+      if (vLayer > 11.5 && vLayer < 14.5 && tx.a < .5) discard;
+      // en paredes empinadas se proyecta roca de lado para que no se estire
+      if (vLayer > .5 && vLayer < 1.5 && abs(normalize(vN).y) < .62) {
+        vec2 rockUv = vec2((vW.x + vW.z)*.35, -vW.y*.5);
+        rockUv = (floor(rockUv * 256. / texelSpan) + .5) * texelSpan / 256.;
+        tx = textureLod(uTex, vec3(rockUv, ${T.STONE}.), lod);
+      }
+      vec3 base = vC * tx.rgb * 1.28;
+      if (vLayer > .5 && vLayer < 1.5) {
+        // grano fino y manchas del suelo, solo visibles de cerca
+        float near = 1. - smoothstep(18., 70., dist);
+        float micro = (vnoise(vW.xz*18.)-.5)*.13;
+        base *= 1. + ((vnoise(vW.xz*7.)-.5)*.30 + (vnoise(vW.xz*1.3)-.5)*.22 + micro) * near + (vnoise(vW.xz*.11)-.5)*.16;
+      }
+      vec3 n = normalize(vN);
+      if (dot(n, uEye - vW) < 0.) n = -n;
+      if (vLayer > 11.5 && vLayer < 14.5) n = vec3(0,1,0);
+      float sun = max(dot(n, uSunDir), 0.);
+      vec3 light = mix(uGndAmb, uSkyAmb, n.y*.5+.5) + uSunCol * sun;
+      if (uNight > 0.) for (int i=0;i<8;i++) {
+        vec3 d = uLights[i] - vW; float r2 = dot(d,d);
+        if (r2 < 144.) light += vec3(1.25,.72,.32) * uNight * pow(1. - r2/144., 2.) * (.35 + .65*max(dot(n, normalize(d)),0.));
+      }
+      vec3 c = base * light;
+      c = mix(c, tx.rgb * vec3(1.35,.95,.45), vEmit * uNight);
+      float f = 1. - exp(-pow(dist*uFogDen, 2.));
+      o = vec4(mix(c, uFog, f), 1.);
+    }`;
+
+  const SKY_VS = `#version 300 es
+    out vec2 vP; void main(){ vec2 p = vec2((gl_VertexID<<1)&2, gl_VertexID&2)*2.-1.; vP=p; gl_Position=vec4(p,.9999,1.); }`;
+  const SKY_FS = `#version 300 es
+    precision highp float; in vec2 vP;
+    uniform vec3 uF, uR, uU, uSunDir, uZen, uFog, uSunCol; uniform float uTime, uNight; out vec4 o;
+    ${NOISE_GLSL}
+    void main(){
+      vec3 d = normalize(uF + uR*vP.x + uU*vP.y);
+      vec3 c = mix(uFog, uZen, pow(clamp(d.y,0.,1.), .55));
+      float s = max(dot(d,uSunDir),0.);
+      c += uSunCol * (pow(s, 900.)*1.6 + pow(s, 12.)*.16);
+      if (d.y > .02) {
+        vec2 p = d.xz/(d.y+.12)*1.4 + vec2(uTime*.006, 0.);
+        float n = vnoise(p)*.55 + vnoise(p*2.3)*.28 + vnoise(p*5.1)*.17;
+        float cl = smoothstep(.52,.78,n) * smoothstep(.02,.22,d.y);
+        c = mix(c, mix(vec3(.96,.94,.9)*(1.-uNight*.8), uFog, .2), cl*.85);
+        vec2 sp = d.xz/(d.y+.3)*190.;
+        c += step(.9965, h21(floor(sp))) * uNight * (1.-cl) * .9;
+      }
+      o = vec4(c,1.);
+    }`;
+
+  const WATER_VS = `#version 300 es
+    layout(location=0) in vec2 aPos; uniform mat4 uVP; uniform vec2 uCenter; uniform float uTime; out vec3 vW;
+    void main(){
+      vec3 w = vec3(aPos.x+uCenter.x, ${WATER_Y}, aPos.y+uCenter.y);
+      w.y += sin(w.x*.55+uTime*1.5)*.05 + cos(w.z*.43+uTime*1.1)*.05;
+      vW = w; gl_Position = uVP*vec4(w,1.);
+    }`;
+  const WATER_FS = `#version 300 es
+    precision highp float; in vec3 vW;
+    uniform vec3 uEye, uSunDir, uSunCol, uZen, uFog; uniform float uTime, uFogDen, uNight; out vec4 o;
+    ${NOISE_GLSL}
+    float wh(vec2 p){ return vnoise(p*.7+uTime*vec2(.35,.2)) + .5*vnoise(p*1.9-uTime*vec2(.3,.5)); }
+    void main(){
+      vec2 p = vW.xz; float e=.12, h=wh(p);
+      vec3 n = normalize(vec3((h-wh(p+vec2(e,0)))*1.6, 1., (h-wh(p+vec2(0,e)))*1.6));
+      vec3 v = normalize(uEye - vW);
+      float fr = .06 + .94*pow(1.-max(dot(n,v),0.), 4.);
+      vec3 deep = vec3(.12,.24,.30)*(1.-uNight*.7);
+      vec3 c = mix(deep, mix(uFog,uZen,.45), fr);
+      c += uSunCol * pow(max(dot(reflect(-v,n), uSunDir),0.), 120.) * 1.4;
+      float dist = length(vW-uEye);
+      float f = 1. - exp(-pow(dist*uFogDen,2.));
+      o = vec4(mix(c,uFog,f), mix(.68+.3*fr, 1., f));
+    }`;
+
+  const PART_VS = `#version 300 es
+    layout(location=0) in vec3 aPos; layout(location=1) in vec4 aCol; layout(location=2) in float aSize;
+    uniform mat4 uVP; uniform float uScale; out vec4 vC;
+    void main(){ gl_Position = uVP*vec4(aPos,1.); vC=aCol; gl_PointSize = clamp(aSize*uScale/gl_Position.w, 1., 220.); }`;
+  const PART_FS = `#version 300 es
+    precision mediump float; in vec4 vC; out vec4 o;
+    void main(){ float d = length(gl_PointCoord-.5)*2.; if (d>1.) discard; o = vec4(vC.rgb, vC.a*(1.-d*d)); }`;
+
+  function program(vs, fs) {
+    const p = gl.createProgram();
+    for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+      gl.attachShader(p, s);
+    }
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    const u = {};
+    const count = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+    for (let i = 0; i < count; i++) {
+      const name = gl.getActiveUniform(p, i).name.replace('[0]', '');
+      u[name] = gl.getUniformLocation(p, name);
+    }
+    return { p, u };
+  }
+
+  // Texturas pixel-art generadas en el momento (grises claros que tiñe el color del vértice)
+  function buildTextures() {
+    // Texturas de mayor resolución para que el primer plano conserve grano,
+    // tablones y piedra definidos antes de entrar en los mipmaps de distancia.
+    const S = 256, layers = 16;
+    texArray = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, texArray);
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 9, gl.RGBA8, S, S, layers);
+    const cv = document.createElement('canvas'); cv.width = cv.height = S;
+    const c = cv.getContext('2d', { willReadFrequently: true });
+    const R = (i, j, s = 1) => hash2D(i, j, 4000 + s);
+    const gray = (v) => { v = clamp(v | 0, 0, 255); return `rgb(${v},${v},${v})`; };
+    const px = (x, y, w, h, v) => { c.fillStyle = gray(v); c.fillRect(x, y, w, h); };
+    const speckle = (base, amp, cell, seed) => { for (let y = 0; y < S; y += cell) for (let x = 0; x < S; x += cell) px(x, y, cell, cell, base + (R(x, y, seed) - 0.5) * amp); };
+    const bricks = (bw, bh, base, amp, mortar, seed) => {
+      px(0, 0, S, S, mortar);
+      for (let row = 0; row * bh < S; row++) for (let x = -bw; x < S; x += bw) {
+        const off = (row % 2) * (bw / 2), v = base + (R(x, row, seed) - 0.5) * amp;
+        px(x + off + 1, row * bh + 1, bw - 3, bh - 3, v);
+        px(x + off + 1, row * bh + 1, bw - 3, 2, v + 22);
+        px(x + off + 1, row * bh + bh - 4, bw - 3, 2, v - 24);
+        for (let k = 0; k < 7; k++) px(x + off + 3 + R(k, row, x + 9) * (bw - 9), row * bh + 3 + R(x, k, row + 5) * (bh - 9), 3, 3, v + (k % 2 ? 18 : -20));
+      }
+    };
+    const paint = [
+      () => speckle(200, 18, 4, 1),
+      () => { speckle(198, 46, 4, 2); for (let k = 0; k < 520; k++) px(R(k, 1) * S, R(k, 2) * S, 2, 3 + R(k, 3) * 4, R(k, 4) > 0.5 ? 236 : 150); },
+      () => bricks(32, 16, 200, 50, 130, 3),
+      () => { speckle(212, 20, 4, 4); for (let k = 0; k < 40; k++) px(R(k, 5) * S, R(k, 6) * S, 6, 3, 184); },
+      () => { for (let x = 0; x < S; x += 16) { const v = 190 + (R(x, 7) - 0.5) * 55; px(x, 0, 16, S, v); px(x, 0, 2, S, 112); for (let k = 0; k < 14; k++) px(x + 3 + R(x, k) * 10, R(k, x) * S, 2, 10 + R(k, x + 1) * 18, v - 28); } },
+      () => { px(0, 0, S, S, 120); for (let row = 0; row < 8; row++) for (let x = -16; x < S; x += 16) { const o = (row % 2) * 8, v = 196 + (R(x, row, 8) - 0.5) * 60; px(x + o + 1, row * 16, 14, 13, v); px(x + o + 3, row * 16 + 13, 10, 2, v - 30); px(x + o + 1, row * 16, 14, 3, v - 45); } },
+      () => { px(0, 0, S, S, 128); for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { const x = i * 16 + (j % 2) * 8, y = j * 16, v = 202 + (R(i, j, 9) - 0.5) * 66; for (const xx of [x, x - S]) { px(xx + 3, y + 1, 10, 14, v); px(xx + 1, y + 3, 14, 10, v); px(xx + 4, y + 3, 7, 3, v + 22); } } },
+      () => { for (let y = 0; y < S; y += 2) for (let x = 0; x < S; x += 2) px(x, y, 2, 2, 204 + ((x + y) % 4 ? 10 : -10) + (R(x, y, 10) - 0.5) * 14); },
+      () => { px(0, 0, S, S, 158); for (let k = 0; k < 620; k++) { const x = R(k, 11) * S, y = R(k, 12) * S, v = 165 + R(k, 13) * 90; px(x, y, 6, 4, v); px(x + 2, y + 4, 4, 2, v - 40); } },
+      () => { speckle(180, 30, 4, 14); for (let k = 0; k < 90; k++) px(R(k, 15) * S, R(k, 16) * S, 3, 14 + R(k, 17) * 26, 118 + R(k, 18) * 40); },
+      () => { px(0, 0, S, S, 170); for (let k = 0; k < 900; k++) px(R(k, 19) * S, R(k, 20) * S, 2, 8 + R(k, 21) * 12, 160 + R(k, 22) * 90); for (let y = 30; y < S; y += 32) px(0, y, S, 3, 130); },
+      () => { speckle(202, 36, 4, 23); for (let k = 0; k < 130; k++) { const x = R(k, 24) * S, y = R(k, 25) * S; px(x, y, 5, 4, 150); px(x, y, 5, 2, 238); } },
+      () => { c.clearRect(0, 0, S, S); for (let k = 0; k < 24; k++) { let x = 10 + R(k, 26) * 108; const top = 12 + R(k, 27) * 70, lean = (R(k, 28) - 0.5) * 1.1; for (let y = S - 1; y > top; y -= 3) { const w = 1 + (y - top) / (S - top) * 5; px(x - w / 2, y - 3, w, 3, 150 + (1 - (y - top) / (S - top)) * 100); x += lean; } } },
+      () => { c.clearRect(0, 0, S, S); for (let k = 0; k < 5; k++) { const x = 22 + k * 20 + R(k, 29) * 8, y = 24 + R(k, 30) * 46; c.fillStyle = '#5d7a3c'; c.fillRect(x, y, 4, S - y); px(x - 7, y - 4, 18, 10, 255); px(x - 3, y - 9, 10, 20, 255); c.fillStyle = '#e8b83a'; c.fillRect(x - 1, y - 3, 6, 6); } },
+      () => { c.clearRect(0, 0, S, S); for (let k = 0; k < 15; k++) { const x = 6 + k * 8 + R(k, 31) * 4, top = 14 + R(k, 32) * 26; px(x, top, 3, S - top, 170); for (let y = top - 8; y < top + 20; y += 6) { px(x - 4, y, 5, 6, 240); px(x + 2, y + 3, 5, 6, 205); } } },
+      () => { px(0, 0, S, S, 210); speckle(205, 40, 16, 33); for (let i = 0; i <= S; i += 32) { px(i - 3, 0, 6, S, 70); px(0, i - 3, S, 6, 70); } },
+    ];
+    for (let i = 0; i < layers; i++) {
+      c.clearRect(0, 0, S, S);
+      paint[i]();
+      gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, S, S, 1, gl.RGBA, gl.UNSIGNED_BYTE, c.getImageData(0, 0, S, S).data);
+    }
+    gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.NEAREST_MIPMAP_NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  }
+
+  function upload(b) {
+    if (!b.idx.length) return null;
+    const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+    const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+    gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(b.buf, 0, b.n * STRIDE), gl.STATIC_DRAW);
+    const attr = (loc, n, type, norm, off) => { gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, n, type, norm, STRIDE, off); };
+    attr(0, 3, gl.FLOAT, false, 0); attr(1, 3, gl.BYTE, true, 12); attr(2, 4, gl.UNSIGNED_BYTE, true, 16); attr(3, 3, gl.FLOAT, false, 20);
+    const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(b.idx), gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    return { vao, vb, ib, count: b.idx.length };
+  }
+  const dispose = (m) => { if (m) { gl.deleteVertexArray(m.vao); gl.deleteBuffer(m.vb); gl.deleteBuffer(m.ib); } };
+
+  // ===========================================================================
+  // TERRENO: alturas, trozos, árboles y caminos
+  // ===========================================================================
+  let heightCache = new Map(), pads = new Map(), bridgeTiles = new Set(), blocked = new Set();
+  const chunks = new Map();
+  let chunkSig = new Map(), worldSig = '';
+
+  const tileKey = (x, y) => x + ',' + y;
+
+  function rawSample(i, j) {
+    const k = (i + 1000000) * 2000003 + (j + 1000000);
+    let s = heightCache.get(k);
+    if (s) return s;
+    const gx = i / SUB, gy = j / SUB;
+    s = sampleTerrain(gx, gy);
+    let y = s.isWater ? -0.3 - s.depth * 4 : s.h * HM + 0.05 + (smoothNoise(gx * 3.1, gy * 3.1, 77) - 0.5) * 0.14;
+    // Terreno nivelado bajo los edificios
+    const list = pads.get(tileKey(Math.floor(gx), Math.floor(gy)));
+    if (list) for (const p of list) {
+      const d = Math.max(Math.abs(gx - p.x), Math.abs(gy - p.z));
+      if (d < p.r1) y = lerp(y, p.y, 1 - smooth(p.r0, p.r1, d));
+    }
+    s.y = y;
+    if (heightCache.size > 400000) heightCache = new Map();
+    heightCache.set(k, s);
+    return s;
+  }
+
+  function terrainY(gx, gy) {
+    const fi = gx * SUB, fj = gy * SUB, i = Math.floor(fi), j = Math.floor(fj), u = fi - i, v = fj - j;
+    const a = rawSample(i, j).y, b = rawSample(i + 1, j).y, c = rawSample(i + 1, j + 1).y, d = rawSample(i, j + 1).y;
+    return u > v ? a + (b - a) * u + (c - b) * v : a + (c - d) * u + (d - a) * v;
+  }
+  function floorY(gx, gy) {
+    const y = terrainY(gx, gy);
+    return bridgeTiles.has(tileKey(Math.floor(gx), Math.floor(gy))) ? Math.max(y, BRIDGE_Y) : y;
+  }
+
+  // Detecta construcciones y caminos nuevos para rehacer solo los trozos afectados
+  function scanWorld() {
+    let sig = state.roads.size + ':';
+    for (const b of state.buildings) sig += b.id + (b.status || '') + ';';
+    if (sig === worldSig) return;
+    worldSig = sig;
+    pads = new Map(); bridgeTiles = new Set(); blocked = new Set();
+    const sigs = new Map();
+    const touchChunks = (gx, gy, code) => {
+      for (let cy = Math.floor((gy - 3) / CH); cy <= Math.floor((gy + 3) / CH); cy++)
+        for (let cx = Math.floor((gx - 3) / CH); cx <= Math.floor((gx + 3) / CH); cx++) {
+          const k = tileKey(cx, cy);
+          sigs.set(k, ((sigs.get(k) || 0) + code) % 2147483647);
+        }
+    };
+    for (const b of state.buildings) {
+      touchChunks(b.gx, b.gy, Math.floor(hash2D(b.gx, b.gy, b.type.length + b.type.charCodeAt(0)) * 1e6) + 1);
+      if (b.type === 'bridge') { bridgeTiles.add(tileKey(b.gx, b.gy)); continue; }
+      const castle = b.type === 'castle';
+      const reach = castle ? 2 : 1;
+      for (let dy = -reach; dy <= reach; dy++) for (let dx = -reach; dx <= reach; dx++) {
+        if (Math.hypot(dx, dy) <= (castle ? 1.9 : 0.9)) blocked.add(tileKey(b.gx + dx, b.gy + dy));
+      }
+      if (b.type === 'wall') continue;
+      const pad = { x: b.gx + 0.5, z: b.gy + 0.5, y: Math.max(0.6, b.h * HM), r0: castle ? 1.45 : 0.55, r1: castle ? 2.7 : 1.15 };
+      for (let y = Math.floor(pad.z - pad.r1); y <= Math.floor(pad.z + pad.r1); y++)
+        for (let x = Math.floor(pad.x - pad.r1); x <= Math.floor(pad.x + pad.r1); x++) {
+          const k = tileKey(x, y);
+          if (!pads.has(k)) pads.set(k, []);
+          pads.get(k).push(pad);
+        }
+    }
+    for (const r of state.roads.values()) touchChunks(r.gx, r.gy, Math.floor(hash2D(r.gx, r.gy, 3) * 1e6) + (r.kind || '').length);
+    chunkSig = sigs;
+    heightCache = new Map();
+    detail.x = Infinity;
+  }
+
+  function treeModel(b, x, y, z, palIdx, size, seed, lod) {
+    const pal = TREE_PALETTES[palIdx], h = (size === 2 ? 8.5 : size === 1 ? 6.4 : 4.6) * (0.85 + hash2D(seed, 2, 9) * 0.35);
+    const conifer = palIdx === 0 || palIdx === 4;
+    const leaf = pal.mid, hi = mix(pal.mid, pal.hi, 0.6);
+    if (lod > 0) {
+      if (conifer) b.cyl(x, y + 0.6, z, h * 0.24, 0, h, leaf, T.LEAF, 5);
+      else b.blob(x, y + h * 0.58, z, h * 0.3, h * 0.38, h * 0.3, leaf, T.LEAF, seed, 0.2, 0);
+      return;
+    }
+    if (conifer) {
+      b.cyl(x, y - 0.3, z, 0.24, 0.12, h * 0.55, '#59422f', T.BARK, 7);
+      const tiers = 5;
+      for (let i = 0; i < tiers; i++) {
+        const t = i / tiers, r = h * 0.27 * (1 - t * 0.72), yy = y + h * (0.2 + t * 0.7);
+        b.cyl(x, yy, z, r, r * 0.12, h * 0.25, i % 2 ? leaf : mix(pal.dark, pal.mid, 0.6), T.LEAF, 9, { sway0: 0.12, sway1: 0.25 });
+        if (palIdx === 4) b.cyl(x, yy + h * 0.12, z, r * 0.56, r * 0.1, h * 0.14, pal.hi, T.PLAIN, 9, { sway0: 0.18, sway1: 0.26 });
+      }
+    } else if (palIdx === 5) {
+      if (size > 0) {
+        b.cyl(x, y - 0.3, z, 0.22, 0.13, h * 0.75, '#80603c', T.BARK, 6, { sway1: 0.2 });
+        for (let k = 0; k < 6; k++) {
+          const a = k * 1.047 + seed, cs = Math.cos(a), sn = Math.sin(a), top = y + h * 0.72;
+          b.face([[x, top, z], [x + cs * 1.4 - sn * 0.45, top + 0.35, z + sn * 1.4 + cs * 0.45], [x + cs * 2.7, top - 0.8, z + sn * 2.7], [x + cs * 1.4 + sn * 0.45, top + 0.35, z + sn * 1.4 - cs * 0.45]], k % 2 ? leaf : hi, T.LEAF, { sway: [0.1, 0.35, 0.6, 0.35] });
+        }
+      } else b.blob(x, y + 0.5, z, 0.9, 0.7, 0.9, leaf, T.LEAF, seed, 0.35, 1, 0.12);
+    } else {
+      b.cyl(x, y - 0.3, z, 0.3, 0.17, h * 0.5, '#5f4430', T.BARK, 7);
+      b.cyl(x + 0.1, y + h * 0.32, z, 0.1, 0.05, h * 0.3, '#5f4430', T.BARK, 5);
+      b.blob(x, y + h * 0.66, z, h * 0.27, h * 0.25, h * 0.27, leaf, T.LEAF, seed, 0.25, 1, 0.22);
+      b.blob(x + h * 0.17, y + h * 0.56, z + h * 0.07, h * 0.18, h * 0.16, h * 0.18, mix(pal.dark, pal.mid, 0.5), T.LEAF, seed + 1, 0.28, 1, 0.2);
+      b.blob(x - h * 0.13, y + h * 0.78, z - h * 0.08, h * 0.19, h * 0.17, h * 0.19, hi, T.LEAF, seed + 2, 0.28, 1, 0.28);
+    }
+  }
+
+  const ROCK_COL = (biome) => biome === 1 || biome === 2 ? [150, 172, 188] : biome === 3 || biome === 4 ? [160, 122, 84] : [122, 118, 108];
+
+  function roadRamp(biome) {
+    return biome === 1 || biome === 2 ? RAMPS.roadCold : biome === 3 || biome === 4 ? RAMPS.roadDesert : biome === 5 ? RAMPS.roadBoreal : RAMPS.roadWarm;
+  }
+
+  // Cinta de camino que sigue el relieve
+  function ribbon(b, ax, ay, bx, by, width, c, layer, lift) {
+    const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy), nx = -dy / len * width / 2 / TILE, ny = dx / len * width / 2 / TILE;
+    const steps = Math.max(2, Math.ceil(len * 5));
+    for (let i = 0; i < steps; i++) {
+      const pts = [], uvs = [];
+      for (const [t, s] of [[i / steps, -1], [(i + 1) / steps, -1], [(i + 1) / steps, 0], [i / steps, 0], [i / steps, 1], [(i + 1) / steps, 1]]) {
+        const gx = ax + dx * t + nx * s, gy = ay + dy * t + ny * s;
+        pts.push([gx * TILE, terrainY(gx, gy) + lift + (s === 0 ? 0.03 : 0), gy * TILE]);
+        uvs.push([gx * TILE * 0.7, gy * TILE * 0.7]);
+      }
+      const q = (idx, tint) => b.face(idx.map(k => pts[k]), tint, layer, { uvs: idx.map(k => uvs[k]) });
+      q([0, 1, 2, 3], c); q([3, 2, 5, 4], c);
+    }
+  }
+
+  function buildRoad(b, r) {
+    if (r.kind === 'bridge') return;
+    const gx = r.gx + 0.5, gy = r.gy + 0.5;
+    const width = r.kind === 'avenue' ? 4.4 : r.kind === 'street' || r.kind === 'cobble' ? 3.2 : 1.9;
+    const stone = r.kind === 'avenue';
+    const c = rampAt(roadRamp(r.biome || 0), stone ? 0.38 : r.kind === 'street' ? 0.34 : 0.24);
+    const layer = stone ? T.COBBLE : T.DIRT;
+    const has = (dx, dy) => state.roads.has(tileKey(r.gx + dx, r.gy + dy));
+    const lift = stone ? 0.09 : 0.07;
+    let links = 0;
+    for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) if (has(dx, dy)) { ribbon(b, gx, gy, gx + dx * 0.5, gy + dy * 0.5, width, c, layer, lift); links++; }
+    for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) if (has(dx, dy) && !has(dx, 0) && !has(0, dy)) { ribbon(b, gx, gy, gx + dx * 0.5, gy + dy * 0.5, width, c, layer, lift); links++; }
+    const ring = [], rad = width / 2 / TILE * (links ? 1 : 1.2);
+    for (let i = 0; i < 10; i++) {
+      const a = i / 10 * Math.PI * 2, x = gx + Math.cos(a) * rad, y = gy + Math.sin(a) * rad;
+      ring.push([x, y]);
+    }
+    for (let i = 0; i < 10; i++) {
+      const tri = [[gx, gy], ring[i], ring[(i + 1) % 10]];
+      b.face(tri.map(([x, y]) => [x * TILE, terrainY(x, y) + lift + 0.015, y * TILE]), c, layer, { uvs: tri.map(([x, y]) => [x * TILE * 0.7, y * TILE * 0.7]) });
+    }
+    // Bordillo de piedra en las avenidas
+    if (stone) for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) if (!has(dx, dy)) {
+      for (let k = -3; k <= 3; k++) {
+        const x = gx + dx * 0.4 + dy * k * 0.1, y = gy + dy * 0.4 + dx * k * 0.1;
+        if (hash2D(r.gx * 9 + k, r.gy + dx * 5 + dy, 61) > 0.35) b.blob(x * TILE, terrainY(x, y) + 0.06, y * TILE, 0.24, 0.12, 0.22, mul(c, 0.95), T.STONE, r.gx + k, 0.25, 0);
+      }
+    }
+  }
+
+  function buildChunk(cx, cy, lod) {
+    const b = new Builder(), trees = [];
+    // 6 vértices por casilla junto al jugador; resolución intermedia en el
+    // anillo medio y siluetas grandes en la lejanía.
+    const sub = lod === 0 ? 6 : lod === 1 ? 1.5 : 0.5;
+    const n = CH * sub, step = SUB / sub, i0 = cx * CH * SUB, j0 = cy * CH * SUB;
+    const stride = n + 3, S = new Array(stride * stride);
+    for (let j = -1; j <= n + 1; j++) for (let i = -1; i <= n + 1; i++) S[(j + 1) * stride + i + 1] = rawSample(i0 + i * step, j0 + j * step);
+    let minY = Infinity, maxY = -Infinity;
+    const ids = new Int32Array((n + 1) * (n + 1));
+    for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
+      const k = (j + 1) * stride + i + 1, s = S[k];
+      const hL = S[k - 1], hR = S[k + 1], hU = S[k - stride], hD = S[k + stride];
+      const gx = (i0 + i * step) / SUB, gy = (j0 + j * step) / SUB;
+      const dX = 2 * TILE / sub;
+      let nx = (hL.y - hR.y) / dX, nz = (hU.y - hD.y) / dX;
+      const nl = Math.hypot(nx, 1, nz);
+      const slope = Math.hypot((hR.h - hL.h) * sub * 0.5, (hD.h - hU.h) * sub * 0.5);
+      const bNoise = (smoothNoise(gx * 0.28, gy * 0.28, WORLD_SEED + 401) - 0.5) * 1.3;
+      const grain = (smoothNoise(gx * 1.7, gy * 1.7, 515) - 0.5) * 0.3 + (smoothNoise(gx * 0.45, gy * 0.45, 516) - 0.5) * 0.22;
+      let c;
+      if (s.isWater) c = mix(rampAt(RAMPS.sand, 0.4 + grain), rampAt(RAMPS.ocean, 0.2), clamp(s.depth * 2.2, 0, 1));
+      else {
+        const ramp = RR.groundRamp(s.biome, slope, s.h, s.h + bNoise, s.shoreDist, s.meadowNoise, s.moisture, gx, gy, bNoise);
+        c = rampAt(ramp, 0.6 + grain);
+        // Desde lejos, los bosques oscurecen la ladera
+        if (lod === 2 && s.forestMask > 0.5 && s.h > 2 && s.h < 13 && s.biome !== 2 && s.biome !== 3) c = mix(c, TREE_PALETTES[s.biome === 0 ? 1 : 0].mid, 0.55);
+      }
+      ids[j * (n + 1) + i] = b.vert([gx * TILE, s.y, gy * TILE], [nx / nl, 1 / nl, nz / nl], c, T.GROUND, gx * TILE * 0.5, gy * TILE * 0.5);
+      minY = Math.min(minY, s.y); maxY = Math.max(maxY, s.y);
+    }
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const a = ids[j * (n + 1) + i], bb = ids[j * (n + 1) + i + 1], c = ids[(j + 1) * (n + 1) + i + 1], d = ids[(j + 1) * (n + 1) + i];
+      b.tri(a, bb, c); b.tri(a, c, d);
+    }
+    // Faldones para tapar las rendijas entre niveles de detalle
+    const edge = (list) => {
+      for (let i = 0; i < n; i++) {
+        const pts = [list(i), list(i + 1)].map(([a, c]) => { const s = S[(c + 1) * stride + a + 1]; return [(i0 + a * step) / SUB * TILE, s.y, (j0 + c * step) / SUB * TILE]; });
+        const s = S[(list(i)[1] + 1) * stride + list(i)[0] + 1];
+        if (!s.isWater) b.face([pts[0], pts[1], [pts[1][0], pts[1][1] - 5, pts[1][2]], [pts[0][0], pts[0][1] - 5, pts[0][2]]], [92, 80, 62], T.GROUND);
+      }
+    };
+    edge(i => [i, 0]); edge(i => [i, n]); edge(i => [0, i]); edge(i => [n, i]);
+
+    if (lod < 2) {
+      for (let ty = cy * CH * 2; ty < (cy + 1) * CH * 2; ty++) for (let tx = cx * CH * 2; tx < (cx + 1) * CH * 2; tx++) {
+        const keep = hash2D(tx, ty, 8123);
+        if (keep > (lod === 0 ? 0.62 : 0.34)) continue;
+        const gx = (tx + 0.15 + hash2D(tx, ty, 811) * 0.7) / 2, gy = (ty + 0.15 + hash2D(tx, ty, 812) * 0.7) / 2;
+        const key = tileKey(Math.floor(gx), Math.floor(gy));
+        if (blocked.has(key) || state.roads.has(key)) continue;
+        const s = rawSample(Math.round(gx * SUB), Math.round(gy * SUB));
+        if (s.isWater) continue;
+        const slope = Math.hypot(sampleSlope(gx, gy, 1, 0), sampleSlope(gx, gy, 0, 1));
+        if (slope >= 1.5) continue;
+        const tr = hash2D(tx, ty, WORLD_SEED + 1609), cr = hash2D(tx, ty, WORLD_SEED + 1789);
+        const pal = RR.pickTree(s.biome, s.h, s.shoreDist, s.forestMask, tr, cr, gx, gy, 3);
+        const y = terrainY(gx, gy);
+        if (pal >= 0) {
+          const size = s.h > 11.5 ? 0 : tr > 0.84 ? 2 : 1;
+          treeModel(b, gx * TILE, y, gy * TILE, pal, size, tx * 31 + ty * 17, lod);
+          if (lod === 0) trees.push([gx * TILE, gy * TILE, 0.35]);
+          maxY = Math.max(maxY, y + 10);
+        } else if (lod === 0 && ((s.h >= 13.4 && tr > 0.86) || (s.shoreDist < 1.3 && s.h > 0.6 && tr > 0.9) || ((s.biome === 2 || s.biome === 3) && tr > 0.93) || tr > 0.985)) {
+          const r = 0.4 + hash2D(tx, ty, 91) * (s.h > 11 ? 1.5 : 0.8);
+          b.blob(gx * TILE, y + r * 0.2, gy * TILE, r, r * 0.7, r * 0.9, ROCK_COL(s.biome), T.STONE, tx + ty * 7, 0.35, 1);
+          if (r > 0.7) trees.push([gx * TILE, gy * TILE, r * 0.8]);
+        }
+      }
+    }
+    if (lod < 2) {
+      for (let gy = cy * CH; gy < (cy + 1) * CH; gy++) for (let gx = cx * CH; gx < (cx + 1) * CH; gx++) {
+        const r = state.roads.get(tileKey(gx, gy));
+        if (r) buildRoad(b, r);
+      }
+    }
+    return {
+      cx, cy, lod, sig: chunkSig.get(tileKey(cx, cy)) || 0, mesh: upload(b), trees,
+      center: [(cx + 0.5) * CH * TILE, (minY + maxY) / 2, (cy + 0.5) * CH * TILE],
+      radius: Math.hypot(CH * TILE * 0.71, (maxY - minY) / 2 + 6),
+    };
+  }
+  function sampleSlope(gx, gy, dx, dy) {
+    const a = rawSample(Math.round((gx - dx * 0.5) * SUB), Math.round((gy - dy * 0.5) * SUB));
+    const b = rawSample(Math.round((gx + dx * 0.5) * SUB), Math.round((gy + dy * 0.5) * SUB));
+    return b.h - a.h;
+  }
+
+  function updateChunks(budgetMs) {
+    const pcx = Math.floor(player.x / TILE / CH), pcy = Math.floor(player.z / TILE / CH);
+    const wanted = [];
+    for (let dy = -RADII[2]; dy <= RADII[2]; dy++) for (let dx = -RADII[2]; dx <= RADII[2]; dx++) {
+      const ring = Math.max(Math.abs(dx), Math.abs(dy)), lod = ring <= RADII[0] ? 0 : ring <= RADII[1] ? 1 : 2;
+      const cx = pcx + dx, cy = pcy + dy, key = tileKey(cx, cy), ch = chunks.get(key);
+      if (!ch || ch.lod !== lod || ch.sig !== (chunkSig.get(key) || 0)) wanted.push({ cx, cy, lod, key, d: dx * dx + dy * dy + (ch ? 3 : 0) });
+    }
+    wanted.sort((a, b) => a.d - b.d);
+    const t0 = performance.now();
+    for (const w of wanted) {
+      const fresh = buildChunk(w.cx, w.cy, w.lod);
+      const old = chunks.get(w.key);
+      if (old) dispose(old.mesh);
+      chunks.set(w.key, fresh);
+      if (performance.now() - t0 > budgetMs) break;
+    }
+    for (const [k, ch] of chunks) {
+      if (Math.max(Math.abs(ch.cx - pcx), Math.abs(ch.cy - pcy)) > RADII[2] + 1) { dispose(ch.mesh); chunks.delete(k); }
+    }
+    return wanted.length;
+  }
+
+  // Pasto, flores y guijarros alrededor de los pies
+  const detail = { x: Infinity, z: Infinity, mesh: null };
+  function updateDetail() {
+    if (Math.hypot(player.x - detail.x, player.z - detail.z) < 7) return;
+    detail.x = player.x; detail.z = player.z;
+    const b = new Builder(), R = touch ? 24 : 44, cell = 0.85;
+    const cards = (x, y, z, w, h, c, layer, a, sway) => {
+      for (let k = 0; k < 2; k++) {
+        const dx = Math.cos(a + k * 1.57) * w / 2, dz = Math.sin(a + k * 1.57) * w / 2;
+        b.face([[x - dx, y, z - dz], [x + dx, y, z + dz], [x + dx, y + h, z + dz], [x - dx, y + h, z - dz]], c, layer, { uvs: [[0, 1], [1, 1], [1, 0], [0, 0]], sway: [0, 0, sway, sway] });
+      }
+    };
+    const i0 = Math.floor((player.x - R) / cell), j0 = Math.floor((player.z - R) / cell), n = Math.ceil(2 * R / cell);
+    for (let j = j0; j < j0 + n; j++) for (let i = i0; i < i0 + n; i++) {
+      const x = (i + hash2D(i, j, 201)) * cell, z = (j + hash2D(i, j, 202)) * cell, d = Math.hypot(x - player.x, z - player.z);
+      if (d > R) continue;
+      const gx = x / TILE, gy = z / TILE, key = tileKey(Math.floor(gx), Math.floor(gy));
+      if (state.roads.has(key) || blocked.has(key) || bridgeTiles.has(key)) continue;
+      const s = rawSample(Math.round(gx * SUB), Math.round(gy * SUB));
+      if (s.isWater || s.h > 13 || Math.abs(sampleSlope(gx, gy, 1, 0)) > 1.4) continue;
+      const r = hash2D(i, j, 203), r2 = hash2D(i, j, 204), a = r2 * 6.28, y = terrainY(gx, gy) - 0.04;
+      const fade = 1 - smooth(R * 0.65, R, d);
+      const bn = (smoothNoise(gx * 0.28, gy * 0.28, WORLD_SEED + 401) - 0.5) * 1.3;
+      const ground = rampAt(RR.groundRamp(s.biome, 0, s.h, s.h + bn, s.shoreDist, s.meadowNoise, s.moisture, gx, gy, bn), 0.72 + r2 * 0.24);
+      const sandy = s.biome === 3 || (s.shoreDist < 1 && s.h < 1.6), icy = s.biome === 2 || s.biome === 1;
+      if (r > 0.985) b.blob(x, y + 0.04, z, 0.18, 0.11, 0.15, ROCK_COL(s.biome), T.STONE, i + j * 3, 0.3, 0);
+      else if (r < (sandy ? 0.05 : icy ? 0.14 : 0.72)) cards(x, y, z, 0.65 + r2 * 0.4, (0.24 + r2 * 0.36) * fade, mix(ground, [170, 172, 96], icy ? 0.05 : 0.14), T.TUFT, a, 0.55);
+      else if (!sandy && !icy && r > 0.955 && s.meadowNoise > 0.42) cards(x, y, z, 0.55, (0.34 + r2 * 0.18) * fade, [[230, 120, 90], [244, 232, 196], [240, 190, 80], [176, 140, 214]][Math.floor(r2 * 4)], T.FLOWER, a, 0.4);
+      else if ((s.biome === 0 || s.biome === 5) && r > 0.94) b.blob(x, y + 0.2 * fade, z, 0.48 * fade, 0.36 * fade, 0.48 * fade, TREE_PALETTES[r2 > 0.7 ? 3 : 1].mid, T.LEAF, i * 7 + j, 0.4, 0, 0.12);
+    }
+    dispose(detail.mesh);
+    detail.mesh = upload(b);
+  }
+
+  // ===========================================================================
+  // EDIFICIOS
+  // ===========================================================================
+  const models = new Map();
+
+  function house(b, x, z, w, d, h, o) {
+    const { fac } = o;
+    b.push(x, 0, z, o.yaw || 0);
+    b.box(0, -3, 0, w + 0.3, 3.35, d + 0.3, fac.stoneShade, T.STONE);
+    b.box(0, 0.35, 0, w, h - 0.35, d, o.wall, o.wallLayer ?? T.PLASTER);
+    if (o.timber) {
+      const dark = '#5a3d26';
+      for (const sz of [d / 2 + 0.02, -d / 2 - 0.02]) {
+        for (const xx of [-w / 2 + 0.08, -w / 6, w / 6, w / 2 - 0.08]) b.box(xx, 0.35, sz, 0.16, h - 0.35, 0.08, dark, T.PLANK);
+        for (const yy of [0.35, h * 0.56, h - 0.16]) b.box(0, yy, sz, w, 0.16, 0.1, dark, T.PLANK);
+        for (const s of [-1, 1]) b.face([[s * (w / 2 - 0.1), h * 0.58, sz * 1.02], [s * (w / 2 - 0.3), h * 0.58, sz * 1.02], [s * (w / 6 + 0.05), h - 0.1, sz * 1.02], [s * (w / 6 + 0.25), h - 0.1, sz * 1.02]], dark, T.PLANK);
+      }
+      for (const sx of [w / 2 + 0.02, -w / 2 - 0.02]) for (const yy of [0.35, h * 0.56, h - 0.16]) b.box(sx, yy, 0, 0.1, 0.16, d, dark, T.PLANK);
+    }
+    const roofH = o.roofH ?? d * 0.46;
+    b.gable(0, h, 0, w, d, roofH, o.roof, o.wall, o.wallLayer ?? T.PLASTER, o.roofLayer ?? T.ROOF);
+    if (o.door !== false) b.door(o.doorX || 0, 0.12, d / 2, 1.1, 2.05);
+    const floors = h > 4.4 ? [1.15, 3.35] : [1.15];
+    floors.forEach((y, f) => {
+      for (const s of [-1, 1]) {
+        if (f > 0 || o.door === false || Math.abs(s * w * 0.31 - (o.doorX || 0)) > 1) b.window(s * w * 0.31, y, d / 2, 0.7, 0.9, 0, fac.banner2);
+        b.window(s * w * 0.28, y, -d / 2, 0.65, 0.85, Math.PI);
+        b.window(s * w / 2, y, 0, 0.65, 0.85, s * Math.PI / 2);
+      }
+      if (f > 0) b.window(0, y, d / 2, 0.7, 0.9);
+    });
+    // Jardineras con flores
+    for (const s of [-1, 1]) if (Math.abs(s * w * 0.31 - (o.doorX || 0)) > 1) {
+      b.box(s * w * 0.31, 0.88, d / 2 + 0.18, 0.85, 0.2, 0.26, '#6a4529', T.PLANK);
+      for (let k = -2; k <= 2; k++) b.blob(s * w * 0.31 + k * 0.17, 1.14, d / 2 + 0.2, 0.1, 0.09, 0.1, k % 2 ? fac.banner1 : '#5d7a3c', T.LEAF, k + 5, 0.3, 0);
+    }
+    if (o.chimney !== false && b.status !== 'ruined') {
+      b.box(w * 0.28, h, -d * 0.2, 0.55, roofH + 0.5, 0.55, fac.stoneShade, T.STONE);
+      b.box(w * 0.28, h + roofH + 0.5, -d * 0.2, 0.72, 0.18, 0.72, fac.stoneDark, T.STONE);
+    }
+    b.pop();
+  }
+
+  function tower(b, x, z, r, h, fac, o = {}) {
+    b.cyl(x, -3, z, r * 1.12, r * 1.12, 3.5, fac.stoneShade, T.STONE, 14, { cap: true });
+    b.cyl(x, 0.5, z, r, r * 0.94, h - 0.5, fac.stoneMid, T.STONE, 14, { cap: true });
+    b.cyl(x, h - 0.25, z, r * 1.12, r * 1.14, 0.45, fac.stoneHi, T.STONE, 14, { cap: true });
+    for (let k = 0; k < (o.slits ?? 3); k++) for (let f = 0; f < 2; f++) {
+      const a = f * Math.PI + k * 1.1 + (o.turn || 0);
+      b.window(x + Math.sin(a) * r * 0.96, 1.8 + k * (h - 3) / 3, z + Math.cos(a) * r * 0.96, 0.34, 0.85, a);
+    }
+    if (o.spire && b.status !== 'ruined') {
+      b.cyl(x, h + 0.2, z, r * 1.32, 0, o.spire, o.roof || fac.spireMid, T.ROOF, 14);
+      b.cyl(x, h + o.spire, z, 0.05, 0.05, 0.7, fac.trim, T.PLAIN, 5);
+      if (o.flag) b.flag(x, h + o.spire + 0.3, z, fac);
+    } else {
+      for (let k = 0; k < 10; k++) {
+        const a = k / 10 * Math.PI * 2;
+        b.push(x + Math.sin(a) * r, 0, z + Math.cos(a) * r, a);
+        b.box(0, h + 0.2, 0, r * 0.38, 0.65, 0.35, fac.stoneMid, T.STONE);
+        b.pop();
+      }
+    }
+  }
+
+  function wallRun(b, x0, z0, x1, z1, h, fac, thick = 0.9) {
+    const len = Math.hypot(x1 - x0, z1 - z0), a = Math.atan2(-(z1 - z0), x1 - x0);
+    b.push((x0 + x1) / 2, 0, (z0 + z1) / 2, a);
+    b.box(0, -3, 0, len, 3 + h, thick, fac.stoneMid, T.STONE);
+    b.box(0, h, 0, len, 0.22, thick + 0.25, fac.stoneHi, T.STONE);
+    const n = Math.max(2, Math.floor(len / 1.1));
+    for (let i = 0; i < n; i++) for (const s of [-1, 1]) b.box(-len / 2 + (i + 0.5) * len / n, h + 0.22, s * thick * 0.4, len / n * 0.55, 0.6, 0.24, fac.stoneMid, T.STONE);
+    for (const s of [-1, 1]) b.box(0, h * 0.72, s * (thick / 2 + 0.02), len, 0.2, 0.04, fac.banner1, T.CLOTH);
+    b.pop();
+  }
+
+  function hanging(b, x, y, z, fac, face = 0) {
+    b.push(x, y, z, face);
+    b.box(0, 0, 0.1, 1.2, 0.1, 0.1, '#4a3120', T.PLANK);
+    b.face([[-0.5, -2, 0.12], [0, -2.35, 0.12], [0.5, -2, 0.12], [0.5, 0, 0.12], [-0.5, 0, 0.12]], fac.banner1, T.CLOTH, { sway: [0.12, 0.15, 0.12, 0, 0] });
+    b.face([[0, -1.3, 0.15], [0.24, -0.95, 0.15], [0, -0.6, 0.15], [-0.24, -0.95, 0.15]], fac.trim, T.CLOTH, { sway: [0.07, 0.05, 0.03, 0.05] });
+    b.pop();
+  }
+
+  const barrel = (b, x, z) => { b.cyl(x, 0, z, 0.34, 0.34, 0.9, '#7a532f', T.PLANK, 9, { cap: true }); for (const y of [0.14, 0.7]) b.cyl(x, y, z, 0.36, 0.36, 0.08, '#2f2f33', T.PLAIN, 9); };
+  const crate = (b, x, z, s = 0.7) => { b.box(x, 0, z, s, s, s, '#9a7346', T.PLANK); b.box(x, s * 0.44, z, s * 1.04, 0.08, s * 1.04, '#5c3f26', T.PLANK); };
+  const logs = (b, x, z, len, rows) => {
+    for (let r = 0; r < rows; r++) for (let k = 0; k < rows - r; k++) {
+      const zz = z + (k - (rows - r - 1) / 2) * 0.46, y = 0.22 + r * 0.38;
+      for (let i = 0; i < 7; i++) {
+        const a = i / 7 * Math.PI * 2, a2 = (i + 1) / 7 * Math.PI * 2;
+        const p = (xx, t) => [xx, y + Math.sin(t) * 0.22, zz + Math.cos(t) * 0.22];
+        b.face([p(x - len / 2, a), p(x + len / 2, a), p(x + len / 2, a2), p(x - len / 2, a2)], '#6e4c30', T.BARK);
+        for (const e of [-1, 1]) b.face([[x + e * len / 2, y, zz], p(x + e * len / 2, a), p(x + e * len / 2, a2)], '#d2aa74', T.PLAIN);
+      }
+    }
+  };
+
+  function castle(b, style, fac, emit) {
+    const i = ['bastion', 'alpine', 'neuschwanstein', 'crown', 'fairytale', 'highland'].indexOf(style);
+    const V = [
+      { th: 7.5, tr: 1.5, spire: 3.4, keep: 8, wallH: 4.2 },
+      { th: 9, tr: 1.25, spire: 5.4, keep: 9, wallH: 3.6, gable: true },
+      { th: 11, tr: 1.15, spire: 6, keep: 10.5, wallH: 3.8 },
+      { th: 8.5, tr: 1.4, spire: 4.2, keep: 9, wallH: 4 },
+      { th: 9.5, tr: 1.1, spire: 6.2, keep: 8.5, wallH: 3.4 },
+      { th: 8, tr: 1.6, spire: 0, keep: 11, wallH: 4.8 },
+    ][Math.max(0, i)];
+    const H = 7.2, gate = 1.7;
+    b.box(0, -3, 0, H * 2, 3.04, H * 2, fac.stoneShade, T.COBBLE);
+    wallRun(b, -H, -H, H, -H, V.wallH, fac);
+    wallRun(b, -H, -H, -H, H, V.wallH, fac);
+    wallRun(b, H, -H, H, H, V.wallH, fac);
+    wallRun(b, -H, H, -gate, H, V.wallH, fac);
+    wallRun(b, gate, H, H, H, V.wallH, fac);
+    // Portón con arco, rastrillo levantado y antorchas
+    b.box(0, 3.1, H, gate * 2, V.wallH - 2.5, 1.1, fac.stoneMid, T.STONE);
+    for (let k = -4; k <= 4; k++) b.box(k * 0.36, 2.7, H, 0.08, 0.5, 0.08, '#2c2c30');
+    for (const s of [-1, 1]) {
+      tower(b, s * (gate + 0.7), H, 0.85, V.wallH + 1.8, fac, { spire: V.spire * 0.45, slits: 1 });
+      b.box(s * 1.45, 1.9, H + 0.65, 0.1, 0.5, 0.1, '#4a3120', T.PLANK);
+      emit.push({ kind: 'fire', x: s * 1.45, y: 2.55, z: H + 0.65, s: 0.55 });
+      hanging(b, s * 4.4, V.wallH - 0.2, H + 0.45, fac);
+      tower(b, s * H, H, V.tr, V.th * 0.82, fac, { spire: V.spire * 0.8, flag: s > 0 });
+      tower(b, s * H, -H, V.tr * 1.1, V.th, fac, { spire: V.spire, flag: s < 0, turn: 1.4 });
+    }
+    // Torre del homenaje
+    const kw = 7.6, kd = 5.6, kz = -3.4, kh = V.keep;
+    b.box(0, 0, kz, kw, kh, kd, fac.stoneHi, T.STONE);
+    b.box(0, kh * 0.48, kz, kw + 0.25, 0.25, kd + 0.25, fac.stoneShade, T.STONE);
+    b.door(0, 0.05, kz + kd / 2, 2, 2.9);
+    for (let f = 0; f < Math.floor((kh - 3) / 2.3); f++) for (let k = -1; k <= 1; k++) {
+      b.window(k * 2.3, 3.7 + f * 2.3, kz + kd / 2, 0.75, 1.25);
+      b.window(k * 2.3, 3.7 + f * 2.3, kz - kd / 2, 0.75, 1.25, Math.PI);
+      for (const s of [-1, 1]) b.window(s * kw / 2, 3.7 + f * 2.3, kz + k * 1.7, 0.65, 1.15, s * Math.PI / 2);
+    }
+    hanging(b, 2.7, kh - 0.6, kz + kd / 2, fac);
+    hanging(b, -2.7, kh - 0.6, kz + kd / 2, fac);
+    if (V.spire === 0) {
+      wallRun(b, -kw / 2, kz + kd / 2 - 0.2, kw / 2, kz + kd / 2 - 0.2, kh + 0.2, fac, 0.4);
+      b.flag(0, kh, kz, fac, 2.4, 1.3);
+    } else {
+      b.gable(0, kh, kz, kw, kd, V.gable ? 4.4 : 3.2, fac.roofMid, fac.stoneHi, T.STONE);
+      for (const s of [-1, 1]) tower(b, s * kw / 2, kz + kd / 2, 0.75, kh + 1.8, fac, { spire: V.spire * 0.7, slits: 3 });
+      if (i === 2 || i === 4) tower(b, 0, kz - kd / 2, 1.2, kh + 4.5, fac, { spire: V.spire, flag: true });
+    }
+    // Patio: pozo, barriles y leña
+    b.cyl(-4.3, 0, 2.6, 0.85, 0.85, 0.85, fac.stoneMid, T.STONE, 12);
+    b.cyl(-4.3, 0.6, 2.6, 0.66, 0.66, 0.05, '#27414d', T.PLAIN, 12, { cap: true });
+    for (const s of [-0.85, 0.85]) b.box(-4.3 + s, 0, 2.6, 0.14, 2.1, 0.14, '#5a3d26', T.PLANK);
+    b.gable(-4.3, 2.1, 2.6, 2.1, 1.5, 0.65, fac.roofMid, '#5a3d26', T.PLANK);
+    barrel(b, 4.8, 1.2); barrel(b, 5.55, 1.5); barrel(b, 5.2, 0.5); crate(b, 4.9, 3.1); crate(b, 5.7, 3.4, 0.55);
+    logs(b, -4.6, 5.4, 2.2, 3);
+    const col = [];
+    const seg = (x0, z0, x1, z1) => col.push({ x0, z0, x1, z1 });
+    seg(-H - 1, -H - 1, H + 1, -H + 0.5); seg(-H - 1, -H, -H + 0.5, H + 1); seg(H - 0.5, -H, H + 1, H + 1);
+    seg(-H, H - 0.5, -gate, H + 0.85); seg(gate, H - 0.5, H, H + 0.85);
+    seg(-kw / 2 - 0.3, kz - kd / 2 - 0.3, kw / 2 + 0.3, kz + kd / 2 + 0.2);
+    seg(-5.3, 1.7, -3.3, 3.5);
+    return col;
+  }
+
+  function buildModel(type, facId, styleId, dir, status) {
+    const key = `${type}:${facId}:${styleId}:${dir}:${status}`;
+    let m = models.get(key);
+    if (m) return m;
+    const fac = FACTIONS[facId] || FACTIONS.royal;
+    const b = new Builder(); b.status = status;
+    const emit = [];
+    let boxes = [];
+    const box = (x, z, w, d) => boxes.push({ x0: x - w / 2, z0: z - d / 2, x1: x + w / 2, z1: z + d / 2 });
+    const smoke = (x, y, z) => emit.push({ kind: 'smoke', x, y, z, s: 1 });
+
+    if (type === 'castle') boxes = castle(b, styleId, fac, emit);
+    else if (type === 'house') {
+      const style = (RR.HOUSE_STYLES[dir % RR.HOUSE_STYLES.length] || {}).id || 'peasant';
+      const base = { fac, wall: fac.stoneHi, roof: fac.roofMid };
+      if (style === 'peasant') { house(b, 0, 0, 4.4, 3.6, 2.7, { ...base, wall: '#a9814f', wallLayer: T.PLANK, roof: '#c3a04c', roofLayer: T.STRAW, roofH: 2 }); box(0, 0, 4.7, 3.9); smoke(1.2, 5.4, -0.7); logs(b, 2.85, 0.4, 0.9, 3); }
+      else if (style === 'tudor') { house(b, 0, 0, 4.8, 3.8, 4.8, { ...base, wall: '#e8ddc4', timber: true }); box(0, 0, 5.1, 4.1); smoke(1.35, 7.4, -0.75); barrel(b, -2.8, 1.5); }
+      else if (style === 'stone') { house(b, 0, 0, 4.8, 4, 3.4, { ...base, wall: fac.stoneMid, wallLayer: T.STONE }); box(0, 0, 5.1, 4.3); smoke(1.35, 6, -0.8); crate(b, 2.9, 1.4, 0.6); }
+      else if (style === 'merchant') { house(b, 0, 0, 5.4, 4.2, 5.2, { ...base, roof: fac.spireMid }); house(b, -2.2, 1.2, 2, 2.6, 4.2, { ...base, door: false, chimney: false, yaw: Math.PI / 2 }); box(-0.4, 0, 6.2, 4.6); smoke(1.5, 8.4, -0.85); hanging(b, 1.8, 4.9, 2.1, fac); }
+      else if (style === 'tavern') {
+        house(b, 0, 0, 5.8, 4, 4.8, { ...base, wall: '#ddcfae', timber: true }); box(0, 0, 6.1, 4.3); smoke(1.6, 7.6, -0.8);
+        b.box(2.1, 2.6, 2.45, 0.08, 0.08, 0.9, '#2c2c30'); b.box(2.1, 1.9, 2.8, 0.08, 0.62, 0.7, '#b8873e', T.PLANK);
+        barrel(b, -3.4, 1.2); barrel(b, -3.4, 0.4); b.box(-1.9, 0.5, 2.8, 1.5, 0.1, 0.4, '#8a6238', T.PLANK); for (const s of [-0.6, 0.6]) b.box(-1.9 + s, 0, 2.8, 0.1, 0.5, 0.3, '#5a3d26', T.PLANK);
+        emit.push({ kind: 'lamp', x: -0.9, y: 2.2, z: 2.3, s: 0.3 });
+      } else if (style === 'blacksmith') {
+        house(b, -0.8, 0, 3.8, 3.8, 3.2, { ...base, wall: fac.stoneShade, wallLayer: T.STONE }); box(-0.8, 0, 4.1, 4.1); smoke(0.3, 5.7, -0.75);
+        for (const z of [-1.5, 1.5]) b.box(2.9, 0, z, 0.18, 2.4, 0.18, '#5a3d26', T.PLANK);
+        b.face([[1.1, 3.1, -1.8], [3.2, 2.35, -1.8], [3.2, 2.35, 1.8], [1.1, 3.1, 1.8]], fac.roofDark, T.ROOF);
+        b.box(2.1, 0, -1, 1, 0.9, 0.9, '#6a625c', T.STONE); b.box(2.1, 0.9, -1, 0.6, 0.15, 0.55, '#ff8a30'); emit.push({ kind: 'fire', x: 2.1, y: 1.15, z: -1, s: 0.5 });
+        b.box(2.2, 0, 0.6, 0.35, 0.55, 0.35, '#5a3d26', T.BARK); b.box(2.2, 0.55, 0.6, 0.75, 0.2, 0.3, '#45474e');
+      } else if (style === 'rowhouse') {
+        house(b, -1.5, 0, 2.9, 4, 5, { ...base, chimney: false }); house(b, 1.55, 0.25, 3, 4, 4.2, { ...base, wall: '#e6d2b2', timber: true }); box(0, 0.1, 6.2, 4.6); smoke(2.4, 7, -0.55);
+      } else {
+        tower(b, -0.7, 0, 1.8, 6.4, fac, { spire: 2.8, roof: fac.roofMid });
+        house(b, 2, 0.5, 2.4, 2.8, 2.6, { ...base, chimney: false }); box(0.4, 0.2, 5.8, 3.9);
+        b.window(-0.7, 4.4, 1.7, 0.6, 0.8);
+      }
+    } else if (type === 'farm') {
+      // Surcos de trigo con cerca, casa de campo, almiar y espantapájaros
+      b.box(-1.2, -2.8, 0.2, 7.2, 2.88, 7.2, '#7d5c3c', T.DIRT);
+      for (let r = 0; r < 9; r++) {
+        const z = -3 + r * 0.8;
+        b.box(-1.2, 0.08, z, 6.8, 0.12, 0.42, '#6b4a2e', T.DIRT);
+        for (let k = 0; k < 15; k++) {
+          const x = -4.4 + k * 0.46 + hash2D(k, r, 71) * 0.15, hh = 0.7 + hash2D(k, r, 72) * 0.35;
+          b.face([[x - 0.3, 0.1, z], [x + 0.3, 0.1, z + 0.1], [x + 0.3, 0.1 + hh, z + 0.1], [x - 0.3, 0.1 + hh, z]], r < 5 ? '#dcc06a' : '#c8a152', T.WHEAT, { uvs: [[0, 1], [1, 1], [1, 0], [0, 0]], sway: [0, 0, 0.5, 0.5] });
+        }
+      }
+      for (let k = 0; k <= 6; k++) for (const [x, z] of [[-4.8 + k * 1.2, -3.55], [-4.8 + k * 1.2, 3.95], [-4.8, -3.55 + k * 1.25]]) b.box(x, 0, z, 0.12, 0.85, 0.12, '#7a5534', T.PLANK);
+      for (const y of [0.35, 0.65]) { b.box(-1.2, y, -3.55, 7.2, 0.08, 0.06, '#8a6540', T.PLANK); b.box(-1.2, y, 3.95, 7.2, 0.08, 0.06, '#8a6540', T.PLANK); b.box(-4.8, y, 0.2, 0.06, 0.08, 7.5, '#8a6540', T.PLANK); }
+      house(b, 3.9, -1.2, 3, 3, 2.7, { fac, wall: '#e2d5b8', timber: true, roof: fac.roofMid }); box(3.9, -1.2, 3.3, 3.3); smoke(4.7, 5.3, -1.8);
+      b.cyl(3.9, 0, 2.2, 0.85, 0.7, 0.8, '#d2ad55', T.STRAW, 10); b.cyl(3.9, 0.8, 2.2, 0.7, 0, 0.8, '#dcb95e', T.STRAW, 10);
+      b.cyl(-1.6, 0, 0.6, 0.05, 0.05, 1.7, '#6b492c', T.BARK, 5); b.box(-1.6, 1.25, 0.6, 1.2, 0.07, 0.07, '#6b492c', T.PLANK); b.box(-1.6, 0.85, 0.6, 0.55, 0.65, 0.22, fac.banner2, T.CLOTH); b.blob(-1.6, 1.72, 0.6, 0.2, 0.2, 0.2, '#d9b878', T.STRAW, 3, 0.1); b.cyl(-1.6, 1.86, 0.6, 0.34, 0, 0.3, '#b08a3e', T.STRAW, 8);
+    } else if (type === 'sawmill') {
+      house(b, -1, -0.8, 4.6, 3.4, 3, { fac, wall: '#97704a', wallLayer: T.PLANK, roof: fac.roofDark }); box(-1, -0.8, 4.9, 3.7); smoke(0.3, 5.5, -1.5);
+      logs(b, -0.9, 2.5, 3.2, 3); box(-0.9, 2.5, 3.2, 1.4);
+      b.box(2.8, 0.7, 0.2, 1, 0.18, 2.6, '#8a6238', T.PLANK); for (const z of [-0.8, 1.2]) b.box(2.8, 0, z, 0.8, 0.7, 0.16, '#5a3d26', T.PLANK);
+      for (let k = 0; k < 14; k++) { const a = k / 14 * 6.283, a2 = (k + 0.5) / 14 * 6.283; b.face([[2.8, 1.0, 0.2], [2.8, 1.0 + Math.sin(a) * 0.5, 0.2 + Math.cos(a) * 0.5], [2.8, 1.0 + Math.sin(a2) * 0.62, 0.2 + Math.cos(a2) * 0.62]], '#c6ced4', T.PLAIN); }
+      box(2.8, 0.2, 1, 2.6);
+      for (let k = 0; k < 5; k++) b.box(3.7, k * 0.1, -1.9, 0.9, 0.08, 2, k % 2 ? '#c99b62' : '#b6884f', T.PLANK);
+      b.cyl(2, 0, 2.7, 0.35, 0.3, 0.45, '#7a5434', T.BARK, 9, { cap: true }); b.box(2, 0.45, 2.7, 0.06, 0.55, 0.06, '#6b492c', T.PLANK); b.box(2.1, 0.5, 2.7, 0.28, 0.2, 0.08, '#c6ced4');
+    } else if (type === 'market') {
+      b.box(0, -2.8, 0, 8.4, 2.86, 8.4, '#b3a58a', T.COBBLE);
+      const goods = [['#c8402f', '#d88a2c', '#8aa83c'], ['#d9b45a', '#b8864a', '#e8d7a0'], ['#7a4ea0', '#3f6fa0', '#c0c6cc']];
+      [[-2.3, -1.4, 0.5, fac.stall1], [2.3, -1.4, -0.5, fac.stall2], [0, 2.1, Math.PI, fac.stall3]].forEach(([x, z, a, c], n) => {
+        b.push(x, 0, z, a);
+        for (const sx of [-1.15, 1.15]) for (const sz of [-0.7, 0.7]) b.box(sx, 0, sz, 0.12, sz > 0 ? 2.1 : 2.55, 0.12, '#5a3d26', T.PLANK);
+        b.box(0, 0.75, 0.25, 2.35, 0.14, 1, '#8a6238', T.PLANK); b.box(0, 0, 0.7, 2.25, 0.75, 0.08, '#6e4c2e', T.PLANK);
+        for (let k = 0; k < 6; k++) {
+          const x0 = -1.35 + k * 0.45, c2 = k % 2 ? '#e8dec6' : c;
+          b.face([[x0, 2.12, 1.05], [x0 + 0.45, 2.12, 1.05], [x0 + 0.45, 2.65, -0.8], [x0, 2.65, -0.8]], c2, T.CLOTH);
+          b.face([[x0, 1.88, 1.06], [x0 + 0.45, 1.88, 1.06], [x0 + 0.45, 2.12, 1.05], [x0, 2.12, 1.05]], c2, T.CLOTH, { sway: [0.1, 0.1, 0, 0] });
+        }
+        for (let k = 0; k < 18; k++) b.blob(-0.95 + (k % 9) * 0.24, 0.98 + (k > 8 ? 0.02 : 0), k > 8 ? 0.45 : 0.1, 0.11, 0.1, 0.11, goods[n][k % 3], T.PLAIN, k, 0.1, 0);
+        b.pop();
+        box(x, z, 2.4, 1.6);
+      });
+      crate(b, -3.4, 1.8); crate(b, -3.1, 2.55, 0.55); barrel(b, 3.2, 1.9); barrel(b, 3.5, 1.1);
+    } else if (type === 'barracks') {
+      house(b, -1.1, -0.6, 5.4, 3.8, 3.8, { fac, wall: fac.stoneMid, wallLayer: T.STONE, roof: fac.roofMid }); box(-1.1, -0.6, 5.7, 4.1); smoke(0.4, 6.6, -1.35);
+      tower(b, 3, -0.6, 1.35, 6.6, fac, { spire: 2.8, flag: true }); box(3, -0.6, 2.8, 2.8);
+      hanging(b, -2.9, 3.6, 1.3, fac);
+      b.box(1.6, 0.9, 3, 1.8, 0.08, 0.12, '#5a3d26', T.PLANK); for (const s of [0.75, 2.45]) b.box(s, 0, 3, 0.1, 1, 0.1, '#5a3d26', T.PLANK);
+      for (let k = 0; k < 5; k++) { b.cyl(0.9 + k * 0.35, 0, 3.12, 0.035, 0.035, 2, '#8a6a45', T.BARK, 5); b.cyl(0.9 + k * 0.35, 2, 3.12, 0.07, 0, 0.3, '#d5dde2', T.PLAIN, 5); }
+      b.cyl(-3, 0, 3, 0.07, 0.07, 1.3, '#6b492c', T.BARK, 5); b.cyl(-3, 0.8, 3, 0.22, 0.2, 0.75, '#c9a85a', T.STRAW, 9, { cap: true }); b.box(-3, 1.2, 3, 1, 0.09, 0.09, '#6b492c', T.PLANK); b.blob(-3, 1.8, 3, 0.2, 0.2, 0.2, '#c9a85a', T.STRAW, 2, 0.1);
+    } else if (type === 'watchtower') {
+      tower(b, 0, 0, 1.6, 9, fac, { slits: 3 }); b.door(0, 0.5, 1.56, 0.9, 1.9);
+      for (let k = 0; k < 4; k++) b.box((k % 2 ? 1 : -1) * 0.9, 9.2, (k > 1 ? 1 : -1) * 0.9, 0.16, 2, 0.16, '#5a3d26', T.PLANK);
+      if (status !== 'ruined') b.cyl(0, 11.2, 0, 2, 0, 1.8, fac.roofMid, T.ROOF, 4);
+      b.cyl(0, 9.2, 0, 0.25, 0.45, 0.7, '#3a3a3e', T.PLAIN, 8); emit.push({ kind: 'fire', x: 0, y: 10.1, z: 0, s: 0.9 });
+      b.flag(0, 12.8, 0, fac); box(0, 0, 3.4, 3.4);
+    } else if (type === 'wall') {
+      if (dir === 2) { b.box(0, -3, 0, 3, 9.6, 3, fac.stoneMid, T.STONE); for (const [x0, z0, x1, z1] of [[-1.5, -1.4, 1.5, -1.4], [-1.5, 1.4, 1.5, 1.4], [-1.4, -1.5, -1.4, 1.5], [1.4, -1.5, 1.4, 1.5]]) wallRun(b, x0, z0, x1, z1, 6.6, fac, 0.3); b.window(0, 3.6, 1.5, 0.3, 1); box(0, 0, 3, 3); }
+      else { const along = dir !== 1; wallRun(b, along ? -3 : 0, along ? 0 : -3, along ? 3 : 0, along ? 0 : 3, 4.6, fac, 1.3); box(0, 0, along ? 6 : 1.4, along ? 1.4 : 6); }
+    } else if (type === 'catapult') {
+      b.push(0, 0, 0, dir === 1 ? -Math.PI / 2 : 0);
+      for (const z of [-0.85, 0.85]) {
+        b.box(0, 0.45, z, 3.6, 0.3, 0.25, '#6e4c2e', T.PLANK);
+        for (const x of [-1.35, 1.35]) { b.push(x, 0.55, z * 1.35); for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283, a2 = (k + 1) / 12 * 6.283; b.face([[0, 0, 0], [Math.cos(a) * 0.55, Math.sin(a) * 0.55, 0], [Math.cos(a2) * 0.55, Math.sin(a2) * 0.55, 0]], k % 3 ? '#7d5736' : '#4a3320', T.PLANK); } b.box(0, -0.1, 0, 0.2, 0.2, 0.18, '#2f2f33'); b.pop(); }
+        b.box(0.3, 0.7, z * 0.8, 0.25, 1.9, 0.2, '#5c3f26', T.PLANK);
+      }
+      for (const x of [-1.6, 1.6]) b.box(x, 0.45, 0, 0.3, 0.3, 1.95, '#5c3f26', T.PLANK);
+      b.box(0.3, 2.5, 0, 0.3, 0.25, 1.8, '#875f3b', T.PLANK);
+      b.face([[0.5, 0.75, -0.12], [0.5, 0.75, 0.12], [-2.1, 2.35, 0.12], [-2.1, 2.35, -0.12]], '#8c643f', T.PLANK);
+      b.cyl(-2.15, 2.25, 0, 0.35, 0.45, 0.25, '#3b291a', T.PLANK, 8); b.blob(-2.15, 2.75, 0, 0.35, 0.33, 0.35, '#9c968b', T.STONE, 4, 0.2);
+      for (let k = 0; k < 5; k++) b.blob(1.8 + (k % 3) * 0.45, 0.2, 1.8 + (k > 2 ? 0.4 : 0), 0.28, 0.25, 0.28, '#8f897f', T.STONE, k + 9, 0.25);
+      b.flag(1.7, 0.7, -0.9, fac, 0.9, 0.55);
+      box(0, 0, 3.8, 2.4);
+      b.pop();
+    } else if (type === 'war_camp') {
+      const apex = 3.4, n = 12;
+      for (let k = 0; k < n; k++) {
+        if (k === 3) continue;           // entrada hacia +Z
+        const a = (k - 0.5) / n * 6.283 + 0.01, a2 = (k + 0.5) / n * 6.283;
+        const p = (t, r, y) => [Math.cos(t) * r, y, Math.sin(t) * r];
+        const c = k % 2 ? fac.banner1 : '#e0d6be';
+        b.face([p(a, 2.5, 0), p(a2, 2.5, 0), p(a2, 2.4, 1.5), p(a, 2.4, 1.5)], c, T.CLOTH);
+        b.face([p(a, 2.6, 1.5), p(a2, 2.6, 1.5), [0, apex, 0]], mul(rgb(k % 2 ? fac.banner1 : '#e0d6be'), 0.9), T.CLOTH);
+      }
+      b.flag(0, apex - 0.1, 0, fac, 1.1, 0.6);
+      for (let k = 0; k < 7; k++) { const a = k / 7 * 6.283; b.blob(3.3 + Math.cos(a) * 0.55, 0.1, 2 + Math.sin(a) * 0.55, 0.2, 0.15, 0.2, '#7d776d', T.STONE, k, 0.3, 0); }
+      for (const a of [0, 1.05, 2.1]) { b.push(3.3, 0.12, 2, a); b.box(0, 0, 0, 0.9, 0.14, 0.14, '#4a3423', T.BARK); b.pop(); }
+      emit.push({ kind: 'fire', x: 3.3, y: 0.55, z: 2, s: 0.9 });
+      crate(b, -3.1, 1.2); barrel(b, -3.2, 0.2);
+      boxes = [{ x0: -2.4, z0: -2.4, x1: 2.4, z1: 0.2 }];
+    } else if (type === 'bridge') {
+      // dir = lados abiertos al agua (bits: +X, -X, +Z, -Z), que llevan baranda
+      const stone = mul(rgb(fac.stoneShade), 0.82);
+      b.box(0, -0.35, 0, TILE + 0.05, 0.35, TILE + 0.05, stone, T.COBBLE);
+      for (const x of [-2.2, 2.2]) for (const z of [-2.2, 2.2]) b.box(x, -5.5, z, 0.8, 5.2, 0.8, mul(stone, 0.85), T.STONE);
+      [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dz], i) => {
+        if (!(dir & (1 << i))) return;
+        const x = dx * (TILE / 2 - 0.2), z = dz * (TILE / 2 - 0.2), w = dx ? 0.36 : TILE, d = dz ? 0.36 : TILE;
+        b.box(x, 0, z, w, 0.85, d, fac.stoneMid, T.STONE);
+        b.box(x, 0.85, z, w + 0.12, 0.14, d + 0.12, fac.stoneHi, T.STONE);
+        for (const k of [-2.6, 2.6]) {
+          b.box(x + (dz ? k : 0), 0, z + (dx ? k : 0), 0.46, 1.25, 0.46, fac.stoneMid, T.STONE);
+        }
+      });
+    }
+    if (status === 'ruined') for (let k = 0; k < 28; k++) {
+      const x = (hash2D(k, 1, 311) - 0.5) * 6.5, z = (hash2D(k, 2, 311) - 0.5) * 6.5, r = 0.15 + hash2D(k, 3, 311) * 0.4;
+      b.blob(x, r * 0.4, z, r, r * 0.7, r, k % 3 ? [110, 104, 96] : [60, 48, 40], T.STONE, k, 0.4, 0);
+    }
+    m = { mesh: upload(b), boxes: status === 'ruined' && type !== 'castle' ? [] : boxes, emit: status === 'active' ? emit : [] };
+    models.set(key, m);
+    return m;
+  }
+
+  // Orienta las puertas hacia el camino más cercano
+  function buildingYaw(b) {
+    if (!['house', 'sawmill', 'barracks', 'watchtower', 'war_camp', 'market'].includes(b.type)) return 0;
+    for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1], [0, 2], [2, 0], [-2, 0], [0, -2], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+      if (state.roads.has(tileKey(b.gx + dx, b.gy + dy))) return Math.abs(dx) > Math.abs(dy) ? Math.sign(dx) * Math.PI / 2 : dy < 0 ? Math.PI : 0;
+    }
+    return 0;
+  }
+
+  let placed = [];
+  function placeBuildings() {
+    placed = [];
+    for (const b of state.buildings) {
+      const x = (b.gx + 0.5) * TILE, z = (b.gy + 0.5) * TILE;
+      if (Math.hypot(x - player.x, z - player.z) > (b.type === 'castle' ? 520 : 300)) continue;
+      const style = b.type === 'castle' ? (b.styleId || 'bastion') : '';
+      let dir = b.type === 'castle' ? 0 : (b.dir || 0);
+      if (b.type === 'bridge') {
+        dir = [[1, 0], [-1, 0], [0, 1], [0, -1]].reduce((mask, [dx, dy], i) =>
+          bridgeTiles.has(tileKey(b.gx + dx, b.gy + dy)) || !sampleTerrain(b.gx + dx + 0.5, b.gy + dy + 0.5).isWater ? mask : mask | (1 << i), 0);
+      }
+      const model = buildModel(b.type, b.facId, style, dir, b.status || 'active');
+      const y = b.type === 'bridge' ? BRIDGE_Y : Math.max(0.6, b.h * HM);
+      const yaw = buildingYaw(b);
+      placed.push({ b, model, x, y, z, yaw, c: Math.cos(yaw), s: Math.sin(yaw) });
+    }
+  }
+
+  // ===========================================================================
+  // PERSONAS, SOLDADOS, TRABAJADORES Y CABALLOS — PIXEL-ART 3D ESCULPIDO CON CURVAS
+  // (Tornos elípticos, esferoides, tubos anatómicos, escudo heráldico curvo — CERO MINECRAFT!)
+  // ===========================================================================
+  const part = new Map();
+  function mesh(key, fn) {
+    let m = part.get(key);
+    if (!m) { const b = new Builder(); fn(b); m = upload(b); part.set(key, m); }
+    return m;
+  }
+
+  // Primitivas curvas de revolución / esferoides / tubos sobre Builder WebGL2 (normales hacia afuera)
+  function addLathe(b, x, y0, z, rings, seg, c, layer = T.PLAIN, opt = {}, capTop = true, capBot = true) {
+    const ringPts = rings.map(([rx, rz, y]) => {
+      const arr = [];
+      for (let i = 0; i < seg; i++) {
+        const a = (i / seg) * Math.PI * 2;
+        arr.push([x + Math.cos(a) * rx, y0 + y, z + Math.sin(a) * rz]);
+      }
+      return arr;
+    });
+    for (let r = 0; r < rings.length - 1; r++) {
+      const A = ringPts[r], B = ringPts[r + 1];
+      for (let i = 0; i < seg; i++) {
+        const j = (i + 1) % seg;
+        b.face([A[i], B[i], B[j], A[j]], c, layer, opt);
+      }
+    }
+    if (capTop && rings[rings.length - 1][0] > 0.005) {
+      b.face(ringPts[rings.length - 1].slice().reverse(), c, layer, opt);
+    }
+    if (capBot && rings[0][0] > 0.005) {
+      b.face(ringPts[0].slice(), mul(col(c), 0.78), layer, opt);
+    }
+  }
+
+  function addOval(b, x, y, z, rx, ry, rz, seg, stacks, c, layer = T.PLAIN, opt = {}, yMin = -1, yMax = 1) {
+    const rings = [];
+    for (let s = 0; s <= stacks; s++) {
+      const f = yMin + (yMax - yMin) * (s / stacks);
+      const phi = Math.asin(Math.max(-1, Math.min(1, f)));
+      const cr = Math.cos(phi);
+      rings.push([Math.max(0.004, rx * cr), Math.max(0.004, rz * cr), ry * Math.sin(phi)]);
+    }
+    addLathe(b, x, y, z, rings, seg, c, layer, opt, yMax < 0.99, yMin > -0.99);
+  }
+
+  function addTube(b, p0, p1, r0, r1, seg, c, layer = T.PLAIN, opt = {}) {
+    const dx = p1[0] - p0[0], dy = p1[1] - p0[1], dz = p1[2] - p0[2];
+    const len = Math.hypot(dx, dy, dz) || 1;
+    const ax = [dx / len, dy / len, dz / len];
+    const up = Math.abs(ax[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
+    let u = [ax[1] * up[2] - ax[2] * up[1], ax[2] * up[0] - ax[0] * up[2], ax[0] * up[1] - ax[1] * up[0]];
+    const ul = Math.hypot(...u) || 1; u = u.map(v => v / ul);
+    const v = [ax[1] * u[2] - ax[2] * u[1], ax[2] * u[0] - ax[0] * u[2], ax[0] * u[1] - ax[1] * u[0]];
+    const A = [], B = [];
+    for (let i = 0; i < seg; i++) {
+      const a = (i / seg) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+      const ox = u[0] * ca + v[0] * sa, oy = u[1] * ca + v[1] * sa, oz = u[2] * ca + v[2] * sa;
+      A.push([p0[0] + ox * r0, p0[1] + oy * r0, p0[2] + oz * r0]);
+      B.push([p1[0] + ox * r1, p1[1] + oy * r1, p1[2] + oz * r1]);
+    }
+    for (let i = 0; i < seg; i++) {
+      const j = (i + 1) % seg;
+      b.face([A[i], A[j], B[j], B[i]], c, layer, opt);
+    }
+    if (r1 > 0.005) b.face(B.slice(), c, layer, opt);
+    if (r0 > 0.005) b.face(A.slice().reverse(), mul(col(c), 0.8), layer, opt);
+  }
+
+  function addHeaterShield(b, ox, oy, oz, w, h, mainCol, trimCol) {
+    const outline = [
+      [-w * 0.48,  h * 0.48, 0.00],
+      [ 0,         h * 0.52, 0.04],
+      [ w * 0.48,  h * 0.48, 0.00],
+      [ w * 0.44,  0.02,     0.00],
+      [ w * 0.26, -h * 0.32, 0.01],
+      [ 0,        -h * 0.52, 0.03],
+      [-w * 0.26, -h * 0.32, 0.01],
+      [-w * 0.44,  0.02,     0.00],
+    ];
+    const ang = 1.15, ca = Math.cos(ang), sa = Math.sin(ang);
+    const shPt = (px, py, pz) => [ox + pz * ca - px * sa, oy + py, oz + pz * sa + px * ca];
+    const front = outline.map(([px, py, pz]) => shPt(px, py, pz));
+    const back = outline.map(([px, py, pz]) => shPt(px, py, pz - 0.055));
+    const cF = shPt(0, 0.04, 0.085);
+    const cB = shPt(0, 0.04, -0.04);
+    for (let i = 0; i < front.length; i++) {
+      const j = (i + 1) % front.length;
+      b.face([cF, front[i], front[j]], trimCol, T.PLAIN);
+      b.face([cB, back[j], back[i]], '#574636', T.PLANK);
+      b.face([front[i], back[i], back[j], front[j]], '#9aa6b0', T.PLAIN);
+    }
+    const inner = outline.map(([px, py, pz]) => shPt(px * 0.78, py * 0.80, pz + 0.022));
+    const cI = shPt(0, 0.04, 0.105);
+    for (let i = 0; i < inner.length; i++) {
+      const j = (i + 1) % inner.length;
+      b.face([cI, inner[i], inner[j]], mainCol, T.CLOTH);
+    }
+    const barV = [[-0.038, h * 0.32, 0.118], [0.038, h * 0.32, 0.118], [0.038, -h * 0.28, 0.112], [-0.038, -h * 0.28, 0.112]]
+      .map(([px, py, pz]) => shPt(px, py, pz));
+    const barH = [[-w * 0.27, h * 0.14, 0.116], [w * 0.27, h * 0.14, 0.116], [w * 0.27, h * 0.02, 0.116], [-w * 0.27, h * 0.02, 0.116]]
+      .map(([px, py, pz]) => shPt(px, py, pz));
+    b.face(barV, trimCol, T.PLAIN);
+    b.face(barH, trimCol, T.PLAIN);
+  }
+
+  function addCape(b, yTop, yBot, colMain, colTrim) {
+    const rows = [
+      { y: yTop, w: 0.21, z: -0.13, sw: 0.0 },
+      { y: yTop - (yTop - yBot) * 0.45, w: 0.27, z: -0.22, sw: 0.22 },
+      { y: yBot, w: 0.34, z: -0.32, sw: 0.48 },
+    ];
+    const rings = rows.map(r => {
+      const arr = [];
+      for (let k = -2; k <= 2; k++) {
+        const u = k / 2, arch = (1 - u * u) * 0.06;
+        arr.push([u * r.w, r.y, r.z - arch]);
+      }
+      return arr;
+    });
+    for (let r = 0; r < rings.length - 1; r++) {
+      const sw0 = rows[r].sw, sw1 = rows[r + 1].sw;
+      for (let k = 0; k < 4; k++) {
+        b.face([rings[r][k], rings[r][k + 1], rings[r + 1][k + 1], rings[r + 1][k]], colMain, T.CLOTH, { sway: [sw0, sw0, sw1, sw1] });
+      }
+    }
+    const b0 = rings[2], b1 = b0.map(p => [p[0], p[1] - 0.06, p[2] - 0.015]);
+    for (let k = 0; k < 4; k++) {
+      b.face([b0[k], b0[k + 1], b1[k + 1], b1[k]], colTrim, T.CLOTH, { sway: [0.46, 0.46, 0.52, 0.52] });
+    }
+  }
+
+  const SKIN_TONES = ['#eabfa0', '#dfb088', '#d29e74', '#edd0b0'];
+  const HAIR_TONES = ['#4a3220', '#2b2019', '#7d4d2a', '#b88c4a', '#635c56'];
+
+  function personMeshes(role, facId, variant = 0) {
+    const fac = FACTIONS[facId] || FACTIONS.royal;
+    const vIdx = Math.abs(variant | 0) % 4;
+    const skin = SKIN_TONES[vIdx];
+    const skinShade = mul(rgb(skin), 0.87);
+    const hair = role === 'sawmill' ? '#5c381f' : role === 'market' ? '#3a281d' : HAIR_TONES[(vIdx + (role.charCodeAt(0) % 5)) % HAIR_TONES.length];
+
+    const palettes = {
+      idle:     { tunic: '#d4cab4', vest: '#705136', trim: '#a6875c', pants: '#544a40', boot: '#3a291c', sleeve: '#ddd4bf', armor: false },
+      farm:     { tunic: '#e3d9c0', vest: '#58733d', trim: '#8aa35e', pants: '#5e503d', boot: '#402e1f', sleeve: '#eae1ca', armor: false },
+      sawmill:  { tunic: '#cbbba0', vest: '#7f4f2d', trim: '#54351e', pants: '#453b33', boot: '#2e2117', sleeve: '#d6c8ad', armor: false },
+      market:   { tunic: '#993b34', vest: '#cfa03c', trim: '#f2d67e', pants: '#3b3230', boot: '#2b1e18', sleeve: '#ad463e', armor: false },
+      infantry: { tunic: fac.surcoat, vest: '#97a3ad', trim: fac.trim, pants: '#545e66', boot: '#363b40', sleeve: '#a4b0b8', armor: true },
+      cavalry:  { tunic: fac.surcoat, vest: '#bac6cf', trim: fac.trim, pants: '#4f5961', boot: '#2e3338', sleeve: '#b4c1ca', armor: true },
+      archers:  { tunic: '#4c633d', vest: '#66472c', trim: fac.banner1, pants: '#403b31', boot: '#302419', sleeve: '#5a7348', armor: false },
+      spy:      { tunic: '#1f2830', vest: '#2c3640', trim: '#8a2d2b', pants: '#171d23', boot: '#121519', sleeve: '#242e38', armor: false },
+      fleeing:  { tunic: '#9e3e36', vest: '#4f3b30', trim: '#dba04b', pants: '#3d3630', boot: '#292019', sleeve: '#ab483f', armor: false },
+    };
+    const pal = palettes[role] || palettes.idle;
+    const isArmored = pal.armor;
+    const keyBase = `${role}:${facId}:${isArmored || role === 'spy' ? 0 : vIdx}`;
+
+    return {
+      body: mesh(`v3:body:${keyBase}`, b => {
+        // === 1. TORSO ESCULPIDO CON CINTURA, PECHO CURVO Y FALDÓN ACAMPANADO ===
+        addLathe(b, 0, 0.56, 0, [
+          [0.275, 0.195, 0.00], // bajo del faldón acampanado
+          [0.23,  0.16,  0.16], // cadera
+          [0.195, 0.14,  0.29], // cintura estrecha
+          [0.245, 0.168, 0.52], // pecho anatómico
+          [0.22,  0.15,  0.71], // hombro con caída natural
+          [0.13,  0.105, 0.79], // cuello de túnica
+        ], 10, pal.tunic, T.CLOTH);
+
+        // Cinturón redondeado alrededor de la cintura + hebilla ovalada dorada
+        addLathe(b, 0, 0.80, 0, [
+          [0.222, 0.165, 0.00],
+          [0.230, 0.172, 0.045],
+          [0.222, 0.165, 0.09],
+        ], 10, '#3a2719', T.PLANK, {}, false, false);
+        addOval(b, 0, 0.845, 0.176, 0.052, 0.046, 0.024, 8, 4, '#e6c25a', T.PLAIN);
+
+        // Capas de armadura / ropa por rol (todas con curvas!)
+        if (isArmored) {
+          addLathe(b, 0, 0.90, 0, [
+            [0.215, 0.158, 0.00],
+            [0.27,  0.198, 0.22],
+            [0.248, 0.18,  0.41],
+            [0.155, 0.125, 0.47],
+          ], 10, pal.vest, T.PLAIN);
+          // Escapulario heráldico frontal con cruz dorada
+          b.face([[-0.095, 1.32, 0.188], [-0.105, 0.96, 0.212], [0.105, 0.96, 0.212], [0.095, 1.32, 0.188]], fac.surcoat, T.CLOTH);
+          b.face([[-0.105, 0.96, 0.212], [-0.112, 0.62, 0.200], [0.112, 0.62, 0.200], [0.105, 0.96, 0.212]], fac.surcoat, T.CLOTH);
+          b.face([[-0.024, 1.27, 0.222], [-0.024, 0.96, 0.224], [0.024, 0.96, 0.224], [0.024, 1.27, 0.222]], fac.trim, T.PLAIN);
+          b.face([[-0.078, 1.18, 0.222], [-0.078, 1.12, 0.222], [0.078, 1.12, 0.222], [0.078, 1.18, 0.222]], fac.trim, T.PLAIN);
+          // Hombreras metálicas redondeadas (domos) con ribete dorado
+          for (const s of [-1, 1]) {
+            addOval(b, s * 0.285, 1.27, 0, 0.135, 0.112, 0.142, 8, 5, '#c2cdd6', T.PLAIN, {}, -0.35, 1.0);
+            addLathe(b, s * 0.285, 1.22, 0, [[0.142, 0.150, 0], [0.138, 0.146, 0.035]], 8, fac.trim, T.PLAIN, {}, false, false);
+          }
+        } else if (role === 'farm') {
+          addLathe(b, 0, 0.88, 0.015, [[0.21, 0.155, 0], [0.258, 0.184, 0.24], [0.215, 0.155, 0.42]], 10, pal.vest, T.CLOTH);
+          addLathe(b, 0, 1.29, 0.01, [[0.18, 0.15, 0], [0.135, 0.115, 0.085]], 10, '#bd4a3e', T.CLOTH);
+          addOval(b, 0, 1.06, -0.22, 0.17, 0.20, 0.12, 8, 5, '#a88952', T.STRAW);
+          addOval(b, 0, 1.24, -0.21, 0.11, 0.07, 0.09, 8, 4, '#e6ca6a', T.STRAW);
+        } else if (role === 'sawmill') {
+          addLathe(b, 0, 0.88, 0, [[0.218, 0.158, 0], [0.265, 0.185, 0.25], [0.232, 0.165, 0.43]], 10, pal.vest, T.PLANK);
+          addTube(b, [-0.22, 1.02, -0.22], [0.22, 1.02, -0.22], 0.075, 0.075, 8, '#6b472b', T.BARK);
+          addTube(b, [-0.19, 1.15, -0.21], [0.19, 1.15, -0.21], 0.065, 0.065, 8, '#7a5232', T.BARK);
+        } else if (role === 'market') {
+          addLathe(b, 0, 0.88, 0.01, [[0.218, 0.165, 0], [0.265, 0.19, 0.24], [0.238, 0.172, 0.43]], 10, pal.vest, T.CLOTH);
+          addLathe(b, 0, 1.28, 0.01, [[0.22, 0.17, 0], [0.17, 0.135, 0.09]], 10, pal.trim, T.CLOTH);
+          addOval(b, 0.24, 0.77, 0.11, 0.085, 0.095, 0.075, 8, 5, '#deb149', T.CLOTH);
+        } else if (role === 'archers') {
+          addLathe(b, 0, 0.88, 0, [[0.215, 0.158, 0], [0.258, 0.182, 0.25], [0.228, 0.162, 0.43]], 10, pal.vest, T.PLANK);
+          addLathe(b, 0, 1.27, 0, [[0.21, 0.16, 0], [0.16, 0.125, 0.075]], 10, fac.banner1, T.CLOTH);
+          addTube(b, [0.04, 0.90, -0.21], [0.16, 1.38, -0.23], 0.065, 0.075, 8, '#5c3b22', T.PLANK);
+          for (let k = -1; k <= 1; k++) {
+            addTube(b, [0.13 + k * 0.03, 1.36, -0.22], [0.18 + k * 0.04, 1.56, -0.24], 0.013, 0.013, 5, '#dfd0ab', T.PLANK);
+            addOval(b, 0.18 + k * 0.04, 1.56, -0.24, 0.028, 0.042, 0.02, 5, 3, k === 0 ? fac.banner1 : '#f2ede1', T.CLOTH);
+          }
+        } else if (role === 'spy') {
+          addLathe(b, 0, 0.86, 0, [[0.218, 0.16, 0], [0.262, 0.185, 0.26], [0.232, 0.168, 0.44]], 10, pal.vest, T.CLOTH);
+          addLathe(b, 0, 1.27, 0, [[0.205, 0.17, 0], [0.185, 0.16, 0.12]], 10, '#182028', T.CLOTH);
+          addLathe(b, 0, 1.37, 0, [[0.19, 0.165, 0], [0.185, 0.16, 0.03]], 10, '#8a2d2b', T.CLOTH, {}, false, false);
+        } else if (role === 'fleeing') {
+          addLathe(b, 0, 0.88, 0, [[0.215, 0.155, 0], [0.255, 0.178, 0.24], [0.228, 0.162, 0.43]], 10, pal.vest, T.CLOTH);
+          addOval(b, 0, 1.06, -0.22, 0.16, 0.19, 0.11, 8, 5, '#7a593a', T.CLOTH);
+        } else {
+          addLathe(b, 0, 0.88, 0, [[0.215, 0.155, 0], [0.255, 0.18, 0.24], [0.228, 0.162, 0.43]], 10, pal.vest, T.CLOTH);
+          addOval(b, 0.22, 0.78, 0.09, 0.065, 0.08, 0.055, 8, 4, '#593d26', T.PLANK);
+        }
+
+        // Capa fluida curva ondeante con el viento
+        if (role === 'infantry' || role === 'cavalry' || role === 'spy' || role === 'market') {
+          const capeC = role === 'spy' ? '#171e25' : role === 'market' ? '#7a2b27' : fac.banner2;
+          const capeTrim = role === 'spy' ? '#522528' : fac.trim;
+          addCape(b, 1.33, (role === 'spy' || role === 'cavalry') ? 0.42 : 0.60, capeC, capeTrim);
+        }
+
+        // === 2. CUELLO Y CABEZA OVALADA ESCULPIDA (CERO CUBO MINECRAFT!) ===
+        addLathe(b, 0, 1.33, 0, [[0.09, 0.085, 0], [0.08, 0.078, 0.13]], 8, skinShade, T.PLAIN);
+        addOval(b, 0, 1.62, 0, 0.185, 0.205, 0.185, 10, 6, skin, T.PLAIN);
+        for (const s of [-1, 1]) addOval(b, s * 0.182, 1.61, -0.01, 0.032, 0.052, 0.038, 6, 4, skinShade, T.PLAIN);
+        addOval(b, 0, 1.59, 0.182, 0.028, 0.036, 0.032, 6, 4, skinShade, T.PLAIN);
+        for (const s of [-1, 1]) {
+          addOval(b, s * 0.074, 1.64, 0.168, 0.034, 0.026, 0.016, 6, 4, '#f7f4ec', T.PLAIN);
+          addOval(b, s * 0.070, 1.64, 0.178, 0.019, 0.021, 0.014, 6, 3, '#1e1916', T.PLAIN);
+          addTube(b, [s * 0.038, 1.685, 0.168], [s * 0.112, 1.678, 0.155], 0.013, 0.011, 5, hair, T.PLAIN);
+        }
+        if (role === 'spy') {
+          addLathe(b, 0, 1.44, 0.01, [[0.165, 0.165, 0], [0.195, 0.195, 0.09], [0.198, 0.198, 0.16]], 10, '#1a222a', T.CLOTH, {}, false, true);
+        } else if (role === 'sawmill' || (role === 'idle' && vIdx === 2)) {
+          addOval(b, 0, 1.49, 0.07, 0.165, 0.11, 0.135, 10, 5, hair, T.CLOTH);
+          addTube(b, [-0.085, 1.545, 0.168], [0.085, 1.545, 0.168], 0.022, 0.022, 6, hair, T.CLOTH);
+        } else {
+          addTube(b, [-0.045, 1.525, 0.166], [0.045, 1.525, 0.166], 0.011, 0.011, 5, '#a66b54', T.PLAIN);
+        }
+
+        // === 3. CASCOS, SOMBREROS Y CAPUCHAS CURVOS ESCULPIDOS ===
+        if (role === 'infantry') {
+          addOval(b, 0, 1.68, 0, 0.212, 0.195, 0.215, 10, 5, '#bcc7d0', T.PLAIN, {}, 0.05, 1.0);
+          addLathe(b, 0, 1.66, 0, [[0.22, 0.22, 0], [0.218, 0.218, 0.045]], 10, fac.trim, T.PLAIN, {}, false, false);
+          addTube(b, [0, 1.70, 0.21], [0, 1.56, 0.205], 0.024, 0.018, 6, '#ced8e0', T.PLAIN);
+          addLathe(b, 0, 1.48, -0.04, [[0.215, 0.18, 0], [0.205, 0.19, 0.20]], 8, '#8d98a2', T.PLAIN, {}, false, false);
+          for (let k = -2; k <= 2; k++) {
+            const ang = k * 0.35;
+            addOval(b, 0, 1.88 + Math.cos(ang) * 0.04, Math.sin(ang) * 0.14 - 0.02, 0.038, 0.065, 0.055, 6, 4, fac.banner1, T.CLOTH);
+          }
+        } else if (role === 'cavalry') {
+          addLathe(b, 0, 1.45, 0, [
+            [0.20, 0.21, 0.00],
+            [0.215, 0.225, 0.16],
+            [0.21, 0.215, 0.32],
+            [0.14, 0.14, 0.41],
+            [0.04, 0.04, 0.45],
+          ], 10, '#c4cfd8', T.PLAIN);
+          addTube(b, [-0.14, 1.63, 0.205], [0.14, 1.63, 0.205], 0.022, 0.022, 6, '#1c2126', T.PLAIN);
+          addTube(b, [0, 1.49, 0.222], [0, 1.80, 0.212], 0.020, 0.020, 6, fac.trim, T.PLAIN);
+          addTube(b, [-0.15, 1.67, 0.212], [0.15, 1.67, 0.212], 0.018, 0.018, 6, fac.trim, T.PLAIN);
+          addTube(b, [0, 1.88, -0.02], [0, 1.96, -0.22], 0.055, 0.045, 7, fac.banner1, T.CLOTH);
+          addTube(b, [0, 1.96, -0.22], [0, 1.72, -0.44], 0.045, 0.022, 7, fac.banner1, T.CLOTH, { fx: 0.35 });
+        } else if (role === 'farm') {
+          addLathe(b, 0, 1.71, 0, [
+            [0.20, 0.20,  0.03],
+            [0.36, 0.36,  0.00],
+            [0.44, 0.44, -0.04],
+            [0.44, 0.44, -0.02],
+            [0.34, 0.34,  0.03],
+            [0.20, 0.20,  0.06],
+            [0.19, 0.19,  0.15],
+            [0.13, 0.13,  0.23],
+            [0.02, 0.02,  0.26],
+          ], 12, '#e3c668', T.STRAW, {}, true, false);
+          addLathe(b, 0, 1.765, 0, [[0.206, 0.206, 0], [0.202, 0.202, 0.045]], 12, '#6e4929', T.CLOTH, {}, false, false);
+        } else if (role === 'sawmill') {
+          addOval(b, 0, 1.72, -0.01, 0.21, 0.16, 0.21, 10, 5, '#823930', T.CLOTH, {}, -0.05, 1.0);
+          addLathe(b, 0, 1.68, 0, [[0.222, 0.222, 0], [0.218, 0.218, 0.06]], 10, '#5e2720', T.CLOTH, {}, false, false);
+          addOval(b, 0, 1.84, -0.14, 0.075, 0.075, 0.085, 7, 4, '#96453b', T.CLOTH);
+        } else if (role === 'market') {
+          addLathe(b, 0, 1.72, 0, [
+            [0.20, 0.20, 0.00],
+            [0.30, 0.29, 0.07],
+            [0.28, 0.27, 0.14],
+            [0.14, 0.14, 0.19],
+          ], 12, '#8c312c', T.CLOTH);
+          addLathe(b, 0, 1.71, 0, [[0.208, 0.208, 0], [0.206, 0.206, 0.035]], 12, '#e8c45d', T.PLAIN, {}, false, false);
+          addTube(b, [0.22, 1.79, 0.03], [0.29, 2.04, -0.06], 0.022, 0.032, 6, '#f7f2e4', T.CLOTH);
+        } else if (role === 'archers' || role === 'spy') {
+          const hc = role === 'spy' ? '#192129' : '#3d5430';
+          addOval(b, 0, 1.67, -0.015, 0.216, 0.218, 0.225, 10, 5, hc, T.CLOTH, {}, 0.05, 1.0);
+          addLathe(b, 0, 1.47, -0.05, [[0.225, 0.185, 0], [0.22, 0.21, 0.22]], 10, hc, T.CLOTH, {}, false, false);
+          addTube(b, [0, 1.76, -0.14], [0, 1.64, -0.36], 0.125, 0.032, 8, mul(rgb(hc), 0.85), T.CLOTH);
+        } else if (role === 'fleeing') {
+          addOval(b, 0, 1.69, -0.02, 0.202, 0.165, 0.205, 10, 5, hair, T.CLOTH, {}, 0.05, 1.0);
+          addLathe(b, 0, 1.68, 0, [[0.208, 0.208, 0], [0.208, 0.208, 0.06]], 10, '#c7362e', T.CLOTH, {}, false, false);
+          addTube(b, [0, 1.69, -0.20], [-0.06, 1.56, -0.28], 0.028, 0.016, 5, '#c7362e', T.CLOTH);
+          addTube(b, [0, 1.69, -0.20], [0.06, 1.58, -0.27], 0.028, 0.016, 5, '#c7362e', T.CLOTH);
+        } else {
+          addOval(b, 0, 1.68, -0.025, 0.204, 0.180, 0.206, 10, 5, hair, T.CLOTH, {}, 0.02, 1.0);
+          addOval(b, -0.075, 1.745, 0.155, 0.095, 0.052, 0.058, 7, 4, hair, T.CLOTH);
+        }
+      }),
+
+      // Pierna cilíndrica ahusada con rodillera y bota curva (pivote cadera y = 0.74)
+      leg: mesh(`v3:leg:${role}:${facId}`, b => {
+        addLathe(b, 0, -0.44, 0, [[0.078, 0.082, 0], [0.095, 0.098, 0.44]], 8, pal.pants, T.CLOTH);
+        if (isArmored) {
+          addOval(b, 0, -0.40, 0.03, 0.088, 0.068, 0.078, 7, 4, '#bac6cf', T.PLAIN);
+          addLathe(b, 0, -0.68, 0, [[0.076, 0.082, 0], [0.088, 0.092, 0.26]], 8, '#95a1ab', T.PLAIN);
+        } else {
+          addLathe(b, 0, -0.68, 0, [[0.076, 0.082, 0], [0.090, 0.094, 0.25]], 8, pal.boot, T.PLANK);
+          addLathe(b, 0, -0.46, 0, [[0.096, 0.100, 0], [0.096, 0.100, 0.04]], 8, mul(rgb(pal.boot), 1.25), T.PLANK, {}, false, false);
+        }
+        addOval(b, 0, -0.71, 0.055, 0.082, 0.062, 0.135, 8, 4, pal.boot, T.PLANK);
+      }),
+
+      // Brazo DERECHO anatómico (-X) con hombro redondo, codo flexionado y arma/herramienta curva!
+      armR: mesh(`v3:armR:${keyBase}`, b => {
+        const elbow = [-0.035, -0.26, -0.01], wrist = [-0.015, -0.49, 0.075];
+        if (!isArmored) addOval(b, 0, -0.01, 0, 0.092, 0.092, 0.092, 8, 4, pal.sleeve, T.CLOTH);
+        addTube(b, [0, -0.01, 0], elbow, 0.082, 0.070, 8, pal.sleeve, T.CLOTH);
+        addOval(b, elbow[0], elbow[1], elbow[2], 0.070, 0.068, 0.070, 7, 4, pal.sleeve, T.CLOTH);
+        const cuffCol = isArmored ? '#b2bec7' : (role === 'sawmill' || role === 'spy' ? '#3c2b1e' : pal.sleeve);
+        addTube(b, elbow, wrist, 0.068, 0.056, 8, cuffCol, isArmored ? T.PLAIN : T.CLOTH);
+        addOval(b, wrist[0], wrist[1] - 0.035, wrist[2] + 0.015, 0.062, 0.060, 0.066, 7, 4, isArmored ? '#9aa7b0' : skin, T.PLAIN);
+
+        if (role === 'infantry') {
+          addTube(b, [-0.02, -1.08, 0.10], [-0.02, 1.18, 0.10], 0.028, 0.026, 7, '#7a5634', T.BARK);
+          addOval(b, -0.02, 1.15, 0.10, 0.055, 0.045, 0.055, 6, 4, fac.banner1, T.CLOTH);
+          addLathe(b, -0.02, 1.18, 0.10, [[0.02, 0.02, 0], [0.055, 0.022, 0.10], [0.004, 0.004, 0.42]], 6, '#e2eaf0', T.PLAIN);
+        } else if (role === 'cavalry') {
+          addTube(b, [-0.02, -0.82, 0.12], [-0.02, 1.65, 0.12], 0.038, 0.022, 8, '#785432', T.BARK);
+          addLathe(b, -0.02, -0.42, 0.12, [[0.09, 0.09, 0], [0.042, 0.042, 0.18]], 8, fac.trim, T.PLAIN);
+          addLathe(b, -0.02, 1.65, 0.12, [[0.032, 0.02, 0], [0.004, 0.004, 0.36]], 6, '#edf3f7', T.PLAIN);
+          b.face([[-0.02, 1.32, 0.12], [-0.02, 1.62, 0.12], [-0.02, 1.47, -0.46]], fac.banner1, T.CLOTH, { sway: [0, 0, 0.5] });
+          b.face([[-0.03, 1.62, 0.12], [-0.03, 1.32, 0.12], [-0.03, 1.47, -0.46]], fac.trim, T.CLOTH, { sway: [0, 0, 0.5] });
+        } else if (role === 'farm') {
+          addTube(b, [-0.02, -0.94, 0.08], [-0.02, 0.72, 0.08], 0.025, 0.024, 6, '#825d38', T.BARK);
+          addTube(b, [-0.02, 0.68, 0.08], [-0.02, 0.62, 0.34], 0.045, 0.022, 6, '#96a0a8', T.PLAIN);
+        } else if (role === 'sawmill') {
+          addTube(b, [-0.02, -0.68, 0.08], [-0.02, 0.36, 0.08], 0.028, 0.026, 6, '#7a5430', T.BARK);
+          b.face([[-0.02, 0.14, 0.10], [-0.02, 0.32, 0.10], [-0.02, 0.38, 0.32], [-0.02, 0.22, 0.36], [-0.02, 0.06, 0.30]], '#d2dce3', T.PLAIN);
+          b.face([[-0.04, 0.32, 0.10], [-0.04, 0.14, 0.10], [-0.04, 0.06, 0.30], [-0.04, 0.22, 0.36], [-0.04, 0.38, 0.32]], '#bcc7cf', T.PLAIN);
+        } else if (role === 'market') {
+          addTube(b, [0, -0.56, 0.12], [0, -0.66, 0.12], 0.015, 0.015, 5, '#b88f38', T.PLAIN);
+          addLathe(b, 0, -0.84, 0.12, [[0.095, 0.095, 0], [0.085, 0.085, 0.035]], 8, '#594228', T.PLANK);
+          addLathe(b, 0, -0.805, 0.12, [[0.078, 0.078, 0], [0.082, 0.082, 0.065], [0.078, 0.078, 0.13]], 8, '#ffde6b', T.GLASS, { fx: -1 }, false, false);
+          addLathe(b, 0, -0.675, 0.12, [[0.105, 0.105, 0], [0.095, 0.095, 0.025], [0.02, 0.02, 0.075]], 8, '#594228', T.PLANK);
+        } else if (role === 'spy') {
+          addTube(b, [0, -0.54, 0.05], [0, -0.54, 0.20], 0.022, 0.022, 6, '#362b24', T.PLANK);
+          addTube(b, [0, -0.54, 0.20], [0, -0.52, 0.50], 0.026, 0.005, 6, '#d6e0e8', T.PLAIN);
+        } else if (role === 'fleeing') {
+          addTube(b, [0, -0.58, 0.09], [0, -0.02, 0.09], 0.026, 0.038, 7, '#5c3c22', T.BARK);
+          addOval(b, 0, 0.09, 0.09, 0.075, 0.12, 0.075, 7, 4, '#ff8e2b', T.PLAIN, { fx: -1 });
+          addOval(b, 0, 0.15, 0.09, 0.045, 0.08, 0.045, 6, 3, '#fff27a', T.PLAIN, { fx: -1 });
+        }
+      }),
+
+      // Brazo IZQUIERDO anatómico (+X) con escudo heráldico curvo o arco largo curvo de 6 tramos!
+      armL: mesh(`v3:armL:${keyBase}`, b => {
+        const elbow = [0.035, -0.26, -0.01], wrist = [0.015, -0.49, 0.075];
+        if (!isArmored) addOval(b, 0, -0.01, 0, 0.092, 0.092, 0.092, 8, 4, pal.sleeve, T.CLOTH);
+        addTube(b, [0, -0.01, 0], elbow, 0.082, 0.070, 8, pal.sleeve, T.CLOTH);
+        addOval(b, elbow[0], elbow[1], elbow[2], 0.070, 0.068, 0.070, 7, 4, pal.sleeve, T.CLOTH);
+        const cuffCol = isArmored ? '#b2bec7' : (role === 'archers' || role === 'sawmill' || role === 'spy' ? '#3c2b1e' : pal.sleeve);
+        addTube(b, elbow, wrist, 0.068, 0.056, 8, cuffCol, isArmored ? T.PLAIN : T.CLOTH);
+        addOval(b, wrist[0], wrist[1] - 0.035, wrist[2] + 0.015, 0.062, 0.060, 0.066, 7, 4, isArmored ? '#9aa7b0' : skin, T.PLAIN);
+
+        if (role === 'infantry' || role === 'cavalry') {
+          addHeaterShield(b, 0.11, -0.44, 0.14, 0.46, 0.64, fac.banner1, fac.trim);
+        } else if (role === 'archers') {
+          const bowPts = [];
+          for (let k = -3; k <= 3; k++) {
+            const u = k / 3;
+            bowPts.push([0.02, -0.52 + u * 0.68, 0.30 - u * u * 0.22]);
+          }
+          for (let i = 0; i < bowPts.length - 1; i++) addTube(b, bowPts[i], bowPts[i + 1], 0.022, 0.020, 6, '#966435', T.PLANK);
+          addTube(b, bowPts[0], bowPts[bowPts.length - 1], 0.008, 0.008, 4, '#ebe3ce', T.PLAIN);
+          addTube(b, [0.04, -0.52, 0.08], [0.04, -0.52, 0.60], 0.013, 0.013, 5, '#e0cca0', T.PLANK);
+        }
+      }),
+      role,
+    };
+  }
+
+  // Matriz de modelo: traslación + giro en Y + (opcional) balanceo en X sobre un pivote
+  const M = new Float32Array(16);
+  function modelMatrix(x, y, z, yaw, px = 0, py = 0, pz = 0, swing = 0) {
+    const c = Math.cos(yaw), s = Math.sin(yaw), cx = Math.cos(swing), sx = Math.sin(swing);
+    M[0] = c; M[1] = 0; M[2] = -s; M[3] = 0;
+    M[4] = s * sx; M[5] = cx; M[6] = c * sx; M[7] = 0;
+    M[8] = s * cx; M[9] = -sx; M[10] = c * cx; M[11] = 0;
+    M[12] = x + px * c + pz * s; M[13] = y + py; M[14] = z - px * s + pz * c; M[15] = 1;
+    return M;
+  }
+  function draw(m, matrix) {
+    if (!m) return;
+    gl.uniformMatrix4fv(progs.main.u.uModel, false, matrix);
+    gl.bindVertexArray(m.vao);
+    gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_INT, 0);
+  }
+
+  function drawPerson(role, facId, x, y, z, yaw, phase, moving, variant = 0) {
+    const p = personMeshes(role, facId, variant), sw = moving ? Math.sin(phase) * 0.50 : 0;
+    const by = y + (moving ? Math.abs(Math.cos(phase)) * 0.045 : 0);
+    draw(p.body, modelMatrix(x, by, z, yaw));
+    // Piernas cilíndricas articuladas (cadera en y = 0.74)
+    for (const s of [-1, 1]) {
+      draw(p.leg, modelMatrix(x, by, z, yaw, s * 0.115, 0.74, 0, s * sw));
+    }
+    // Brazos anatómicos con postura natural según arma/herramienta
+    const holdR = (role !== 'idle' && role !== 'archers') ? -0.34 : 0;
+    const holdL = (role === 'infantry' || role === 'cavalry') ? -0.34 : role === 'archers' ? -0.52 : 0;
+    const armSwR = holdR ? sw * 0.20 : sw * 0.62;
+    const armSwL = holdL ? -sw * 0.18 : -sw * 0.62;
+    draw(p.armR, modelMatrix(x, by, z, yaw, -0.275, 1.27, 0, holdR + armSwR));
+    draw(p.armL, modelMatrix(x, by, z, yaw,  0.275, 1.27, 0, holdL + armSwL));
+  }
+
+  // Corcel de Guerra Esculpido con Curvas Anatómicas (tronco ovalado, gualdrapa curva, cuello arqueado, testera, riendas y 4 patas ahusadas!)
+  function drawHorse(facId, x, y, z, yaw, phase, moving) {
+    const fac = FACTIONS[facId] || FACTIONS.royal;
+    const body = mesh(`v3:horse:${facId}`, b => {
+      const coat = '#784b2d', darkCoat = '#59361f', mane = '#291a10';
+      // Cuerpo equino musculoso (tronco ovalado + pecho y ancas redondeadas)
+      addOval(b, 0, 1.22,  0.0,  0.38, 0.36, 0.84, 12, 6, coat, T.CLOTH);
+      addOval(b, 0, 1.26,  0.56, 0.36, 0.35, 0.36, 10, 5, darkCoat, T.CLOTH);
+      addOval(b, 0, 1.25, -0.56, 0.37, 0.35, 0.36, 10, 5, darkCoat, T.CLOTH);
+      // Gualdrapa / manta heráldica curva abrazando el tronco + borde dorado
+      addLathe(b, 0, 0.78, 0, [[0.425, 0.66, 0], [0.415, 0.65, 0.35], [0.395, 0.62, 0.74]], 12, fac.banner1, T.CLOTH, {}, true, false);
+      addLathe(b, 0, 0.76, 0, [[0.43, 0.665, 0], [0.43, 0.665, 0.06]], 12, fac.trim, T.PLAIN, {}, false, false);
+      // Silla de montar curva con respaldo y pomo
+      addOval(b, 0, 1.56, -0.02, 0.28, 0.08, 0.30, 10, 4, '#3d2718', T.PLANK);
+      addOval(b, 0, 1.64, -0.24, 0.24, 0.09, 0.08, 8, 4, '#523420', T.PLANK);
+      addOval(b, 0, 1.63,  0.22, 0.20, 0.08, 0.07, 8, 4, '#523420', T.PLANK);
+      // Cuello equino arqueado suave + crin esculpida
+      addTube(b, [0, 1.32, 0.60], [0, 1.72, 0.88], 0.24, 0.175, 10, coat, T.CLOTH);
+      addTube(b, [0, 1.72, 0.88], [0, 2.02, 1.04], 0.175, 0.145, 10, coat, T.CLOTH);
+      addTube(b, [0, 1.46, 0.45], [0, 1.80, 0.73], 0.075, 0.068, 6, mane, T.STRAW);
+      addTube(b, [0, 1.80, 0.73], [0, 2.08, 0.92], 0.068, 0.050, 6, mane, T.STRAW);
+      // Cabeza equina afinada hacia el hocico + testera de acero + ojos + orejas cónicas + riendas
+      addTube(b, [0, 2.02, 1.00], [0, 1.84, 1.54], 0.165, 0.105, 9, coat, T.CLOTH);
+      addOval(b, 0, 1.83, 1.55, 0.10, 0.095, 0.10, 8, 4, darkCoat, T.CLOTH);
+      addTube(b, [0, 2.11, 1.08], [0, 1.95, 1.44], 0.085, 0.055, 7, '#bcc7d0', T.PLAIN);
+      for (const s of [-1, 1]) {
+        addOval(b, s * 0.14, 2.01, 1.12, 0.028, 0.032, 0.032, 6, 3, '#171311', T.PLAIN);
+        addTube(b, [s * 0.09, 2.10, 0.96], [s * 0.11, 2.30, 0.98], 0.042, 0.012, 6, coat, T.CLOTH);
+        addTube(b, [s * 0.11, 1.84, 1.42], [s * 0.24, 1.66, 0.34], 0.012, 0.012, 4, '#2b1b10', T.PLANK);
+      }
+      // Cola fluida arqueada en 3 tramos ondeando
+      addTube(b, [0, 1.38, -0.82], [0, 1.24, -1.04], 0.072, 0.082, 6, mane, T.STRAW);
+      addTube(b, [0, 1.24, -1.04], [0, 0.88, -1.18], 0.082, 0.062, 6, mane, T.STRAW, { fx: 0.18 });
+      addTube(b, [0, 0.88, -1.18], [0, 0.56, -1.22], 0.062, 0.025, 6, mane, T.STRAW, { fx: 0.35 });
+    });
+    const leg = mesh('v3:horseleg', b => {
+      addLathe(b, 0, -0.46, 0, [[0.072, 0.076, 0], [0.105, 0.112, 0.48]], 8, '#664026', T.CLOTH);
+      addOval(b, 0, -0.47, 0, 0.078, 0.068, 0.078, 7, 4, '#593720', T.CLOTH);
+      addLathe(b, 0, -0.84, 0, [[0.058, 0.062, 0], [0.070, 0.074, 0.38]], 8, '#54331d', T.CLOTH);
+      addLathe(b, 0, -0.95, 0.01, [[0.082, 0.092, 0], [0.066, 0.072, 0.12]], 8, '#221811', T.PLAIN);
+    });
+    const bob = moving ? Math.abs(Math.sin(phase)) * 0.08 : 0;
+    draw(body, modelMatrix(x, y + bob, z, yaw));
+    for (let k = 0; k < 4; k++) {
+      const sw = moving ? Math.sin(phase + (k === 0 || k === 3 ? 0 : Math.PI)) * 0.55 : 0;
+      draw(leg, modelMatrix(x, y + bob, z, yaw, k % 2 ? 0.23 : -0.23, 0.94, k < 2 ? 0.56 : -0.56, sw));
+    }
+  }
+
+  const motion = new WeakMap();
+  function heading(obj, x, z) {
+    let m = motion.get(obj);
+    if (!m) { m = { x, z, yaw: hash2D(Math.floor(x), Math.floor(z), 4) * 6.28, moving: false }; motion.set(obj, m); }
+    const dx = x - m.x, dz = z - m.z;
+    m.moving = Math.hypot(dx, dz) > 0.002;
+    if (m.moving) m.yaw = Math.atan2(dx, dz);
+    m.x = x; m.z = z;
+    return m;
+  }
+
+  const ROLE_NAMES = { farm: 'Campesino/a', sawmill: 'Leñador/a', market: 'Mercader', idle: 'Sin oficio' };
+
+  function armyVisible(a) {
+    if (a.inCampId) return false;
+    if (a.owner !== 'player' && a.hidden) {
+      const reb = state.rebels.find(r => r.id === a.owner);
+      if (!(reb && reb.spied) && !state.armies.some(p => p.owner === 'player' && Math.hypot(p.gx - a.gx, p.gy - a.gy) < 14)) return false;
+    }
+    return true;
+  }
+
+  function drawActors(t) {
+    const near = (x, z) => Math.hypot(x - player.x, z - player.z) < 170;
+    for (const c of state.citizens) {
+      const x = c.gx * TILE, z = c.gy * TILE;
+      if (!near(x, z)) continue;
+      const m = heading(c, x, z);
+      drawPerson(ROLE_NAMES[c.job] ? c.job : 'idle', 'royal', x, floorY(c.gx, c.gy), z, m.yaw, t * 6 + c.id, m.moving, c.id);
+    }
+    for (const a of state.agents) {
+      const x = a.gx * TILE, z = a.gy * TILE;
+      if (!near(x, z)) continue;
+      const m = heading(a, x, z);
+      const role = a.kind === 'spy' ? 'spy' : a.kind === 'army' ? 'infantry' : 'fleeing';
+      for (let k = 0; k < (a.kind === 'army' ? 3 : 1); k++) drawPerson(role, a.facId || 'royal', x + k * 0.9, floorY(a.gx, a.gy), z, m.yaw, t * 9 + k, m.moving, a.id + k);
+    }
+    for (const a of state.armies) {
+      if (!armyVisible(a) || !near(a.gx * TILE, a.gy * TILE)) continue;
+      const figs = [];
+      const add = (kind, n, cap) => { for (let i = 0; i < Math.min(n, cap); i++) figs.push(kind); };
+      add('infantry', a.units.infantry, 12); add('cavalry', a.units.cavalry, 7); add('archers', a.units.archers, 7); add('siege', a.units.siege, 4);
+      if (!figs.length) figs.push('infantry');
+      const n = figs.length, cols = clamp(Math.ceil(Math.sqrt(n * 1.8)), 3, 7);
+      const fwdX = Math.cos(a.angle), fwdY = Math.sin(a.angle), yaw = Math.atan2(fwdX, fwdY);
+      const moving = a.waypoints.length > 0;
+      for (let i = 0; i < n; i++) {
+        let fx, fy;
+        if (a.formation === 'wedge') { const rank = Math.floor((Math.sqrt(8 * i + 1) - 1) / 2); fx = 2 - rank * 1.7; fy = (i - rank * (rank + 1) / 2 - rank / 2) * 1.8; }
+        else if (a.formation === 'ambush') { const ang = i * 2.399, r = 1.8 + Math.sqrt(i) * 1.6; fx = Math.cos(ang) * r; fy = Math.sin(ang) * r; }
+        else { const c = a.formation === 'shield' ? Math.ceil(Math.sqrt(n)) : cols, gap = a.formation === 'shield' ? 1.2 : 1.9; const row = Math.floor(i / c); fx = (Math.ceil(n / c) / 2 - row) * gap; fy = (i % c - (Math.min(c, n - row * c) - 1) / 2) * gap; }
+        const x = a.gx * TILE + fx * fwdX - fy * fwdY, z = a.gy * TILE + fx * fwdY + fy * fwdX;
+        const y = floorY(x / TILE, z / TILE), phase = t * 7 + i * 1.3;
+        if (figs[i] === 'cavalry') { drawHorse(a.facId, x, y, z, yaw, phase, moving); drawPerson('cavalry', a.facId, x, y + 0.94, z, yaw, 0, false, i); }
+        else if (figs[i] === 'siege') draw(buildModel('catapult', a.facId, '', 0, 'active').mesh, modelMatrix(x, y, z, yaw - Math.PI / 2));
+        else drawPerson(figs[i], a.facId, x, y, z, yaw, phase, moving, i);
+      }
+      const flag = mesh(`armyflag:${a.facId}`, b => b.flag(0, 0.8, 0, FACTIONS[a.facId] || FACTIONS.royal, 1.7, 1.1));
+      draw(flag, modelMatrix(a.gx * TILE, floorY(a.gx, a.gy), a.gy * TILE, 0));
+    }
+    const arrow = mesh('arrow', b => { b.box(0, 0, 0, 0.05, 0.05, 1, '#c8a878', T.PLANK); b.box(0, -0.03, -0.45, 0.02, 0.12, 0.16, '#f4ecd8'); });
+    const boulder = mesh('boulder', b => b.blob(0, 0, 0, 0.5, 0.45, 0.5, '#8a847a', T.STONE, 8, 0.3));
+    for (const p of state.projectiles) {
+      const f = clamp(p.t / p.dur, 0, 1), gx = lerp(p.x0, p.x1, f), gy = lerp(p.y0, p.y1, f);
+      const y = floorY(gx, gy) + 1.4 + Math.sin(f * Math.PI) * (p.kind === 'boulder' ? 12 : p.kind === 'arrow' ? 5 : 0.5);
+      draw(p.kind === 'boulder' ? boulder : arrow, modelMatrix(gx * TILE, y, gy * TILE, Math.atan2(p.x1 - p.x0, p.y1 - p.y0)));
+    }
+  }
+
+  // ===========================================================================
+  // CIELO, AGUA, PARTÍCULAS
+  // ===========================================================================
+  const TIMES = [
+    { name: '☀️ Día',       sun: [0.45, 0.72, 0.38], sunC: [0.92, 0.84, 0.68], sky: [0.50, 0.58, 0.72], gnd: [0.32, 0.28, 0.22], zen: [0.30, 0.52, 0.78], fog: [0.70, 0.78, 0.84], night: 0 },
+    { name: '🌇 Atardecer', sun: [-0.84, 0.22, 0.30], sunC: [1.10, 0.62, 0.30], sky: [0.46, 0.40, 0.56], gnd: [0.28, 0.20, 0.18], zen: [0.24, 0.28, 0.52], fog: [0.88, 0.58, 0.42], night: 0.4 },
+    { name: '🌙 Noche',     sun: [0.30, 0.65, -0.50], sunC: [0.18, 0.24, 0.40], sky: [0.17, 0.21, 0.34], gnd: [0.10, 0.10, 0.13], zen: [0.02, 0.04, 0.10], fog: [0.08, 0.11, 0.18], night: 1 },
+  ];
+  let timeIdx = 0;
+  let waterMesh, partVao, partBuf;
+
+  function initStaticMeshes() {
+    const N = 90, size = 1100, v = [], idx = [];
+    for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
+      const f = (k) => { const u = k / N * 2 - 1; return Math.sign(u) * Math.pow(Math.abs(u), 1.7) * size / 2; };
+      v.push(f(i), f(j));
+    }
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i; idx.push(a, a + 1, a + N + 2, a, a + N + 2, a + N + 1); }
+    const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
+    waterMesh = { vao, count: idx.length };
+
+    partVao = gl.createVertexArray(); gl.bindVertexArray(partVao);
+    partBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, partBuf);
+    [[0, 3, 0], [1, 4, 12], [2, 1, 28]].forEach(([loc, n, off]) => { gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, n, gl.FLOAT, false, 32, off); });
+    gl.bindVertexArray(null);
+  }
+
+  function drawParticles(vp, t, scale) {
+    const smoke = [], fire = [];
+    for (const p of placed) {
+      const d = Math.hypot(p.x - player.x, p.z - player.z);
+      if (d > 140) continue;
+      for (const e of p.model.emit) {
+        const x = p.x + e.x * p.c + e.z * p.s, y = p.y + e.y, z = p.z - e.x * p.s + e.z * p.c;
+        if (e.kind === 'smoke') {
+          if (d > 90) continue;
+          for (let k = 0; k < 6; k++) {
+            const f = (t * 0.16 + k / 6 + p.b.id * 0.37) % 1;
+            smoke.push(x + f * 1.4 + Math.sin(t + k) * 0.2 * f, y + f * 3.4, z + Math.cos(t * 0.8 + k) * 0.25 * f, 0.76, 0.76, 0.78, 0.38 * (1 - f) * Math.min(1, f * 6), 0.5 + f * 1.7);
+          }
+        } else if (e.kind === 'fire') {
+          for (let k = 0; k < 7; k++) {
+            const f = (t * 1.7 + k / 7 + p.b.id) % 1;
+            fire.push(x + Math.sin(t * 9 + k * 2) * 0.12 * e.s, y + f * 0.9 * e.s, z + Math.cos(t * 7 + k) * 0.12 * e.s, 1, 0.72 - f * 0.5, 0.18, 0.75 * (1 - f), e.s * (0.8 - f * 0.5));
+          }
+          fire.push(x, y + 0.2, z, 1, 0.55, 0.2, 0.10 + 0.22 * TIMES[timeIdx].night, e.s * 4);
+        } else fire.push(x, y, z, 1, 0.8, 0.4, 0.35 + 0.5 * TIMES[timeIdx].night, 0.7);
+      }
+    }
+    const P = progs.part;
+    gl.useProgram(P.p);
+    gl.uniformMatrix4fv(P.u.uVP, false, vp);
+    gl.uniform1f(P.u.uScale, scale);
+    gl.bindVertexArray(partVao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, partBuf);
+    gl.depthMask(false);
+    gl.enable(gl.BLEND);
+    for (const [list, dst] of [[smoke, gl.ONE_MINUS_SRC_ALPHA], [fire, gl.ONE]]) {
+      if (!list.length) continue;
+      gl.blendFunc(gl.SRC_ALPHA, dst);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(list), gl.DYNAMIC_DRAW);
+      gl.drawArrays(gl.POINTS, 0, list.length / 8);
+    }
+    gl.disable(gl.BLEND);
+    gl.depthMask(true);
+  }
+
+  // ===========================================================================
+  // JUGADOR
+  // ===========================================================================
+  const player = { x: 0, y: 0, z: 0, vy: 0, yaw: 0, pitch: 0, bob: 0 };
+  const keys = new Set();
+  const stick = { x: 0, y: 0 };
+
+  function solidAt(x, z, rad) {
+    const gx = x / TILE, gy = z / TILE, tk = tileKey(Math.floor(gx), Math.floor(gy));
+    if (!bridgeTiles.has(tk) && rawSample(Math.round(gx * SUB), Math.round(gy * SUB)).y < -0.7) return true;
+    for (const p of placed) {
+      const dx = x - p.x, dz = z - p.z;
+      if (Math.abs(dx) > 10 || Math.abs(dz) > 10) continue;
+      const lx = dx * p.c - dz * p.s, lz = dx * p.s + dz * p.c;
+      for (const b of p.model.boxes) if (lx > b.x0 - rad && lx < b.x1 + rad && lz > b.z0 - rad && lz < b.z1 + rad) return true;
+    }
+    const ch = chunks.get(tileKey(Math.floor(gx / CH), Math.floor(gy / CH)));
+    if (ch) for (const [tx, tz, r] of ch.trees) if (Math.hypot(x - tx, z - tz) < r + rad * 0.6) return true;
+    return false;
+  }
+
+  function movePlayer(dt) {
+    let f = -stick.y, s = stick.x;
+    if (keys.has('w') || keys.has('arrowup')) f += 1;
+    if (keys.has('s') || keys.has('arrowdown')) f -= 1;
+    if (keys.has('d')) s += 1;
+    if (keys.has('a')) s -= 1;
+    if (keys.has('arrowleft')) player.yaw -= dt * 2.2;
+    if (keys.has('arrowright')) player.yaw += dt * 2.2;
+    const len = Math.hypot(f, s);
+    if (len > 0.05) {
+      const k = Math.min(1, len) / len;
+      let speed = (keys.has('shift') || len > 1.3) ? 13 : 5.2;
+      if (terrainY(player.x / TILE, player.z / TILE) < WATER_Y && player.y < 0.6) speed *= 0.55;
+      const sn = Math.sin(player.yaw), cs = Math.cos(player.yaw);
+      const dx = (sn * f + cs * s) * k * speed * dt, dz = (-cs * f + sn * s) * k * speed * dt;
+      const stuck = solidAt(player.x, player.z, 0.35);
+      if (stuck || !solidAt(player.x + dx, player.z, 0.35)) player.x += dx;
+      if (stuck || !solidAt(player.x, player.z + dz, 0.35)) player.z += dz;
+      player.bob += dt * speed * 1.7;
+    }
+    const floor = floorY(player.x / TILE, player.z / TILE);
+    player.vy -= 18 * dt;
+    player.y += player.vy * dt;
+    if (player.y <= floor || (player.vy <= 0 && player.y - floor < 0.45)) { player.y = floor; player.vy = 0; }
+  }
+
+  function spawn() {
+    const view = RR.viewCenter();
+    let gx = view.gx, gy = view.gy, yaw = 0;
+    const castle = state.buildings.find(b => b.type === 'castle' && Math.hypot(b.gx - view.gx, b.gy - view.gy) < 9);
+    if (castle) { gx = castle.gx + 0.5; gy = castle.gy + 3.6; }
+    player.x = gx * TILE; player.z = gy * TILE;
+    placeBuildings();
+    search: for (let r = 0; r < 60; r++) for (let k = 0; k < Math.max(1, r * 6); k++) {
+      const a = k / Math.max(1, r * 6) * 6.283, x = (gx + Math.sin(a) * r * 0.5) * TILE, z = (gy + Math.cos(a) * r * 0.5) * TILE;
+      if (!solidAt(x, z, 0.8) && rawSample(Math.round(x / TILE * SUB), Math.round(z / TILE * SUB)).y > 0.3) { player.x = x; player.z = z; break search; }
+    }
+    player.y = floorY(player.x / TILE, player.z / TILE);
+    player.vy = 0; player.yaw = yaw; player.pitch = castle ? 0.18 : 0.02;
+  }
+
+  // ===========================================================================
+  // INTERFAZ
+  // ===========================================================================
+  let root, elRes, elNews, elPrompt, elHelp, elMap, elTime, elLoading, elStick, mapCtx;
+  let target = null, mapTimer = 0, scanTimer = 0, frameNo = 0;
+
+  const CSS = `
+    #fp-root{position:fixed;inset:0;z-index:30;display:none;touch-action:none;user-select:none;-webkit-user-select:none;font-family:system-ui,sans-serif;color:#f4eedf}
+    #fp-root canvas#fp-view{position:absolute;inset:0;width:100%;height:100%;display:block}
+    .fp-box{position:absolute;background:rgba(18,26,32,.82);border:1px solid #d8b562;border-radius:8px;padding:6px 10px;font-size:13px;pointer-events:none}
+    #fp-res{left:10px;top:10px;font-weight:600}
+    #fp-news{left:10px;top:52px;max-width:min(430px,60vw);font-size:12px;opacity:.9}
+    #fp-prompt{left:50%;top:62%;transform:translateX(-50%);white-space:nowrap;display:none}
+    #fp-help{left:50%;bottom:12px;transform:translateX(-50%);font-size:12px;text-align:center;width:max-content;max-width:94vw}
+    #fp-cross{position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 3px #000;pointer-events:none}
+    #fp-map{position:absolute;right:10px;top:56px;width:150px;height:150px;border:2px solid #d8b562;border-radius:50%;pointer-events:none;background:#283a46}
+    #fp-btns{position:absolute;right:10px;top:10px;display:flex;gap:6px}
+    #fp-btns button,.fp-act{background:rgba(18,26,32,.88);color:#f4eedf;border:1px solid #d8b562;border-radius:8px;padding:7px 11px;font:600 13px system-ui,sans-serif;cursor:pointer}
+    .fp-act{position:absolute;right:18px;width:64px;height:64px;border-radius:50%;display:none}
+    #fp-loading{left:50%;top:40%;transform:translateX(-50%)}
+    #fp-stick{position:absolute;width:110px;height:110px;margin:-55px;border:2px solid rgba(255,255,255,.4);border-radius:50%;display:none;pointer-events:none}
+    #fp-stick i{position:absolute;left:35px;top:35px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.45)}
+    @media (pointer:coarse){.fp-act{display:block}#fp-help{display:none}#fp-map{width:104px;height:104px}}
+    @media (max-width:560px){#fp-res{font-size:11px;max-width:calc(100vw - 205px);line-height:1.5}#fp-news{top:66px;max-width:calc(100vw - 140px)}#fp-map{top:66px}}
+  `;
+
+  function initDom() {
+    const style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);
+    root = document.createElement('div'); root.id = 'fp-root';
+    root.innerHTML = `<canvas id="fp-view"></canvas><div id="fp-cross"></div>
+      <div class="fp-box" id="fp-res"></div><div class="fp-box" id="fp-news"></div>
+      <div class="fp-box" id="fp-prompt"></div>
+      <div class="fp-box" id="fp-help">Clic: mirar con el ratón · WASD: caminar · Shift: correr · Espacio: saltar · E: interactuar · N: hora del día · V: volver al mapa</div>
+      <div class="fp-box" id="fp-loading">Construyendo el mundo…</div>
+      <canvas id="fp-map" width="150" height="150"></canvas>
+      <div id="fp-btns"><button id="fp-time"></button><button id="fp-exit">🗺️ Mapa</button></div>
+      <button class="fp-act" id="fp-use" style="bottom:100px">✋</button><button class="fp-act" id="fp-jump" style="bottom:24px">⤒</button>
+      <div id="fp-stick"><i></i></div>`;
+    document.body.appendChild(root);
+    canvas = root.querySelector('#fp-view');
+    elRes = root.querySelector('#fp-res'); elNews = root.querySelector('#fp-news'); elPrompt = root.querySelector('#fp-prompt');
+    elHelp = root.querySelector('#fp-help'); elMap = root.querySelector('#fp-map'); elTime = root.querySelector('#fp-time');
+    elLoading = root.querySelector('#fp-loading'); elStick = root.querySelector('#fp-stick');
+    mapCtx = elMap.getContext('2d');
+    elTime.textContent = TIMES[timeIdx].name;
+    elTime.onclick = cycleTime;
+    root.querySelector('#fp-exit').onclick = exit;
+    root.querySelector('#fp-use').onclick = interact;
+    root.querySelector('#fp-jump').onclick = jump;
+
+    // Mirar: ratón capturado, arrastre o dedo derecho. Caminar en táctil: dedo izquierdo.
+    const fingers = new Map();
+    canvas.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse') {
+        if (document.pointerLockElement !== canvas) canvas.requestPointerLock?.()?.catch?.(() => {});
+        else interact();
+      }
+      const isStick = e.pointerType === 'touch' && e.clientX < innerWidth * 0.42 && ![...fingers.values()].some(f => f.stick);
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, stick: isStick });
+      canvas.setPointerCapture?.(e.pointerId);
+      if (isStick) { elStick.style.display = 'block'; elStick.style.left = e.clientX + 'px'; elStick.style.top = e.clientY + 'px'; }
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      const f = fingers.get(e.pointerId);
+      if (!f || document.pointerLockElement === canvas) return;
+      if (f.stick) {
+        const dx = (e.clientX - f.x0) / 45, dy = (e.clientY - f.y0) / 45, l = Math.hypot(dx, dy), k = l > 1.6 ? 1.6 / l : 1;
+        stick.x = dx * k; stick.y = dy * k;
+        elStick.firstChild.style.transform = `translate(${clamp(dx, -1, 1) * 35}px,${clamp(dy, -1, 1) * 35}px)`;
+      } else look((e.clientX - f.x) * 1.8, (e.clientY - f.y) * 1.8);
+      f.x = e.clientX; f.y = e.clientY;
+    });
+    const up = (e) => {
+      const f = fingers.get(e.pointerId);
+      if (f?.stick) { stick.x = stick.y = 0; elStick.style.display = 'none'; elStick.firstChild.style.transform = ''; }
+      fingers.delete(e.pointerId);
+    };
+    canvas.addEventListener('pointerup', up);
+    canvas.addEventListener('pointercancel', up);
+    document.addEventListener('mousemove', (e) => { if (api.active && document.pointerLockElement === canvas) look(e.movementX, e.movementY); });
+
+    window.addEventListener('keydown', (e) => {
+      if (!api.active) return;
+      const k = e.key.toLowerCase();
+      if (k === 'v' && !e.repeat && !e.defaultPrevented) return exit(); // la V que abre el modo no lo cierra
+      if (k === 'escape') {
+        if (state.selectedBuildingId || state.selectedRebelId) RR.closeModals();
+        else if (document.pointerLockElement !== canvas) exit();
+        return;
+      }
+      if (k === 'e' && !e.repeat) interact();
+      if (k === 'n' && !e.repeat) cycleTime();
+      if (k === ' ') { jump(); e.preventDefault(); }
+      if (k.startsWith('arrow')) e.preventDefault();
+      keys.add(k);
+    });
+    window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
+    window.addEventListener('blur', () => keys.clear());
+  }
+
+  function look(dx, dy) {
+    player.yaw += dx * 0.0023;
+    player.pitch = clamp(player.pitch - dy * 0.0023, -1.35, 1.35);
+  }
+  function jump() { if (player.vy === 0) { player.vy = 6; player.y += 0.5; } }
+  function cycleTime() { timeIdx = (timeIdx + 1) % TIMES.length; elTime.textContent = TIMES[timeIdx].name; }
+  function interact() {
+    if (!target?.open) return;
+    document.exitPointerLock?.();
+    keys.clear();
+    target.open();
+  }
+
+  function findTarget() {
+    const fx = Math.sin(player.yaw), fz = -Math.cos(player.yaw);
+    let best = null, bestScore = Infinity;
+    const consider = (x, z, radius, reach, make) => {
+      const dx = x - player.x, dz = z - player.z, d = Math.hypot(dx, dz);
+      if (d > reach + radius) return;
+      const along = dx * fx + dz * fz, off = Math.abs(dx * fz - dz * fx);
+      if (along < 0 || off > radius + 0.5) return;
+      const score = Math.max(0, d - radius) + off * 0.5;
+      if (score < bestScore) { bestScore = score; best = make; }
+    };
+    for (const p of placed) {
+      const b = p.b;
+      if (b.type === 'bridge') continue;
+      consider(p.x, p.z, b.type === 'castle' ? 8 : 3.2, 7, () => {
+        const name = RR.BUILDINGS_CATALOG[b.type]?.name || b.type;
+        const label = b.type === 'house' ? (RR.HOUSE_STYLES[(b.dir || 0) % RR.HOUSE_STYLES.length]?.name || name) : name;
+        const mine = b.owner === 'player' || b.owner === 'neutral' || !RR.isBuildingActive(b);
+        const reb = !mine && state.rebels.find(r => r.id === b.owner);
+        return {
+          text: `${label}${reb ? ` · ${reb.name}` : ''}${b.status && b.status !== 'active' ? (b.status === 'ruined' ? ' (en ruinas)' : ' (abandonado)') : ''}`,
+          open: mine ? () => RR.openBuildingModal(b.id) : reb ? () => RR.openRebelModal(reb.id) : null,
+        };
+      });
+    }
+    for (const c of state.citizens) consider(c.gx * TILE, c.gy * TILE, 0.5, 5, () => ({ text: `${c.name} · ${ROLE_NAMES[c.job] || ROLE_NAMES.idle} · felicidad ${Math.round(c.happiness)}%` }));
+    for (const a of state.armies) if (armyVisible(a)) consider(a.gx * TILE, a.gy * TILE, 4, 14, () => {
+      const n = a.units.infantry + a.units.archers + a.units.cavalry + a.units.siege;
+      return { text: `${a.owner === 'player' ? '' : '🏴 '}${a.name} · ${n} tropas · moral ${Math.round(a.morale)}%` };
+    });
+    target = best ? best() : null;
+    elPrompt.style.display = target ? 'block' : 'none';
+    if (target) elPrompt.textContent = target.open ? `${touch ? '✋' : '[E]'} ${target.text}` : target.text;
+  }
+
+  const mapColors = new Map();
+  function drawMinimap() {
+    const R = 25, px = 150 / (R * 2), pgx = player.x / TILE, pgy = player.z / TILE;
+    const c = mapCtx;
+    c.save();
+    c.clearRect(0, 0, 150, 150);
+    c.beginPath(); c.arc(75, 75, 75, 0, 6.283); c.clip();
+    const x0 = Math.floor(pgx) - R, y0 = Math.floor(pgy) - R;
+    for (let y = y0; y <= y0 + R * 2; y++) for (let x = x0; x <= x0 + R * 2; x++) {
+      const k = tileKey(x, y);
+      let col = mapColors.get(k);
+      if (!col) {
+        const s = sampleTerrain(x + 0.5, y + 0.5);
+        const v = s.isWater ? rampAt(RAMPS.ocean, 0.45) : rampAt(RR.groundRamp(s.biome, 0, s.h, s.h, s.shoreDist, s.meadowNoise, s.moisture, x, y, 0), clamp(0.35 + s.h * 0.035, 0, 1));
+        col = `rgb(${v[0] | 0},${v[1] | 0},${v[2] | 0})`;
+        if (mapColors.size > 40000) mapColors.clear();
+        mapColors.set(k, col);
+      }
+      c.fillStyle = state.roads.has(k) ? '#e6d6a8' : col;
+      c.fillRect((x - pgx + R) * px, (y - pgy + R) * px, px + 1, px + 1);
+    }
+    const dot = (gx, gy, color, s) => { c.fillStyle = color; c.fillRect((gx - pgx + R) * px - s / 2, (gy - pgy + R) * px - s / 2, s, s); };
+    for (const b of state.buildings) if (b.type !== 'bridge') dot(b.gx + 0.5, b.gy + 0.5, (FACTIONS[b.facId] || FACTIONS.royal).banner1, b.type === 'castle' ? 11 : 4);
+    for (const a of state.armies) if (armyVisible(a)) dot(a.gx, a.gy, a.owner === 'player' ? '#f7dc7e' : '#e04f43', 6);
+    c.translate(75, 75); c.rotate(player.yaw);
+    c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 1.5;
+    c.beginPath(); c.moveTo(0, -9); c.lineTo(6, 7); c.lineTo(0, 3); c.lineTo(-6, 7); c.closePath(); c.fill(); c.stroke();
+    c.restore();
+  }
+
+  // ===========================================================================
+  // BUCLE DE DIBUJO
+  // ===========================================================================
+  function matrices(aspect) {
+    const fov = aspect < 1 ? 1.35 : 1.12, f = 1 / Math.tan(fov / 2), near = 0.15, far = 1400;
+    const cy = Math.cos(player.yaw), sy = Math.sin(player.yaw), cp = Math.cos(player.pitch), sp = Math.sin(player.pitch);
+    const fwd = [sy * cp, sp, -cy * cp], right = [cy, 0, sy], up = [-sy * sp, cp, cy * sp];
+    const bob = player.vy === 0 ? Math.sin(player.bob) * 0.045 : 0;
+    const eye = [player.x, Math.max(player.y + EYE + bob, WATER_Y + 0.9), player.z];
+    const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const view = [right[0], up[0], -fwd[0], 0, right[1], up[1], -fwd[1], 0, right[2], up[2], -fwd[2], 0, -dot(right, eye), -dot(up, eye), dot(fwd, eye), 1];
+    const proj = [f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0];
+    const vp = new Float32Array(16);
+    for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) vp[c * 4 + r] += proj[k * 4 + r] * view[c * 4 + k];
+    const th = Math.tan(fov / 2);
+    return { vp, eye, fwd, right: right.map(v => v * th * aspect), up: up.map(v => v * th), f };
+  }
+
+  function frustum(vp) {
+    const row = (i) => [vp[i], vp[4 + i], vp[8 + i], vp[12 + i]];
+    const w = row(3);
+    const planes = [];
+    for (let i = 0; i < 3; i++) for (const s of [1, -1]) {
+      const p = row(i).map((v, k) => w[k] + s * v), l = Math.hypot(p[0], p[1], p[2]);
+      planes.push(p.map(v => v / l));
+    }
+    return (c, r) => planes.every(p => p[0] * c[0] + p[1] * c[1] + p[2] * c[2] + p[3] > -r);
+  }
+
+  function frame(dt, t) {
+    frameNo++;
+    scanTimer -= dt;
+    if (scanTimer <= 0) { scanTimer = 0.4; scanWorld(); }
+    if (frameNo % 20 === 1) placeBuildings();
+    const pending = updateChunks(frameNo <= 2 ? 500 : 9);
+    if (frameNo > 3 || pending < 30) elLoading.style.display = 'none';
+    movePlayer(dt);
+    updateDetail();
+
+    const dpr = Math.min(window.devicePixelRatio || 1, touch ? 1.25 : 1.5);
+    const w = Math.round(root.clientWidth * dpr), h = Math.round(root.clientHeight * dpr);
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    gl.viewport(0, 0, w, h);
+    const cam = matrices(w / h), env = TIMES[timeIdx];
+    const sun = env.sun.map(v => v / Math.hypot(...env.sun));
+    const fogDen = 1.35 / (RADII[2] * CH * TILE);
+
+    gl.disable(gl.BLEND);
+    gl.enable(gl.DEPTH_TEST);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+    const S = progs.sky;
+    gl.useProgram(S.p);
+    gl.depthMask(false);
+    gl.uniform3fv(S.u.uF, cam.fwd); gl.uniform3fv(S.u.uR, cam.right); gl.uniform3fv(S.u.uU, cam.up);
+    gl.uniform3fv(S.u.uSunDir, sun); gl.uniform3fv(S.u.uZen, env.zen); gl.uniform3fv(S.u.uFog, env.fog); gl.uniform3fv(S.u.uSunCol, env.sunC);
+    gl.uniform1f(S.u.uTime, t); gl.uniform1f(S.u.uNight, env.night);
+    gl.bindVertexArray(null);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.depthMask(true);
+
+    // Las ocho luces cálidas más cercanas
+    const lights = new Float32Array(24).fill(1e6);
+    if (env.night > 0) {
+      placed.filter(p => p.b.type !== 'bridge' && p.b.type !== 'wall' && RR.isBuildingActive(p.b))
+        .sort((a, b) => Math.hypot(a.x - player.x, a.z - player.z) - Math.hypot(b.x - player.x, b.z - player.z))
+        .slice(0, 8).forEach((p, i) => {
+          const off = p.b.type === 'castle' ? 8.6 : 3;
+          lights.set([p.x + p.s * off, p.y + 2.2, p.z + p.c * off], i * 3);
+        });
+    }
+
+    const P = progs.main;
+    gl.useProgram(P.p);
+    gl.uniformMatrix4fv(P.u.uVP, false, cam.vp);
+    gl.uniform1f(P.u.uTime, t);
+    gl.uniform3fv(P.u.uEye, cam.eye); gl.uniform3fv(P.u.uSunDir, sun); gl.uniform3fv(P.u.uSunCol, env.sunC);
+    gl.uniform3fv(P.u.uSkyAmb, env.sky); gl.uniform3fv(P.u.uGndAmb, env.gnd); gl.uniform3fv(P.u.uFog, env.fog);
+    gl.uniform1f(P.u.uFogDen, fogDen); gl.uniform1f(P.u.uNight, env.night);
+    gl.uniform3fv(P.u.uLights, lights);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, texArray);
+
+    const visible = frustum(cam.vp);
+    const identity = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+    for (const ch of chunks.values()) if (visible(ch.center, ch.radius)) draw(ch.mesh, identity);
+    draw(detail.mesh, identity);
+    for (const p of placed) if (visible([p.x, p.y + 5, p.z], 18)) draw(p.model.mesh, modelMatrix(p.x, p.y, p.z, p.yaw));
+    drawActors(t);
+
+    const W = progs.water;
+    gl.useProgram(W.p);
+    gl.uniformMatrix4fv(W.u.uVP, false, cam.vp);
+    gl.uniform2f(W.u.uCenter, Math.round(player.x / 4) * 4, Math.round(player.z / 4) * 4);
+    gl.uniform1f(W.u.uTime, t); gl.uniform3fv(W.u.uEye, cam.eye); gl.uniform3fv(W.u.uSunDir, sun); gl.uniform3fv(W.u.uSunCol, env.sunC);
+    gl.uniform3fv(W.u.uZen, env.zen); gl.uniform3fv(W.u.uFog, env.fog); gl.uniform1f(W.u.uFogDen, fogDen); gl.uniform1f(W.u.uNight, env.night);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.bindVertexArray(waterMesh.vao);
+    gl.drawElements(gl.TRIANGLES, waterMesh.count, gl.UNSIGNED_SHORT, 0);
+
+    drawParticles(cam.vp, t, h * 0.5 * cam.f);
+    gl.bindVertexArray(null);
+
+    findTarget();
+    mapTimer -= dt;
+    if (mapTimer <= 0) {
+      mapTimer = 0.25;
+      drawMinimap();
+      elRes.textContent = `👑 Año ${state.turn} · 🌾 ${Math.floor(state.food)} · 🪵 ${Math.floor(state.wood)} · 🪙 ${Math.floor(state.gold)} · 👥 ${state.citizens.length}${state.speed === 0 ? ' · ⏸' : ''}`;
+      const news = document.getElementById('nt-msg')?.textContent || '';
+      elNews.textContent = news; elNews.style.display = news ? 'block' : 'none';
+    }
+  }
+
+  function enter() {
+    if (api.active) return;
+    if (!document.getElementById('start-modal').classList.contains('hidden')) return;
+    try {
+      if (!gl) {
+        if (!root) initDom();
+        gl = canvas.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'high-performance' });
+        if (!gl) throw new Error('WebGL2 no disponible');
+        progs = { main: program(MAIN_VS, MAIN_FS), sky: program(SKY_VS, SKY_FS), water: program(WATER_VS, WATER_FS), part: program(PART_VS, PART_FS) };
+        buildTextures();
+        initStaticMeshes();
+      }
+    } catch (err) {
+      console.error(err);
+      gl = null;
+      RR.logEvent('⚠️ Este navegador no puede mostrar la primera persona (necesita WebGL2).', 'bad');
+      return;
+    }
+    RR.closeModals();
+    RR.clearKeys();
+    keys.clear();
+    root.style.display = 'block';
+    elLoading.style.display = 'block';
+    frameNo = 0; scanTimer = 0; mapTimer = 0; worldSig = '';
+    scanWorld();
+    spawn();
+    api.active = true;
+  }
+
+  function exit() {
+    if (!api.active) return;
+    api.active = false;
+    document.exitPointerLock?.();
+    keys.clear();
+    RR.closeModals();
+    root.style.display = 'none';
+    RR.centerOn(player.x / TILE, player.z / TILE);
+  }
+
+  const api = window.PrimeraPersona = { active: false, enter, exit, frame, player };
+  document.getElementById('btn-fp').onclick = (e) => { e.currentTarget.blur(); enter(); };
+})();
   </script>
 </body>
 </html>
