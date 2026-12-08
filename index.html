@@ -6778,8 +6778,8 @@
       // Puente de solo lectura hacia el modo en primera persona (primera-persona.js)
       window.ReinaRoja = {
         state, sampleTerrain, groundRamp, pickTree, hash2D, smoothNoise, fbm, WORLD_SEED,
-        RAMPS, FACTIONS, TREE_PALETTES, HOUSE_STYLES, BIOMES, BUILDINGS_CATALOG,
-        isBuildingActive, openBuildingModal, openRebelModal, logEvent,
+        RAMPS, FACTIONS, TREE_PALETTES, HOUSE_STYLES, BIOMES, BUILDINGS_CATALOG, UNIT_TYPES,
+        isBuildingActive, openBuildingModal, openRebelModal, logEvent, createArmy,
         closeModals: () => { closeBuildingModal(); closeRebelModal(); },
         clearKeys: () => keysDown.clear(),
         // Casilla que está al centro de la pantalla isométrica
@@ -9815,6 +9815,34 @@
       const y = floorY(gx, gy) + 1.4 + Math.sin(f * Math.PI) * (p.kind === 'boulder' ? 12 : p.kind === 'arrow' ? 5 : 0.5);
       draw(p.kind === 'boulder' ? boulder : arrow, modelMatrix(gx * TILE, y, gy * TILE, Math.atan2(p.x1 - p.x0, p.y1 - p.y0)));
     }
+    // Caballo Real personal del jugador + poste de amarre con cuerda visible cuando está amarrado!
+    if (fpHorse.spawned && !fpHorse.mounted && near(fpHorse.x, fpHorse.z)) {
+      drawHorse('royal', fpHorse.x, fpHorse.y, fpHorse.z, fpHorse.yaw, fpHorse.phase, fpHorse.moving);
+      if (fpHorse.tied) {
+        const postMesh = mesh('fp:hitchpost', b => {
+          addTube(b, [0, -0.35, 0], [0, 1.32, 0], 0.10, 0.085, 7, '#5c3c22', T.BARK);
+          b.box(0, 1.24, 0, 0.24, 0.10, 0.24, '#472e19', T.PLANK, { all: true });
+          addOval(b, 0, 1.06, 0.10, 0.055, 0.055, 0.022, 7, 4, '#5a626b', T.PLAIN);
+        });
+        const py = floorY(fpHorse.postX / TILE, fpHorse.postZ / TILE);
+        draw(postMesh, modelMatrix(fpHorse.postX, py, fpHorse.postZ, 0));
+        // Cuerda tensa real desde la argolla del poste hasta la brida del caballo!
+        const hx = fpHorse.x + Math.sin(fpHorse.yaw) * 1.42, hz = fpHorse.z + Math.cos(fpHorse.yaw) * 1.42;
+        const hy = fpHorse.y + 1.78, ry0 = py + 1.06;
+        const rdx = hx - fpHorse.postX, rdy = hy - ry0, rdz = hz - fpHorse.postZ;
+        const rLen = Math.hypot(rdx, rdy, rdz) || 0.1;
+        const rYaw = Math.atan2(rdx, rdz), rPitch = -Math.atan2(rdy, Math.hypot(rdx, rdz) || 0.001);
+        const cy = Math.cos(rYaw), sy = Math.sin(rYaw), cp = Math.cos(rPitch), sp = Math.sin(rPitch);
+        const ropeUnit = mesh('fp:hitchrope', b => addTube(b, [0, 0, 0], [0, 0, 1], 0.022, 0.022, 5, '#c9a66b', T.STRAW));
+        const rMat = new Float32Array([
+          cy, 0, -sy, 0,
+          sy * sp, cp, cy * sp, 0,
+          sy * cp * rLen, -sp * rLen, cy * cp * rLen, 0,
+          fpHorse.postX, ry0, fpHorse.postZ, 1,
+        ]);
+        draw(ropeUnit, rMat);
+      }
+    }
   }
 
   // ===========================================================================
@@ -9934,9 +9962,19 @@
     bob: 0, bobAmp: 0, runFactor: 0, strafeTilt: 0, landDip: 0,
     swayX: 0, swayY: 0,
     swingT: 0, bowPull: 0, blocking: false, blockT: 0,
+    mountT: 0, steerT: 0,
   };
   const keys = new Set();
   const stick = { x: 0, y: 0 };
+
+  // Caballo Real personal del jugador (montar [M/F], amarrar al poste [T], silbar [H])
+  const fpHorse = {
+    x: 0, y: 0, z: 0, yaw: 0, phase: 0, moving: false,
+    mounted: false, tied: false, postX: 0, postZ: 0, calling: false, spawned: false,
+  };
+  // Ejércitos/tropas escogidos por el jugador para seguirlo en 1ª persona!
+  const followingArmies = new Set();
+  let troopsModalOpen = false;
 
   // Catálogo del inventario en primera persona (equipable en mano derecha / izquierda o desplegable!)
   const INV_ITEMS = [
@@ -9983,11 +10021,264 @@
     return false;
   }
 
+  function spawnHorseNearPlayer() {
+    if (fpHorse.spawned) return;
+    for (let r = 0; r < 14; r++) {
+      const a = player.yaw + 0.75 + r * 0.48, dist = 3.8 + (r > 6 ? 2.2 : 0);
+      const hx = player.x + Math.sin(a) * dist, hz = player.z - Math.cos(a) * dist;
+      if (!solidAt(hx, hz, 0.7) && rawSample(Math.round(hx / TILE * SUB), Math.round(hz / TILE * SUB)).y > 0.25) {
+        fpHorse.x = hx; fpHorse.z = hz; fpHorse.y = floorY(hx / TILE, hz / TILE);
+        fpHorse.yaw = Math.atan2(player.x - hx, player.z - hz);
+        fpHorse.mounted = false; fpHorse.tied = false; fpHorse.calling = false; fpHorse.spawned = true;
+        return;
+      }
+    }
+    fpHorse.x = player.x + 3.2; fpHorse.z = player.z + 1.4;
+    fpHorse.y = floorY(fpHorse.x / TILE, fpHorse.z / TILE);
+    fpHorse.yaw = Math.PI - player.yaw; fpHorse.spawned = true;
+  }
+
+  function mountHorse() {
+    if (!fpHorse.spawned) spawnHorseNearPlayer();
+    if (fpHorse.mounted) return;
+    const d = Math.hypot(fpHorse.x - player.x, fpHorse.z - player.z);
+    if (d > 6.5) { showToast('Acércate a tu caballo o sílbalo con [H].'); return; }
+    fpHorse.mounted = true;
+    fpHorse.tied = false;
+    fpHorse.calling = false;
+    player.x = fpHorse.x; player.z = fpHorse.z;
+    player.y = floorY(player.x / TILE, player.z / TILE);
+    showToast('🐎 Montaste tu Caballo Real · [Shift] Galopar · [M] Desmontar · [T] Amarrar');
+  }
+
+  function dismountHorse(andTie = false) {
+    if (!fpHorse.mounted) return;
+    fpHorse.mounted = false;
+    fpHorse.x = player.x; fpHorse.z = player.z;
+    fpHorse.y = floorY(fpHorse.x / TILE, fpHorse.z / TILE);
+    fpHorse.yaw = Math.atan2(Math.sin(player.yaw), -Math.cos(player.yaw));
+    fpHorse.moving = false; fpHorse.calling = false;
+    // Bajar al costado izquierdo o derecho del caballo en terreno libre
+    const rx = Math.cos(player.yaw), rz = Math.sin(player.yaw);
+    for (const side of [-1.85, 1.85, -2.5, 2.5]) {
+      const nx = fpHorse.x + rx * side, nz = fpHorse.z + rz * side;
+      if (!solidAt(nx, nz, 0.38)) { player.x = nx; player.z = nz; player.y = floorY(nx / TILE, nz / TILE); break; }
+    }
+    if (andTie) {
+      tieHorseHere();
+    } else {
+      showToast('🐎 Desmontaste · Pulsa [T] para amarrarlo al poste o [H] para silbarlo.');
+    }
+  }
+
+  function tieHorseHere() {
+    if (!fpHorse.spawned) return;
+    if (fpHorse.mounted) { dismountHorse(true); return; }
+    const d = Math.hypot(fpHorse.x - player.x, fpHorse.z - player.z);
+    if (d > 7.5) { showToast('Acércate a tu caballo para amarrarlo o desamarrarlo.'); return; }
+    if (fpHorse.tied) {
+      fpHorse.tied = false;
+      showToast('🐎 Caballo desamarrado — libre para montar o seguirte con [H].');
+      return;
+    }
+    // Colocar el poste de amarre 1.65 m frente al hocico del caballo
+    fpHorse.postX = fpHorse.x + Math.sin(fpHorse.yaw) * 1.65;
+    fpHorse.postZ = fpHorse.z + Math.cos(fpHorse.yaw) * 1.65;
+    fpHorse.tied = true;
+    fpHorse.calling = false;
+    fpHorse.moving = false;
+    showToast('⛓️ Caballo Real amarrado al poste — esperará aquí hasta que lo desamarres.');
+  }
+
+  function toggleMountHorse() {
+    if (fpHorse.mounted) dismountHorse(false);
+    else mountHorse();
+  }
+
+  function whistleHorse() {
+    if (!fpHorse.spawned) spawnHorseNearPlayer();
+    if (fpHorse.mounted) { showToast('🐎 Ya vas montado en tu Caballo Real.'); return; }
+    if (fpHorse.tied) { showToast('⛓️ Tu caballo está amarrado en el poste — ve a desamarrarlo con [T].'); return; }
+    fpHorse.calling = true;
+    showToast('📣 Silbaste a tu Caballo Real — trota hacia ti...');
+  }
+
+  function updateHorse(dt) {
+    if (!fpHorse.spawned) return;
+    if (fpHorse.mounted) {
+      fpHorse.x = player.x; fpHorse.z = player.z; fpHorse.y = player.y;
+      fpHorse.yaw = Math.atan2(Math.sin(player.yaw), -Math.cos(player.yaw));
+      return;
+    }
+    fpHorse.y = floorY(fpHorse.x / TILE, fpHorse.z / TILE);
+    if (fpHorse.tied || !fpHorse.calling) { fpHorse.moving = false; return; }
+    const dx = player.x - fpHorse.x, dz = player.z - fpHorse.z, dist = Math.hypot(dx, dz);
+    if (dist < 3.4) { fpHorse.calling = false; fpHorse.moving = false; return; }
+    const spd = dist > 18 ? 13.5 : 8.8;
+    const step = Math.min(dist - 3.0, spd * dt);
+    const nx = fpHorse.x + (dx / dist) * step, nz = fpHorse.z + (dz / dist) * step;
+    if (!solidAt(nx, nz, 0.55)) {
+      fpHorse.x = nx; fpHorse.z = nz;
+      fpHorse.y = floorY(nx / TILE, nz / TILE);
+      fpHorse.yaw = Math.atan2(dx, dz);
+      fpHorse.moving = true;
+      fpHorse.phase += dt * spd * 1.4;
+    } else {
+      fpHorse.calling = false; fpHorse.moving = false;
+    }
+  }
+
+  function toggleArmyFollow(armyId) {
+    const a = state.armies.find(x => x.id === armyId && x.owner === 'player');
+    if (!a) return;
+    if (followingArmies.has(armyId)) {
+      followingArmies.delete(armyId);
+      a.waypoints = [];
+      showToast(`🛑 "${a.name}" mantiene su posición.`);
+    } else {
+      if (a.inCampId) a.inCampId = null;
+      followingArmies.add(armyId);
+      showToast(`🎺 "${a.name}" ahora te sigue en formación!`);
+    }
+    if (troopsModalOpen) renderTroopsModal();
+  }
+
+  function recruitEscortUnit(unitKey) {
+    const costs = {
+      infantry: { food: 8,  gold: 6,  wood: 0, name: 'Infantería' },
+      archers:  { food: 8,  gold: 8,  wood: 4, name: 'Arqueros' },
+      cavalry:  { food: 12, gold: 14, wood: 0, name: 'Caballería' },
+      siege:    { food: 6,  gold: 16, wood: 14, name: 'Asedio' },
+    };
+    const c = costs[unitKey];
+    if (!c) return;
+    if (state.food < c.food || state.gold < c.gold || state.wood < c.wood) {
+      showToast(`Recursos insuficientes para ${c.name}.`);
+      return;
+    }
+    state.food -= c.food; state.gold -= c.gold; state.wood -= c.wood;
+    // Busca una legión que ya te siga, o crea tu propia Escolta Real justo detrás de ti!
+    let targetArmy = state.armies.find(a => a.owner === 'player' && followingArmies.has(a.id));
+    if (!targetArmy) {
+      const sx = (player.x - Math.sin(player.yaw) * 6.5) / TILE;
+      const sy = (player.z + Math.cos(player.yaw) * 6.5) / TILE;
+      targetArmy = RR.createArmy('player', 'royal', sx, sy, { infantry: 0, archers: 0, cavalry: 0, siege: 0 }, 'Escolta Real', 'line');
+      followingArmies.add(targetArmy.id);
+    }
+    targetArmy.units[unitKey] = (targetArmy.units[unitKey] || 0) + 1;
+    showToast(`🎺 +1 ${c.name} unido a "${targetArmy.name}" (siguiéndote)!`);
+    if (troopsModalOpen) renderTroopsModal();
+  }
+
+  function updateFollowingArmies(dt) {
+    if (!followingArmies.size) return;
+    const active = [];
+    for (const id of [...followingArmies]) {
+      const a = state.armies.find(x => x.id === id && x.owner === 'player');
+      if (!a) { followingArmies.delete(id); continue; }
+      active.push(a);
+    }
+    const pFx = Math.sin(player.yaw), pFz = -Math.cos(player.yaw);
+    const pRx = Math.cos(player.yaw), pRz = Math.sin(player.yaw);
+    active.forEach((a, idx) => {
+      const spread = (idx - (active.length - 1) / 2) * 5.4;
+      const back = 6.2 + Math.floor(idx / 2) * 3.8;
+      const tx = (player.x - pFx * back + pRx * spread) / TILE;
+      const ty = (player.z - pFz * back + pRz * spread) / TILE;
+      const dx = tx - a.gx, dy = ty - a.gy, distTiles = Math.hypot(dx, dy);
+      if (distTiles > 0.45) {
+        // Marchan rápido si vas a caballo para no quedarse atrás!
+        const baseTilesPerSec = fpHorse.mounted ? (distTiles > 3 ? 2.45 : 1.55) : (distTiles > 2.5 ? 1.45 : 0.95);
+        const step = Math.min(distTiles - 0.35, baseTilesPerSec * dt);
+        const baseAng = Math.atan2(dy, dx);
+        let moved = false;
+        for (const off of [0, 0.55, -0.55, 1.1, -1.1]) {
+          const ang = baseAng + off;
+          const nx = a.gx + Math.cos(ang) * step, ny = a.gy + Math.sin(ang) * step;
+          const ns = sampleTerrain(nx, ny);
+          if (!ns.isWater || bridgeTiles.has(tileKey(Math.floor(nx), Math.floor(ny)))) {
+            a.gx = nx; a.gy = ny; a.angle = ang; moved = true; break;
+          }
+        }
+        a.waypoints = moved ? [{ gx: +tx.toFixed(1), gy: +ty.toFixed(1) }] : [];
+      } else {
+        a.waypoints = [];
+        a.angle = Math.atan2(pFz, pFx);
+      }
+    });
+  }
+
+  function toggleTroopsModal(force) {
+    const next = force !== undefined ? force : !troopsModalOpen;
+    if (next === troopsModalOpen) return;
+    troopsModalOpen = next;
+    if (troopsModalOpen) {
+      if (inv.open) toggleInventory(false);
+      document.exitPointerLock?.();
+      keys.clear();
+      player.blocking = false;
+      renderTroopsModal();
+      elTroops.style.display = 'flex';
+    } else {
+      elTroops.style.display = 'none';
+    }
+  }
+
+  function renderTroopsModal() {
+    if (!elTroops) return;
+    const myArmies = state.armies.filter(a => a.owner === 'player');
+    const totalFollowing = myArmies.filter(a => followingArmies.has(a.id))
+      .reduce((s, a) => s + a.units.infantry + a.units.archers + a.units.cavalry + a.units.siege, 0);
+    elTroops.querySelector('#fp-tr-sum').textContent = `Siguiéndote: ${totalFollowing} tropas · 🌾 ${Math.floor(state.food)} · 🪵 ${Math.floor(state.wood)} · 🪙 ${Math.floor(state.gold)}`;
+    const listEl = elTroops.querySelector('#fp-tr-list');
+    if (!myArmies.length) {
+      listEl.innerHTML = `<div style="padding:12px;color:#b9c4cc;text-align:center">No tienes ejércitos activos todavía. Recluta tropas abajo para crear tu Escolta Real al instante.</div>`;
+    } else {
+      const fmLabels = { line: 'Línea', shield: 'Escudo', wedge: 'Cuña', ambush: 'Emboscada' };
+      listEl.innerHTML = myArmies.map(a => {
+        const u = a.units;
+        const tot = u.infantry + u.archers + u.cavalry + u.siege;
+        const isF = followingArmies.has(a.id);
+        const distM = Math.round(Math.hypot(a.gx * TILE - player.x, a.gy * TILE - player.z));
+        const comp = [
+          u.infantry ? `🛡️${u.infantry}` : '',
+          u.archers ? `🏹${u.archers}` : '',
+          u.cavalry ? `🐎${u.cavalry}` : '',
+          u.siege ? `☄️${u.siege}` : '',
+        ].filter(Boolean).join(' · ');
+        const fmBtns = Object.entries(fmLabels).map(([fk, fl]) =>
+          `<button class="inv-btn${a.formation === fk ? ' on' : ''}" data-fm="${fk}" data-aid="${a.id}">${fl}</button>`
+        ).join('');
+        return `<div class="inv-item${isF ? ' equipped' : ''}">
+          <div class="inv-ico">${isF ? '🎺' : '⚔️'}</div>
+          <div class="inv-info">
+            <div class="inv-head"><strong>${a.name}</strong><span class="inv-qty">${tot} tropas · ${distM}m</span></div>
+            <div class="inv-desc">${comp || 'Sin unidades'} · Moral ${Math.round(a.morale)}%</div>
+            <div class="inv-acts">
+              <button class="inv-btn${isF ? ' on-l' : ' craft'}" data-tog="${a.id}">${isF ? '✓ Siguiéndote (Detener)' : '👣 Ordenar Seguirte'}</button>
+              ${fmBtns}
+            </div>
+          </div>
+        </div>`;
+      }).join('');
+    }
+    listEl.querySelectorAll('button[data-tog]').forEach(b => { b.onclick = () => toggleArmyFollow(b.dataset.tog); });
+    listEl.querySelectorAll('button[data-fm]').forEach(b => {
+      b.onclick = () => {
+        const a = state.armies.find(x => x.id === b.dataset.aid);
+        if (a) { a.formation = b.dataset.fm; renderTroopsModal(); }
+      };
+    });
+  }
+
   function movePlayer(dt) {
-    if (inv.open) {
+    if (inv.open || troopsModalOpen) {
       player.bobAmp = lerp(player.bobAmp, 0, Math.min(1, dt * 10));
       player.runFactor = lerp(player.runFactor, 0, Math.min(1, dt * 8));
       player.strafeTilt = lerp(player.strafeTilt, 0, Math.min(1, dt * 10));
+      player.steerT = lerp(player.steerT, 0, Math.min(1, dt * 8));
+      updateHorse(dt);
+      updateFollowingArmies(dt);
       return;
     }
     let f = -stick.y, s = stick.x;
@@ -9998,16 +10289,22 @@
     if (keys.has('arrowleft')) player.yaw -= dt * 2.2;
     if (keys.has('arrowright')) player.yaw += dt * 2.2;
 
+    const mounted = fpHorse.mounted;
+    player.mountT = lerp(player.mountT, mounted ? 1 : 0, Math.min(1, dt * 7.5));
+    player.steerT = lerp(player.steerT, clamp(s, -1, 1), Math.min(1, dt * 7.5));
+
     const len = Math.hypot(f, s);
     const wantsRun = (keys.has('shift') || len > 1.3) && f > 0.25 && !player.blocking;
     const onGround = player.vy === 0;
     let movedSpeed = 0;
 
     if (len > 0.05) {
-      // Velocidad direccional realista: avanzar es lo más rápido, caminar de lado (A/D) y hacia atrás (S) es notablemente más lento!
+      // Velocidad realista: a pie (5.2 / 10.6 m/s, lateral más lento 3.35) vs a caballo (8.4 trote / 16.5 galope!)
       const cf = clamp(f, -1, 1), csIn = clamp(s, -1, 1);
-      const fwdSpd = cf >= 0 ? (wantsRun ? 10.6 : 5.2) : 3.2;
-      const sideSpd = wantsRun ? 4.8 : 3.35; // caminar lateral: ~35% más lento que caminar de frente!
+      const fwdSpd = mounted
+        ? (cf >= 0 ? (wantsRun ? 16.5 : 8.4) : 2.6)
+        : (cf >= 0 ? (wantsRun ? 10.6 : 5.2) : 3.2);
+      const sideSpd = mounted ? 3.8 : (wantsRun ? 4.8 : 3.35);
       let vf = cf * fwdSpd, vs = csIn * sideSpd;
       const curMag = Math.hypot(vf, vs), capMag = Math.max(Math.abs(vf), Math.abs(vs));
       if (curMag > capMag && curMag > 0.001) { const sc = capMag / curMag; vf *= sc; vs *= sc; }
@@ -10020,18 +10317,20 @@
       const sn = Math.sin(player.yaw), cs = Math.cos(player.yaw);
       const dx = (sn * vf + cs * vs) * dt, dz = (-cs * vf + sn * vs) * dt;
       const oldX = player.x, oldZ = player.z;
-      const stuck = solidAt(player.x, player.z, 0.35);
-      if (stuck || !solidAt(player.x + dx, player.z, 0.35)) player.x += dx;
-      if (stuck || !solidAt(player.x, player.z + dz, 0.35)) player.z += dz;
+      const colRad = mounted ? 0.55 : 0.35;
+      const stuck = solidAt(player.x, player.z, colRad);
+      if (stuck || !solidAt(player.x + dx, player.z, colRad)) player.x += dx;
+      if (stuck || !solidAt(player.x, player.z + dz, colRad)) player.z += dz;
       movedSpeed = Math.hypot(player.x - oldX, player.z - oldZ) / Math.max(dt, 0.001);
     }
 
     const moving = movedSpeed > 0.35 && onGround;
-    const isRunning = moving && wantsRun && movedSpeed > 6.2;
+    const runThresh = mounted ? 10.5 : 6.2;
+    const isRunning = moving && wantsRun && movedSpeed > runThresh;
     player.runFactor = lerp(player.runFactor, isRunning ? 1 : 0, Math.min(1, dt * 7.5));
-    player.bobAmp = lerp(player.bobAmp, moving ? (isRunning ? 1.0 : clamp(movedSpeed / 5.2, 0.35, 0.72)) : 0, Math.min(1, dt * 10));
-    if (moving) player.bob += dt * (isRunning ? 7.2 : 4.7) * clamp(movedSpeed / (isRunning ? 9.2 : 4.6), 0.65, 1.35);
-    player.strafeTilt = lerp(player.strafeTilt, clamp(-s, -1, 1) * 0.026, Math.min(1, dt * 9));
+    player.bobAmp = lerp(player.bobAmp, moving ? (isRunning ? 1.0 : clamp(movedSpeed / (mounted ? 8.2 : 5.2), 0.35, 0.74)) : 0, Math.min(1, dt * 10));
+    if (moving) player.bob += dt * (mounted ? (isRunning ? 8.8 : 6.0) : (isRunning ? 7.2 : 4.7)) * clamp(movedSpeed / (mounted ? (isRunning ? 14 : 7.5) : (isRunning ? 9.2 : 4.6)), 0.65, 1.35);
+    player.strafeTilt = lerp(player.strafeTilt, clamp(-s, -1, 1) * (mounted ? 0.036 : 0.026), Math.min(1, dt * 9));
     player.swayX = lerp(player.swayX, 0, Math.min(1, dt * 10));
     player.swayY = lerp(player.swayY, 0, Math.min(1, dt * 10));
     player.landDip = lerp(player.landDip, 0, Math.min(1, dt * 11));
@@ -10065,9 +10364,11 @@
     player.vy -= 18 * dt;
     player.y += player.vy * dt;
     if (player.y <= floor || (player.vy <= 0 && player.y - floor < 0.45)) {
-      if (prevVy < -3.5) player.landDip = Math.min(0.16, -prevVy * 0.015);
+      if (prevVy < -3.5) player.landDip = Math.min(0.18, -prevVy * 0.015);
       player.y = floor; player.vy = 0;
     }
+    updateHorse(dt);
+    updateFollowingArmies(dt);
   }
 
   function deployFromInventory(itemId) {
@@ -10323,6 +10624,25 @@
       addOval(b, 0, 0.22, -0.19, 0.048, 0.040, 0.048, 6, 4, '#9c968b', T.STONE);
       for (const sx of [-0.15, 0.15]) for (const sz of [-0.10, 0.10]) addOval(b, sx, -0.04, sz, 0.025, 0.06, 0.06, 7, 4, '#543822', T.PLANK);
     });
+    if (id === 'horse_neck') return mesh('vm:horse_neck:v1', b => {
+      // Cuello arqueado del Caballo Real en 1ª persona: gualdrapa roja, crin negra, orejas alertas, testera y riendas!
+      const coat = '#784b2d', darkCoat = '#59361f', mane = '#26170e';
+      addOval(b, 0, -0.34, 0.25, 0.34, 0.28, 0.42, 10, 5, '#b83732', T.CLOTH);
+      b.box(0, -0.18, 0.45, 0.46, 0.045, 0.08, '#d8b562', T.PLAIN, { all: true });
+      addTube(b, [0, -0.32, 0.32], [0, 0.08, 0.64], 0.22, 0.16, 10, coat, T.CLOTH);
+      addTube(b, [0,  0.08, 0.64], [0, 0.34, 0.80], 0.16, 0.135, 10, coat, T.CLOTH);
+      // Crin oscura esculpida
+      addTube(b, [0, -0.16, 0.18], [0, 0.16, 0.50], 0.068, 0.062, 6, mane, T.STRAW);
+      addTube(b, [0,  0.16, 0.50], [0, 0.40, 0.68], 0.062, 0.045, 6, mane, T.STRAW);
+      // Cabeza + hocico + testera de acero + orejas puntiagudas
+      addTube(b, [0, 0.34, 0.78], [0, 0.16, 1.24], 0.15, 0.095, 9, coat, T.CLOTH);
+      addOval(b, 0, 0.15, 1.25, 0.095, 0.088, 0.095, 8, 4, darkCoat, T.CLOTH);
+      addTube(b, [0, 0.41, 0.85], [0, 0.26, 1.18], 0.075, 0.048, 7, '#bcc7d0', T.PLAIN);
+      for (const s of [-1, 1]) {
+        addTube(b, [s * 0.085, 0.40, 0.72], [s * 0.105, 0.58, 0.75], 0.038, 0.012, 6, coat, T.CLOTH);
+        addTube(b, [s * 0.10, 0.17, 1.15], [s * 0.22, -0.16, 0.18], 0.012, 0.012, 4, '#2b1b10', T.PLANK);
+      }
+    });
     return mesh('vm:arrow:v1', b => {
       addTube(b, [0, 0, -0.42], [0, 0, 0.42], 0.016, 0.014, 5, '#b88f5a', T.PLANK);
       b.box(0, -0.02, 0.43, 0.04, 0.04, 0.12, '#dce5ec', T.PLAIN, { all: true });
@@ -10417,6 +10737,15 @@
         draw(m, makeCamSpaceMat(cam, lx, ly, lz, -0.16 + Math.sin(t * 8.5) * 0.02, -0.10, 0.10, 0.52));
       }
     }
+    // Cuello, crin, orejas y riendas del Caballo Real al ir montado!
+    if (player.mountT > 0.15) {
+      const hm = getVmMesh('horse_neck');
+      const gallopDip = Math.sin(player.bob * 2.0) * (0.025 + player.runFactor * 0.055) * amp;
+      const headPitch = -0.06 + Math.cos(player.bob * 2.0) * (0.03 + player.runFactor * 0.06) * amp;
+      const lyH = lerp(-1.20, -0.54, player.mountT) + gallopDip;
+      const turnY = player.steerT * 0.22 - player.swayX * 1.4;
+      draw(hm, makeCamSpaceMat(cam, -player.steerT * 0.06, lyH, 0.28, headPitch, turnY, -player.steerT * 0.06, 0.65));
+    }
     gl.depthRange(0.0, 1.0);
   }
 
@@ -10433,12 +10762,13 @@
     }
     player.y = floorY(player.x / TILE, player.z / TILE);
     player.vy = 0; player.yaw = yaw; player.pitch = castle ? 0.18 : 0.02;
+    spawnHorseNearPlayer();
   }
 
   // ===========================================================================
   // INTERFAZ (HUD + HOTBAR 1-6 + INVENTARIO PIXEL-ART CON TECLA E!)
   // ===========================================================================
-  let root, elRes, elNews, elPrompt, elHelp, elMap, elTime, elPx, elInvBtn, elHotbar, elInv, elToast, elLoading, elStick, mapCtx;
+  let root, elRes, elNews, elPrompt, elHelp, elMap, elTime, elPx, elInvBtn, elTroopsBtn, elHorseBtn, elHotbar, elInv, elTroops, elToast, elLoading, elStick, mapCtx;
   let target = null, mapTimer = 0, scanTimer = 0, frameNo = 0;
 
   const CSS = `
@@ -10471,12 +10801,16 @@
     .fp-slot .sh{position:absolute;right:4px;top:2px;font-size:9px;font-weight:800;padding:0 3px;border-radius:3px}
     .fp-slot .sh.r{background:#d8a33a;color:#1b1307}
     .fp-slot .sh.l{background:#4a93d4;color:#0a1622}
-    #fp-inv{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(10,15,20,.72);z-index:35;backdrop-filter:blur(2px)}
+    #fp-inv,#fp-troops{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(10,15,20,.72);z-index:35;backdrop-filter:blur(2px)}
     .inv-panel{width:min(760px,94vw);max-height:86vh;overflow-y:auto;background:rgba(20,28,34,.96);border:2px solid #d8b562;border-radius:12px;padding:16px 18px;box-shadow:0 18px 48px rgba(0,0,0,.65)}
     .inv-top{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid rgba(216,181,98,.35);padding-bottom:10px;margin-bottom:12px}
     .inv-top h3{margin:0;font-size:18px;color:#f7dc7e}
-    #fp-inv-res{font-size:13px;color:#dfd4b8;font-weight:600}
-    #fp-inv-close{background:#7d2622;color:#fff;border:1px solid #d8b562;border-radius:7px;padding:5px 11px;font-weight:700;cursor:pointer}
+    #fp-inv-res,#fp-tr-sum{font-size:13px;color:#dfd4b8;font-weight:600}
+    #fp-inv-close,#fp-tr-close{background:#7d2622;color:#fff;border:1px solid #d8b562;border-radius:7px;padding:5px 11px;font-weight:700;cursor:pointer}
+    .tr-bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+    .tr-rec{border-top:1px solid rgba(216,181,98,.3);padding-top:12px;margin-top:12px}
+    .tr-rec h4{margin:0 0 8px;font-size:13px;color:#f7dc7e;text-transform:uppercase;letter-spacing:.4px}
+    #fp-tr-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px}
     #fp-inv-eq{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
     .inv-eq-card{background:rgba(32,44,54,.92);border:1px solid rgba(216,181,98,.45);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:3px}
     .inv-eq-card span{font-size:11px;color:#b9c4cc;text-transform:uppercase;letter-spacing:.4px}
@@ -10508,14 +10842,33 @@
       <div class="fp-box" id="fp-prompt"></div>
       <div class="fp-box" id="fp-toast"></div>
       <div id="fp-hotbar"></div>
-      <div class="fp-box" id="fp-help">WASD: caminar · Shift: correr · Espacio: saltar · Clic izq.: usar objeto · Clic der./Q: escudo · E: inventario · F: interactuar · 1-6: equipo · P: pixel art · N: hora · V: mapa</div>
+      <div class="fp-box" id="fp-help">WASD: mover · Shift: correr/galopar · M: montar caballo · T: amarrar caballo · H: silbar · G: tropas · E: inventario · F: interactuar · Clic der./Q: escudo · 1-6: equipo · N: hora · V: mapa</div>
       <div class="fp-box" id="fp-loading">Construyendo el mundo…</div>
       <canvas id="fp-map" width="150" height="150"></canvas>
-      <div id="fp-btns"><button id="fp-inv-btn">🎒 [E]</button><button id="fp-px"></button><button id="fp-time"></button><button id="fp-exit">🗺️ Mapa</button></div>
+      <div id="fp-btns"><button id="fp-horse-btn">🐎 [M]</button><button id="fp-troops-btn">🎺 [G]</button><button id="fp-inv-btn">🎒 [E]</button><button id="fp-px"></button><button id="fp-time"></button><button id="fp-exit">🗺️ Mapa</button></div>
       <div id="fp-inv"><div class="inv-panel">
         <div class="inv-top"><h3>🎒 Inventario del Caballero</h3><span id="fp-inv-res"></span><button id="fp-inv-close">✕ Cerrar [E]</button></div>
         <div id="fp-inv-eq"></div>
         <div id="fp-inv-grid"></div>
+      </div></div>
+      <div id="fp-troops"><div class="inv-panel">
+        <div class="inv-top"><h3>🎺 Órdenes de Tropas</h3><span id="fp-tr-sum"></span><button id="fp-tr-close">✕ Cerrar [G]</button></div>
+        <div class="tr-bar">
+          <button class="inv-btn craft" id="fp-tr-all">👣 Que me sigan TODAS</button>
+          <button class="inv-btn" id="fp-tr-stop">🛑 Detener TODAS</button>
+          <button class="inv-btn on" id="fp-tr-horse">🐎 Montar / Desmontar [M]</button>
+          <button class="inv-btn" id="fp-tr-tie">⛓️ Amarrar / Desamarrar [T]</button>
+        </div>
+        <div id="fp-tr-list"></div>
+        <div class="tr-rec">
+          <h4>⚒️ Reclutar y sumar a tu Escolta Real</h4>
+          <div class="tr-bar">
+            <button class="inv-btn craft" data-rec="infantry">🛡️ +1 Infantería (8🌾 6🪙)</button>
+            <button class="inv-btn craft" data-rec="archers">🏹 +1 Arquero (8🌾 8🪙 4🪵)</button>
+            <button class="inv-btn craft" data-rec="cavalry">🐎 +1 Caballería (12🌾 14🪙)</button>
+            <button class="inv-btn craft" data-rec="siege">☄️ +1 Asedio (6🌾 16🪙 14🪵)</button>
+          </div>
+        </div>
       </div></div>
       <button class="fp-act" id="fp-use" style="bottom:100px">⚔️</button><button class="fp-act" id="fp-jump" style="bottom:24px">⤒</button>
       <div id="fp-stick"><i></i></div>`;
@@ -10524,14 +10877,33 @@
     elRes = root.querySelector('#fp-res'); elNews = root.querySelector('#fp-news'); elPrompt = root.querySelector('#fp-prompt');
     elHelp = root.querySelector('#fp-help'); elMap = root.querySelector('#fp-map'); elTime = root.querySelector('#fp-time');
     elPx = root.querySelector('#fp-px'); elInvBtn = root.querySelector('#fp-inv-btn');
-    elHotbar = root.querySelector('#fp-hotbar'); elInv = root.querySelector('#fp-inv'); elToast = root.querySelector('#fp-toast');
+    elTroopsBtn = root.querySelector('#fp-troops-btn'); elHorseBtn = root.querySelector('#fp-horse-btn');
+    elHotbar = root.querySelector('#fp-hotbar'); elInv = root.querySelector('#fp-inv'); elTroops = root.querySelector('#fp-troops'); elToast = root.querySelector('#fp-toast');
     elLoading = root.querySelector('#fp-loading'); elStick = root.querySelector('#fp-stick');
     mapCtx = elMap.getContext('2d');
     elPx.textContent = PX_MODES[pxModeIdx].label;
     elPx.onclick = cyclePxMode;
     elInvBtn.onclick = () => toggleInventory();
+    elTroopsBtn.onclick = () => toggleTroopsModal();
+    elHorseBtn.onclick = () => toggleMountHorse();
     elInv.querySelector('#fp-inv-close').onclick = () => toggleInventory(false);
     elInv.addEventListener('click', (e) => { if (e.target === elInv) toggleInventory(false); });
+    elTroops.querySelector('#fp-tr-close').onclick = () => toggleTroopsModal(false);
+    elTroops.addEventListener('click', (e) => { if (e.target === elTroops) toggleTroopsModal(false); });
+    elTroops.querySelector('#fp-tr-all').onclick = () => {
+      state.armies.filter(a => a.owner === 'player').forEach(a => { a.inCampId = null; followingArmies.add(a.id); });
+      showToast('🎺 ¡Todas tus legiones te siguen en formación!');
+      renderTroopsModal();
+    };
+    elTroops.querySelector('#fp-tr-stop').onclick = () => {
+      for (const id of followingArmies) { const a = state.armies.find(x => x.id === id); if (a) a.waypoints = []; }
+      followingArmies.clear();
+      showToast('🛑 Todas las tropas mantienen su posición.');
+      renderTroopsModal();
+    };
+    elTroops.querySelector('#fp-tr-horse').onclick = () => { toggleTroopsModal(false); toggleMountHorse(); };
+    elTroops.querySelector('#fp-tr-tie').onclick = () => { toggleTroopsModal(false); tieHorseHere(); };
+    elTroops.querySelectorAll('button[data-rec]').forEach(b => { b.onclick = () => recruitEscortUnit(b.dataset.rec); });
     elTime.textContent = curEnv.label;
     elTime.onclick = cycleTime;
     root.querySelector('#fp-exit').onclick = exit;
@@ -10543,7 +10915,7 @@
     const fingers = new Map();
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('pointerdown', (e) => {
-      if (inv.open) return;
+      if (inv.open || troopsModalOpen) return;
       if (e.pointerType === 'mouse') {
         if (e.button === 2) { player.blocking = true; return; }
         if (document.pointerLockElement !== canvas) canvas.requestPointerLock?.()?.catch?.(() => {});
@@ -10574,27 +10946,32 @@
     canvas.addEventListener('pointercancel', up);
     window.addEventListener('mouseup', (e) => { if (e.button === 2) player.blocking = false; });
     canvas.addEventListener('wheel', (e) => {
-      if (!api.active || inv.open) return;
+      if (!api.active || inv.open || troopsModalOpen) return;
       const dir = Math.sign(e.deltaY);
       if (!dir) return;
       const idx = Math.max(0, HOTBAR_IDS.indexOf(inv.right));
       const next = HOTBAR_IDS[(idx + dir + HOTBAR_IDS.length) % HOTBAR_IDS.length];
       equipItem(next);
     }, { passive: true });
-    document.addEventListener('mousemove', (e) => { if (api.active && !inv.open && document.pointerLockElement === canvas) look(e.movementX, e.movementY); });
+    document.addEventListener('mousemove', (e) => { if (api.active && !inv.open && !troopsModalOpen && document.pointerLockElement === canvas) look(e.movementX, e.movementY); });
 
     window.addEventListener('keydown', (e) => {
       if (!api.active) return;
       const k = e.key.toLowerCase();
-      if (k === 'v' && !e.repeat && !e.defaultPrevented && !inv.open) return exit();
+      if (k === 'v' && !e.repeat && !e.defaultPrevented && !inv.open && !troopsModalOpen) return exit();
       if (k === 'escape') {
         if (inv.open) toggleInventory(false);
+        else if (troopsModalOpen) toggleTroopsModal(false);
         else if (state.selectedBuildingId || state.selectedRebelId) RR.closeModals();
         else if (document.pointerLockElement !== canvas) exit();
         return;
       }
-      if (k === 'e' && !e.repeat) { toggleInventory(); e.preventDefault(); return; }
-      if (inv.open) return;
+      if (k === 'e' && !e.repeat) { if (troopsModalOpen) toggleTroopsModal(false); toggleInventory(); e.preventDefault(); return; }
+      if (k === 'g' && !e.repeat) { toggleTroopsModal(); e.preventDefault(); return; }
+      if (inv.open || troopsModalOpen) return;
+      if (k === 'm' && !e.repeat) toggleMountHorse();
+      if (k === 't' && !e.repeat) tieHorseHere();
+      if (k === 'h' && !e.repeat) whistleHorse();
       if (k === 'f' && !e.repeat) interact();
       if (k === 'q') player.blocking = true;
       if (k >= '1' && k <= '6' && !e.repeat) equipItem(HOTBAR_IDS[Number(k) - 1]);
@@ -10619,7 +10996,7 @@
     player.swayX = clamp(player.swayX - dx * 0.00028, -0.055, 0.055);
     player.swayY = clamp(player.swayY + dy * 0.00024, -0.045, 0.045);
   }
-  function jump() { if (player.vy === 0) { player.vy = 6; player.y += 0.5; } }
+  function jump() { if (player.vy === 0) { player.vy = fpHorse.mounted ? 7.4 : 6.0; player.y += 0.5; } }
   function cycleTime() {
     // Salta instantáneamente a la siguiente fase (Día -> Atardecer Firewatch -> Noche -> Amanecer) sin detener el ciclo de 20+20 min!
     let next = TIME_PRESETS.find(p => p > dayClock + 0.04);
@@ -10631,8 +11008,7 @@
   function cyclePxMode() { pxModeIdx = (pxModeIdx + 1) % PX_MODES.length; if (elPx) elPx.textContent = PX_MODES[pxModeIdx].label; }
   function interact() {
     if (!target?.open) return;
-    document.exitPointerLock?.();
-    keys.clear();
+    if (!target.keepLock) { document.exitPointerLock?.(); keys.clear(); }
     target.open();
   }
 
@@ -10661,13 +11037,29 @@
         };
       });
     }
+    // Caballo Real personal: mirar para montar [F] o amarrar [T]!
+    if (fpHorse.spawned && !fpHorse.mounted) {
+      consider(fpHorse.x, fpHorse.z, 1.35, 5.5, () => ({
+        text: fpHorse.tied ? 'Caballo Real (amarrado) · Montar · [T] Desamarrar' : 'Caballo Real · Montar · [T] Amarrar al poste',
+        open: () => mountHorse(),
+        keepLock: true,
+      }));
+    }
     for (const c of state.citizens) consider(c.gx * TILE, c.gy * TILE, 0.5, 5, () => ({ text: `${c.name} · ${ROLE_NAMES[c.job] || ROLE_NAMES.idle} · felicidad ${Math.round(c.happiness)}%` }));
     for (const a of state.armies) if (armyVisible(a)) consider(a.gx * TILE, a.gy * TILE, 4, 14, () => {
       const n = a.units.infantry + a.units.archers + a.units.cavalry + a.units.siege;
-      return { text: `${a.owner === 'player' ? '' : '🏴 '}${a.name} · ${n} tropas · moral ${Math.round(a.morale)}%` };
+      const mine = a.owner === 'player';
+      const isF = mine && followingArmies.has(a.id);
+      return {
+        text: mine
+          ? `${isF ? 'Detener' : 'Ordenar seguir'} · ${a.name} (${n} tropas)${isF ? ' · siguiendo' : ''}`
+          : `🏴 ${a.name} · ${n} tropas · moral ${Math.round(a.morale)}%`,
+        open: mine ? () => toggleArmyFollow(a.id) : null,
+        keepLock: mine,
+      };
     });
     target = best ? best() : null;
-    elPrompt.style.display = (target && !inv.open) ? 'block' : 'none';
+    elPrompt.style.display = (target && !inv.open && !troopsModalOpen) ? 'block' : 'none';
     if (target) elPrompt.textContent = target.open ? `${touch ? '✋' : '[F]'} ${target.text}` : target.text;
   }
 
@@ -10694,7 +11086,8 @@
     }
     const dot = (gx, gy, color, s) => { c.fillStyle = color; c.fillRect((gx - pgx + R) * px - s / 2, (gy - pgy + R) * px - s / 2, s, s); };
     for (const b of state.buildings) if (b.type !== 'bridge') dot(b.gx + 0.5, b.gy + 0.5, (FACTIONS[b.facId] || FACTIONS.royal).banner1, b.type === 'castle' ? 11 : 4);
-    for (const a of state.armies) if (armyVisible(a)) dot(a.gx, a.gy, a.owner === 'player' ? '#f7dc7e' : '#e04f43', 6);
+    for (const a of state.armies) if (armyVisible(a)) dot(a.gx, a.gy, a.owner === 'player' ? (followingArmies.has(a.id) ? '#6de8ff' : '#f7dc7e') : '#e04f43', followingArmies.has(a.id) ? 7 : 6);
+    if (fpHorse.spawned && !fpHorse.mounted) dot(fpHorse.x / TILE, fpHorse.z / TILE, fpHorse.tied ? '#ffad5c' : '#ffffff', 6);
     c.translate(75, 75); c.rotate(player.yaw);
     c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 1.5;
     c.beginPath(); c.moveTo(0, -9); c.lineTo(6, 7); c.lineTo(0, 3); c.lineTo(-6, 7); c.closePath(); c.fill(); c.stroke();
@@ -10705,20 +11098,21 @@
   // BUCLE DE DIBUJO
   // ===========================================================================
   function matrices(aspect) {
-    const fov = (aspect < 1 ? 1.35 : 1.12) + player.runFactor * 0.085, f = 1 / Math.tan(fov / 2), near = 0.15, far = 1400;
+    const fov = (aspect < 1 ? 1.35 : 1.12) + player.runFactor * (fpHorse.mounted ? 0.13 : 0.085), f = 1 / Math.tan(fov / 2), near = 0.15, far = 1400;
     const cy = Math.cos(player.yaw), sy = Math.sin(player.yaw), cp = Math.cos(player.pitch), sp = Math.sin(player.pitch);
     const fwd = [sy * cp, sp, -cy * cp], r0 = [cy, 0, sy], u0 = [-sy * sp, cp, cy * sp];
-    // Balanceo natural al caminar y correr (cadencia en figura de 8 + inclinación lateral al dar pasos y strafe!)
-    const amp = player.bobAmp;
-    const bobY = Math.sin(player.bob * 2.0) * (0.044 + player.runFactor * 0.062) * amp - player.landDip;
+    // Balanceo natural a pie o al trote/galope a caballo + elevación de cámara al montar!
+    const amp = player.bobAmp, mScale = fpHorse.mounted ? 1.45 : 1.0;
+    const bobY = Math.sin(player.bob * 2.0) * (0.044 + player.runFactor * 0.068) * amp * mScale - player.landDip;
     const bobX = Math.cos(player.bob) * (0.028 + player.runFactor * 0.048) * amp;
     const roll = player.strafeTilt + Math.cos(player.bob) * (0.008 + player.runFactor * 0.015) * amp;
     const cr = Math.cos(roll), sr = Math.sin(roll);
     const right = [r0[0] * cr + u0[0] * sr, r0[1] * cr + u0[1] * sr, r0[2] * cr + u0[2] * sr];
     const up = [u0[0] * cr - r0[0] * sr, u0[1] * cr - r0[1] * sr, u0[2] * cr - r0[2] * sr];
+    const eyeH = lerp(EYE, 2.52, player.mountT);
     const eye = [
       player.x + right[0] * bobX,
-      Math.max(player.y + EYE + bobY, WATER_Y + 0.9),
+      Math.max(player.y + eyeH + bobY, WATER_Y + 0.9),
       player.z + right[2] * bobX,
     ];
     const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -10878,6 +11272,11 @@
       mapTimer = 0.25;
       drawMinimap();
       if (elTime) elTime.textContent = curEnv.label;
+      if (elHorseBtn) elHorseBtn.textContent = fpHorse.mounted ? '🐎 Bajar [M]' : fpHorse.tied ? '⛓️ Amarrado' : '🐎 [M]';
+      if (elTroopsBtn) {
+        const fc = state.armies.filter(a => a.owner === 'player' && followingArmies.has(a.id)).reduce((s, a) => s + a.units.infantry + a.units.archers + a.units.cavalry + a.units.siege, 0);
+        elTroopsBtn.textContent = fc > 0 ? `🎺 ${fc} [G]` : '🎺 [G]';
+      }
       elRes.textContent = `👑 Año ${state.turn} · 🌾 ${Math.floor(state.food)} · 🪵 ${Math.floor(state.wood)} · 🪙 ${Math.floor(state.gold)} · 👥 ${state.citizens.length}${state.speed === 0 ? ' · ⏸' : ''}`;
       const news = document.getElementById('nt-msg')?.textContent || '';
       elNews.textContent = news; elNews.style.display = news ? 'block' : 'none';
@@ -10923,6 +11322,7 @@
     if (!api.active) return;
     api.active = false;
     toggleInventory(false);
+    toggleTroopsModal(false);
     player.blocking = false;
     document.exitPointerLock?.();
     keys.clear();
@@ -10931,7 +11331,10 @@
     RR.centerOn(player.x / TILE, player.z / TILE);
   }
 
-  const api = window.PrimeraPersona = { active: false, enter, exit, frame, player, inv, toggleInventory, equipItem };
+  const api = window.PrimeraPersona = {
+    active: false, enter, exit, frame, player, inv, fpHorse, followingArmies,
+    toggleInventory, toggleTroopsModal, equipItem, mountHorse, dismountHorse, tieHorseHere, whistleHorse, toggleArmyFollow,
+  };
   document.getElementById('btn-fp').onclick = (e) => { e.currentTarget.blur(); enter(); };
 })();
   </script>
