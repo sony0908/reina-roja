@@ -264,6 +264,7 @@
 
   <nav class="tabs" id="tabs">
     <button class="tab-btn active" data-cat="all">Todo el Catálogo</button>
+    <button class="tab-btn" data-cat="personajes3d">🧑 Personajes 3D (1ª Persona)</button>
     <button class="tab-btn" data-cat="castillos">Castillos (6 Estilos)</button>
     <button class="tab-btn" data-cat="casas">Casas (6 Estilos)</button>
     <button class="tab-btn" data-cat="guerra">Guerra y Fortificación</button>
@@ -2084,7 +2085,465 @@
           desc: 'Infantería y caballería de la facción activa frente a las contramedidas evolutivas: Lanceros Antimontados y Guerrilleros de Emboscada.',
           draw: (ctx, cx, cy, t, fac) => drawArmyAndCounters(ctx, cx, cy + 2, t, fac),
         },
+        // =========================================================================
+        // PERSONAJES 3D VOXEL PIXEL-ART (MODO PRIMERA PERSONA — ARRASTRA PARA GIRAR 360°)
+        // =========================================================================
+        {
+          id: 'p3d_idle', cat: 'personajes3d', catLabel: '3D · Aldeano', is3d: true, role3d: 'idle', tall: true,
+          title: 'Aldeano / Ciudadano (3D)', axis: 'Población', axisClass: 'eco',
+          desc: 'Túnica de lino, chaleco abierto de cuero, cinturón con hebilla dorada, bolsita lateral, cabello en capas y rostro expresivo. Arrastra para rotar 360°.',
+        },
+        {
+          id: 'p3d_farm', cat: 'personajes3d', catLabel: '3D · Trabajador', is3d: true, role3d: 'farm', tall: true,
+          title: 'Campesino / Granjero (3D)', axis: '+Comida', axisClass: 'eco',
+          desc: 'Sombrero de paja tejido de ala ancha, peto con tirantes, pañuelo rojo, morral de trigo a la espalda y azada de hierro sujeta en la mano.',
+        },
+        {
+          id: 'p3d_sawmill', cat: 'personajes3d', catLabel: '3D · Trabajador', is3d: true, role3d: 'sawmill', tall: true,
+          title: 'Leñador (3D)', axis: '+Madera', axisClass: 'eco',
+          desc: 'Gorro de lana, barba frondosa, chaleco reforzado de cuero, leños atados a la espalda, guantes y hacha biselada sujeta en la mano derecha.',
+        },
+        {
+          id: 'p3d_market', cat: 'personajes3d', catLabel: '3D · Comercio', is3d: true, role3d: 'market', tall: true,
+          title: 'Mercader (3D)', axis: '+Oro', axisClass: 'eco',
+          desc: 'Boina de terciopelo con pluma, capa corta con ribete dorado, túnica bordada, bolsa de monedas y farolillo dorado luminoso.',
+        },
+        {
+          id: 'p3d_infantry', cat: 'personajes3d', catLabel: '3D · Tropa', is3d: true, role3d: 'infantry', tall: true,
+          title: 'Soldado de Infantería (3D)', axis: '⚔️ Combate', axisClass: '',
+          desc: 'Yelmo normando con nasal y penacho de facción, peto y hombreras metálicas, sobrevesta heráldica, capa ondeante, lanza larga y escudo con blasón.',
+        },
+        {
+          id: 'p3d_archers', cat: 'personajes3d', catLabel: '3D · Tropa', is3d: true, role3d: 'archers', tall: true,
+          title: 'Arquero Montaraz (3D)', axis: '🏹 Distancia', axisClass: 'def',
+          desc: 'Capucha de montaraz, coraza ligera de cuero, carcaj trasero cargado con flechas emplumadas y arco largo curvo con cuerda y flecha lista.',
+        },
+        {
+          id: 'p3d_cavalry', cat: 'personajes3d', catLabel: '3D · Caballería', is3d: true, role3d: 'cavalry', wide: true, tall: true,
+          title: 'Caballero y Corcel de Guerra (3D)', axis: '🐎 Carga', axisClass: '',
+          desc: 'Gran yelmo con visera y penacho largo, armadura de placas, lanza de justa con banderín y corcel voxel con barda de acero, gualdrapa heráldica, silla y galope articulado.',
+        },
+        {
+          id: 'p3d_spy', cat: 'personajes3d', catLabel: '3D · Agente', is3d: true, role3d: 'spy', tall: true,
+          title: 'Espía Infiltrado (3D)', axis: '🕵️ Sigilo', axisClass: 'spy',
+          desc: 'Capucha sombría profunda, máscara/pañuelo ocultando el rostro, abrigo táctico con bolsillos, capa larga oscura y daga curva reluciente.',
+        },
+        {
+          id: 'p3d_fleeing', cat: 'personajes3d', catLabel: '3D · Rebelión', is3d: true, role3d: 'fleeing', tall: true,
+          title: 'Ciudadano Rebelde (3D)', axis: '🔥 Rebelde', axisClass: '',
+          desc: 'Bandana carmesí atada a la frente, vestimenta campesina raída, morral de huida a la espalda y antorcha encendida con llama viva.',
+        },
       ];
+
+      // =========================================================================
+      // VISOR 3D VOXEL PIXEL-ART (MISMA GEOMETRÍA EXACTA QUE PRIMERA PERSONA!)
+      // =========================================================================
+      const rgb3 = (hex) => typeof hex === 'string'
+        ? [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)]
+        : hex;
+      const mul3 = (c, k) => [Math.min(255, c[0] * k), Math.min(255, c[1] * k), Math.min(255, c[2] * k)];
+
+      function collectRolePolys(role, fac, t, moving = true) {
+        const quads = [];
+        const phase = t * 5.2;
+        const sw = moving ? Math.sin(phase) * 0.52 : 0;
+        const bob = moving ? Math.abs(Math.cos(phase)) * 0.05 : 0;
+
+        // Helper para añadir una caja voxel transformada con pivote y balanceo en X (misma convención que primera persona!)
+        const addBox = (x, y0, z, w, h, d, color, tf = null, swayAmt = 0) => {
+          const c = rgb3(color);
+          const x0 = x - w / 2, x1 = x + w / 2, z0 = z - d / 2, z1 = z + d / 2, y1 = y0 + h;
+          const faces = [
+            { p: [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], n: [0, 0, 1] },
+            { p: [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], n: [0, 0, -1] },
+            { p: [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], n: [1, 0, 0] },
+            { p: [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], n: [-1, 0, 0] },
+            { p: [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], n: [0, 1, 0] },
+            { p: [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], n: [0, -1, 0] },
+          ];
+          const cx = tf ? Math.cos(tf.swing || 0) : 1, sx = tf ? Math.sin(tf.swing || 0) : 0;
+          const ox = tf ? tf.ox : 0, oy = tf ? tf.oy : 0, oz = tf ? tf.oz : 0;
+          for (const f of faces) {
+            const pts = f.p.map(pt => {
+              const rx = pt[0], ry = pt[1] * cx - pt[2] * sx, rz = pt[1] * sx + pt[2] * cx;
+              const wx = rx + ox + (swayAmt ? Math.sin(t * 3.8 + ry * 2) * swayAmt : 0);
+              return [wx, ry + oy, rz + oz];
+            });
+            const nx = f.n[0], ny = f.n[1] * cx - f.n[2] * sx, nz = f.n[1] * sx + f.n[2] * cx;
+            quads.push({ pts, n: [nx, ny, nz], c });
+          }
+        };
+
+        const addQuad = (pts, color, tf = null, sway = [0, 0, 0, 0]) => {
+          const c = rgb3(color);
+          const cx = tf ? Math.cos(tf.swing || 0) : 1, sx = tf ? Math.sin(tf.swing || 0) : 0;
+          const ox = tf ? tf.ox : 0, oy = tf ? tf.oy : 0, oz = tf ? tf.oz : 0;
+          const tpts = pts.map((pt, i) => {
+            const rx = pt[0] + Math.sin(t * 4.2 + i) * 0.08 * (sway[i] || 0);
+            const ry = pt[1] * cx - pt[2] * sx;
+            const rz = pt[1] * sx + pt[2] * cx + Math.cos(t * 3.4 + i) * 0.05 * (sway[i] || 0);
+            return [rx + ox, ry + oy, rz + oz];
+          });
+          const a = tpts[0], b = tpts[1], d = tpts[tpts.length - 1];
+          const e1 = [b[0]-a[0], b[1]-a[1], b[2]-a[2]], e2 = [d[0]-a[0], d[1]-a[1], d[2]-a[2]];
+          let n = [e1[1]*e2[2]-e1[2]*e2[1], e1[2]*e2[0]-e1[0]*e2[2], e1[0]*e2[1]-e1[1]*e2[0]];
+          const l = Math.hypot(...n) || 1; n = n.map(v => v / l);
+          quads.push({ pts: tpts, n, c, doubleSided: true });
+        };
+
+        const buildPerson = (rName, yOff, pSwing, isMoving) => {
+          const skin = '#e8bc96', skinShade = mul3(rgb3(skin), 0.86);
+          const hair = rName === 'sawmill' ? '#5c381f' : rName === 'market' ? '#3a281d' : '#4a3220';
+          const pals = {
+            idle:     { tunic: '#cfc5ae', vest: '#6e5238', trim: '#9e825a', pants: '#544a40', boot: '#38291d', sleeve: '#d8ceb8', armor: false },
+            farm:     { tunic: '#dfd5bc', vest: '#5b7240', trim: '#8aa35e', pants: '#5e503d', boot: '#3e2d1e', sleeve: '#e5dcc6', armor: false },
+            sawmill:  { tunic: '#c7b89c', vest: '#7d4f2e', trim: '#54351e', pants: '#453b33', boot: '#2e2117', sleeve: '#d4c6aa', armor: false },
+            market:   { tunic: '#943a34', vest: '#c99b3b', trim: '#f0d27a', pants: '#3b3230', boot: '#2b1e18', sleeve: '#a8453e', armor: false },
+            infantry: { tunic: fac.surcoat, vest: '#8f9aa3', trim: fac.trim, pants: '#525b63', boot: '#33383d', sleeve: '#9ca8b0', armor: true },
+            cavalry:  { tunic: fac.surcoat, vest: '#b4c0c9', trim: fac.trim, pants: '#4f5961', boot: '#2c3136', sleeve: '#aebbc4', armor: true },
+            archers:  { tunic: '#4b613c', vest: '#63462c', trim: fac.banner1, pants: '#403b31', boot: '#302419', sleeve: '#587046', armor: false },
+            spy:      { tunic: '#1e262e', vest: '#2b343e', trim: '#822c2a', pants: '#171d23', boot: '#121519', sleeve: '#222b33', armor: false },
+            fleeing:  { tunic: '#993d35', vest: '#4d3a2f', trim: '#d99a48', pants: '#3d3630', boot: '#292019', sleeve: '#a6463d', armor: false },
+          };
+          const pal = pals[rName] || pals.idle;
+          const tfB = { ox: 0, oy: yOff, oz: 0, swing: 0 };
+
+          // Torso y faldón
+          addBox(0, 0.78, 0, 0.46, 0.58, 0.26, pal.tunic, tfB);
+          addBox(0, 0.62, 0, 0.48, 0.19, 0.28, pal.armor ? fac.surcoat : pal.tunic, tfB);
+          addBox(0, 0.62, 0.145, 0.14, 0.18, 0.025, pal.trim, tfB);
+
+          if (pal.armor) {
+            addBox(0, 0.96, 0, 0.50, 0.40, 0.30, pal.vest, tfB);
+            addBox(0, 0.88, 0.155, 0.22, 0.46, 0.03, fac.surcoat, tfB);
+            addBox(0, 0.94, 0.172, 0.06, 0.34, 0.02, fac.trim, tfB);
+            addBox(0, 1.14, 0.172, 0.18, 0.055, 0.02, fac.trim, tfB);
+            for (const s of [-1, 1]) {
+              addBox(s * 0.30, 1.24, 0, 0.18, 0.15, 0.30, '#bac5cd', tfB);
+              addBox(s * 0.31, 1.22, 0, 0.19, 0.04, 0.31, fac.trim, tfB);
+            }
+          } else if (rName === 'farm') {
+            addBox(0, 0.78, 0.132, 0.36, 0.44, 0.03, pal.vest, tfB);
+            for (const s of [-1, 1]) addBox(s * 0.13, 1.18, 0, 0.07, 0.20, 0.29, pal.vest, tfB);
+            addBox(0, 1.32, 0.02, 0.30, 0.07, 0.26, '#b5483c', tfB);
+            addBox(0, 0.88, -0.20, 0.30, 0.34, 0.16, '#9c7e4c', tfB);
+            addBox(0, 1.21, -0.20, 0.24, 0.08, 0.12, '#e3c768', tfB);
+          } else if (rName === 'sawmill') {
+            for (const s of [-1, 1]) addBox(s * 0.14, 0.82, 0, 0.18, 0.54, 0.29, pal.vest, tfB);
+            addBox(0, 1.29, 0.135, 0.16, 0.08, 0.03, '#e6dcc8', tfB);
+            addBox(0, 0.90, -0.18, 0.34, 0.16, 0.12, '#69472c', tfB);
+          } else if (rName === 'market') {
+            addBox(0, 0.82, 0.135, 0.16, 0.54, 0.03, pal.vest, tfB);
+            addBox(0, 1.31, 0.01, 0.44, 0.08, 0.30, pal.trim, tfB);
+            addBox(0.24, 0.72, 0.12, 0.14, 0.15, 0.12, '#d4a948', tfB);
+          } else if (rName === 'archers') {
+            addBox(0, 0.88, 0, 0.48, 0.44, 0.29, pal.vest, tfB);
+            addBox(0, 1.26, 0.148, 0.42, 0.06, 0.03, fac.banner1, tfB);
+            addBox(0.10, 0.92, -0.21, 0.14, 0.46, 0.12, '#5c3b22', tfB);
+            addBox(0.10, 1.32, -0.21, 0.15, 0.06, 0.13, '#8a613a', tfB);
+            for (let k = -1; k <= 1; k++) {
+              addBox(0.10 + k * 0.035, 1.38, -0.21, 0.022, 0.18, 0.022, '#d8c59e', tfB);
+              addBox(0.10 + k * 0.035, 1.52, -0.21, 0.04, 0.06, 0.04, k === 0 ? fac.banner1 : '#f2ece0', tfB);
+            }
+          } else if (rName === 'spy') {
+            addBox(0, 0.84, 0, 0.49, 0.50, 0.29, pal.vest, tfB);
+            addBox(0, 1.31, 0, 0.42, 0.12, 0.30, '#181f26', tfB);
+            addBox(-0.18, 0.82, 0.155, 0.10, 0.12, 0.05, '#42362d', tfB);
+            addBox(0.16, 0.82, 0.155, 0.10, 0.12, 0.05, '#42362d', tfB);
+          } else if (rName === 'fleeing') {
+            addBox(0, 0.86, 0, 0.48, 0.46, 0.28, pal.vest, tfB);
+            addBox(0, 0.90, -0.20, 0.28, 0.32, 0.15, '#7a5a3a', tfB);
+          } else {
+            for (const s of [-1, 1]) addBox(s * 0.15, 0.82, 0, 0.17, 0.52, 0.28, pal.vest, tfB);
+            addBox(0.22, 0.74, 0.08, 0.11, 0.13, 0.10, '#593d26', tfB);
+          }
+
+          // Cinturón + hebilla
+          addBox(0, 0.80, 0, 0.51, 0.085, 0.31, '#3a271a', tfB);
+          addBox(0, 0.805, 0.158, 0.09, 0.075, 0.028, '#e3be58', tfB);
+
+          // Capa ondeante
+          if (rName === 'infantry' || rName === 'cavalry' || rName === 'spy' || rName === 'market') {
+            const capeC = rName === 'spy' ? '#171e24' : rName === 'market' ? '#7a2b27' : fac.banner2;
+            const lenY = rName === 'spy' || rName === 'cavalry' ? 0.38 : 0.56;
+            addQuad([[-0.23, 1.32, -0.15], [0.23, 1.32, -0.15], [0.28, lenY, -0.25], [-0.28, lenY, -0.25]], capeC, tfB, [0, 0, 0.5, 0.5]);
+          }
+
+          // Cuello, cabeza y rostro pixel-art
+          addBox(0, 1.36, 0, 0.16, 0.10, 0.15, skinShade, tfB);
+          addBox(0, 1.44, 0, 0.36, 0.36, 0.36, skin, tfB);
+          for (const s of [-1, 1]) addBox(s * 0.19, 1.56, -0.01, 0.04, 0.09, 0.07, skinShade, tfB);
+          addBox(0, 1.55, 0.185, 0.055, 0.065, 0.045, skinShade, tfB);
+          for (const s of [-1, 1]) {
+            addBox(s * 0.085, 1.60, 0.182, 0.068, 0.052, 0.02, '#f5f2ea', tfB);
+            addBox(s * 0.078, 1.602, 0.188, 0.036, 0.042, 0.02, '#1f1a17', tfB);
+            addBox(s * 0.085, 1.662, 0.185, 0.08, 0.028, 0.025, hair, tfB);
+          }
+          if (rName === 'spy') addBox(0, 1.44, 0.02, 0.38, 0.15, 0.37, '#1b2229', tfB);
+          else if (rName === 'sawmill') { addBox(0, 1.41, 0.06, 0.37, 0.14, 0.30, hair, tfB); addBox(0, 1.49, 0.185, 0.18, 0.04, 0.03, hair, tfB); }
+          else addBox(0, 1.495, 0.183, 0.10, 0.024, 0.02, '#a36b54', tfB);
+
+          // Casco / sombrero / capucha / cabello
+          if (rName === 'infantry') {
+            addBox(0, 1.68, 0, 0.40, 0.16, 0.40, '#aeb9c2', tfB);
+            addBox(0, 1.82, 0, 0.32, 0.08, 0.32, '#c8d2da', tfB);
+            addBox(0, 1.68, 0, 0.41, 0.04, 0.41, fac.trim, tfB);
+            addBox(0, 1.56, 0.195, 0.055, 0.15, 0.035, '#c4ced6', tfB);
+            addBox(0, 1.50, -0.17, 0.39, 0.22, 0.07, '#89949e', tfB);
+            addBox(0, 1.88, -0.02, 0.08, 0.12, 0.28, fac.banner1, tfB);
+          } else if (rName === 'cavalry') {
+            addBox(0, 1.45, 0, 0.41, 0.39, 0.41, '#bcc7cf', tfB);
+            addBox(0, 1.82, 0, 0.34, 0.07, 0.34, '#d5dfe6', tfB);
+            addBox(0, 1.60, 0.205, 0.28, 0.045, 0.03, '#1e2226', tfB);
+            addBox(0, 1.48, 0.202, 0.05, 0.34, 0.03, fac.trim, tfB);
+            addBox(0, 1.66, 0.202, 0.34, 0.04, 0.03, fac.trim, tfB);
+            addBox(0, 1.87, -0.04, 0.09, 0.14, 0.24, fac.banner1, tfB);
+            addQuad([[-0.04, 1.98, -0.15], [0.04, 1.98, -0.15], [0.04, 1.68, -0.44], [-0.04, 1.68, -0.44]], fac.banner1, tfB, [0, 0, 0.6, 0.6]);
+          } else if (rName === 'farm') {
+            addBox(0, 1.73, 0, 0.68, 0.055, 0.68, '#dec062', tfB);
+            addBox(0, 1.78, 0, 0.40, 0.05, 0.40, '#6e4929', tfB);
+            addBox(0, 1.82, 0, 0.36, 0.14, 0.36, '#e6cb73', tfB);
+          } else if (rName === 'sawmill') {
+            addBox(0, 1.72, -0.02, 0.40, 0.14, 0.40, '#7a352c', tfB);
+            addBox(0, 1.84, -0.04, 0.32, 0.09, 0.32, '#8f4137', tfB);
+            addBox(0, 1.71, 0, 0.42, 0.055, 0.42, '#5c261f', tfB);
+          } else if (rName === 'market') {
+            addBox(0, 1.73, 0, 0.46, 0.08, 0.46, '#7a2b27', tfB);
+            addBox(0.03, 1.80, -0.01, 0.42, 0.11, 0.42, '#963530', tfB);
+            addBox(0, 1.72, 0, 0.40, 0.035, 0.40, '#e3be58', tfB);
+            addBox(0.21, 1.82, 0.04, 0.05, 0.22, 0.07, '#f5efe0', tfB);
+          } else if (rName === 'archers') {
+            addBox(0, 1.72, -0.01, 0.41, 0.15, 0.42, '#3c522f', tfB);
+            addBox(0, 1.54, -0.17, 0.41, 0.22, 0.09, '#3c522f', tfB);
+            for (const s of [-1, 1]) addBox(s * 0.185, 1.56, -0.01, 0.05, 0.22, 0.38, '#3c522f', tfB);
+            addBox(0, 1.74, -0.22, 0.22, 0.12, 0.14, '#324526', tfB);
+          } else if (rName === 'spy') {
+            addBox(0, 1.71, 0.01, 0.42, 0.16, 0.44, '#181f26', tfB);
+            addBox(0, 1.48, -0.17, 0.42, 0.28, 0.10, '#181f26', tfB);
+            for (const s of [-1, 1]) addBox(s * 0.19, 1.50, 0, 0.055, 0.28, 0.40, '#181f26', tfB);
+            addBox(0, 1.72, -0.23, 0.24, 0.12, 0.14, '#12181e', tfB);
+          } else if (rName === 'fleeing') {
+            addBox(0, 1.74, -0.01, 0.39, 0.12, 0.39, hair, tfB);
+            addBox(0, 1.69, 0, 0.40, 0.065, 0.40, '#c2342d', tfB);
+            addBox(0, 1.64, -0.22, 0.10, 0.12, 0.06, '#c2342d', tfB);
+          } else {
+            addBox(0, 1.74, -0.01, 0.39, 0.11, 0.39, hair, tfB);
+            addBox(0, 1.54, -0.16, 0.39, 0.23, 0.08, hair, tfB);
+            for (const s of [-1, 1]) addBox(s * 0.175, 1.63, -0.02, 0.045, 0.15, 0.30, hair, tfB);
+            addBox(-0.06, 1.70, 0.175, 0.16, 0.06, 0.035, hair, tfB);
+          }
+
+          // Piernas articuladas
+          for (const s of [-1, 1]) {
+            const tfLeg = { ox: s * 0.12, oy: yOff + 0.78, oz: 0, swing: isMoving ? s * pSwing : 0 };
+            addBox(0, -0.44, 0, 0.17, 0.44, 0.18, pal.pants, tfLeg);
+            if (pal.armor) {
+              addBox(0, -0.42, 0.02, 0.19, 0.11, 0.19, '#b0bcc4', tfLeg);
+              addBox(0, -0.68, 0, 0.18, 0.26, 0.19, '#919da6', tfLeg);
+            } else {
+              addBox(0, -0.68, 0, 0.18, 0.24, 0.19, pal.boot, tfLeg);
+              addBox(0, -0.48, 0, 0.19, 0.05, 0.20, mul3(rgb3(pal.boot), 1.25), tfLeg);
+            }
+            addBox(0, -0.78, 0.05, 0.19, 0.12, 0.28, pal.boot, tfLeg);
+          }
+
+          // Brazo derecho + arma/herramienta
+          const holdR = (rName !== 'idle' && rName !== 'archers') ? -0.34 : 0;
+          const holdL = (rName === 'infantry' || rName === 'cavalry') ? -0.38 : rName === 'archers' ? -0.58 : 0;
+          const tfR = { ox: -0.32, oy: yOff + 1.33, oz: 0, swing: holdR + (isMoving ? (holdR ? pSwing * 0.22 : pSwing * 0.65) : 0) };
+          addBox(0, -0.34, 0, 0.15, 0.38, 0.15, pal.sleeve, tfR);
+          addBox(0, -0.46, 0, 0.14, 0.13, 0.14, pal.armor ? '#adb9c2' : (rName === 'sawmill' || rName === 'spy' ? '#382a20' : skin), tfR);
+          addBox(0, -0.56, 0.01, 0.12, 0.11, 0.12, pal.armor ? '#99a6b0' : skin, tfR);
+          if (rName === 'infantry') {
+            addBox(-0.02, -1.10, 0.12, 0.055, 2.25, 0.055, '#7a5634', tfR);
+            addBox(-0.02, 1.12, 0.12, 0.11, 0.08, 0.08, fac.banner1, tfR);
+            addBox(-0.02, 1.18, 0.12, 0.09, 0.34, 0.04, '#dde5eb', tfR);
+            addBox(-0.02, 1.50, 0.12, 0.05, 0.12, 0.03, '#f2f7fa', tfR);
+          } else if (rName === 'cavalry') {
+            addBox(-0.02, -0.85, 0.14, 0.065, 2.55, 0.065, '#785432', tfR);
+            addBox(-0.02, -0.35, 0.14, 0.16, 0.16, 0.16, fac.trim, tfR);
+            addBox(-0.02, 1.68, 0.14, 0.08, 0.34, 0.04, '#e6edf2', tfR);
+            addQuad([[-0.02, 1.32, 0.14], [-0.02, 1.64, 0.14], [-0.02, 1.48, -0.48]], fac.banner1, tfR, [0, 0, 0.6]);
+          } else if (rName === 'farm') {
+            addBox(-0.02, -0.95, 0.10, 0.05, 1.65, 0.05, '#825d38', tfR);
+            addBox(-0.02, 0.66, 0.22, 0.18, 0.05, 0.26, '#939da6', tfR);
+          } else if (rName === 'sawmill') {
+            addBox(-0.02, -0.68, 0.08, 0.055, 1.02, 0.055, '#7a5430', tfR);
+            addBox(-0.02, 0.14, 0.20, 0.05, 0.28, 0.22, '#bcc7cf', tfR);
+            addBox(-0.02, 0.16, 0.32, 0.03, 0.24, 0.05, '#e8eff5', tfR);
+          } else if (rName === 'market') {
+            addBox(0, -0.62, 0.14, 0.04, 0.16, 0.04, '#b88f38', tfR);
+            addBox(0, -0.82, 0.14, 0.16, 0.20, 0.16, '#f2cc66', tfR);
+            addBox(0, -0.64, 0.14, 0.20, 0.05, 0.20, '#594228', tfR);
+            addBox(0, -0.86, 0.14, 0.20, 0.05, 0.20, '#594228', tfR);
+          } else if (rName === 'spy') {
+            addBox(0, -0.56, 0.12, 0.045, 0.05, 0.14, '#362b24', tfR);
+            addBox(0, -0.56, 0.22, 0.09, 0.07, 0.03, '#8a7a5c', tfR);
+            addBox(0, -0.55, 0.40, 0.035, 0.055, 0.34, '#cfd9e0', tfR);
+          } else if (rName === 'fleeing') {
+            addBox(0, -0.58, 0.10, 0.055, 0.56, 0.055, '#5c3c22', tfR);
+            addBox(0, -0.04, 0.10, 0.12, 0.10, 0.12, '#3b2416', tfR);
+            addBox(0, 0.05, 0.10, 0.14, 0.18, 0.14, '#ff8e2b', tfR);
+            addBox(0, 0.16, 0.10, 0.08, 0.12, 0.08, '#fff07a', tfR);
+          }
+
+          // Brazo izquierdo + escudo/arco
+          const tfL = { ox: 0.32, oy: yOff + 1.33, oz: 0, swing: holdL + (isMoving ? (holdL ? -pSwing * 0.2 : -pSwing * 0.65) : 0) };
+          addBox(0, -0.34, 0, 0.15, 0.38, 0.15, pal.sleeve, tfL);
+          addBox(0, -0.46, 0, 0.14, 0.13, 0.14, pal.armor ? '#adb9c2' : (rName === 'archers' ? '#4a3220' : skin), tfL);
+          addBox(0, -0.56, 0.01, 0.12, 0.11, 0.12, pal.armor ? '#99a6b0' : skin, tfL);
+          if (rName === 'infantry' || rName === 'cavalry') {
+            addBox(0.09, -0.68, 0.10, 0.06, 0.58, 0.44, '#aeb9c2', tfL);
+            addBox(0.11, -0.63, 0.10, 0.05, 0.48, 0.34, fac.banner1, tfL);
+            addBox(0.125, -0.52, 0.10, 0.03, 0.26, 0.08, fac.trim, tfL);
+            addBox(0.125, -0.42, 0.10, 0.03, 0.08, 0.24, fac.trim, tfL);
+            addBox(0.09, -0.78, 0.10, 0.06, 0.12, 0.26, '#aeb9c2', tfL);
+          } else if (rName === 'archers') {
+            addBox(0.02, -0.70, 0.22, 0.05, 0.34, 0.06, '#8c5e32', tfL);
+            addBox(0.02, -0.38, 0.18, 0.045, 0.34, 0.055, '#9e6b3a', tfL);
+            addBox(0.02, -0.06, 0.09, 0.04, 0.22, 0.05, '#9e6b3a', tfL);
+            addBox(0.02, -1.02, 0.18, 0.045, 0.34, 0.055, '#9e6b3a', tfL);
+            addBox(0.02, -1.20, 0.09, 0.04, 0.22, 0.05, '#9e6b3a', tfL);
+            addBox(0.02, -1.16, 0.02, 0.016, 1.28, 0.016, '#e6dec8', tfL);
+            addBox(0.04, -0.54, 0.26, 0.025, 0.025, 0.56, '#d9c496', tfL);
+          }
+        };
+
+        if (role === 'cavalry') {
+          const hBob = moving ? Math.abs(Math.sin(phase)) * 0.08 : 0;
+          const tfH = { ox: 0, oy: hBob, oz: 0, swing: 0 };
+          const coat = '#73482b', darkCoat = '#54331d', mane = '#291a10';
+          addBox(0, 0.88, 0, 0.72, 0.66, 1.54, coat, tfH);
+          addBox(0, 0.94, 0.62, 0.68, 0.58, 0.36, darkCoat, tfH);
+          addBox(0, 0.94, -0.62, 0.70, 0.58, 0.36, darkCoat, tfH);
+          addBox(0, 0.78, 0, 0.78, 0.78, 1.18, fac.banner1, tfH);
+          addBox(0, 0.76, 0, 0.80, 0.08, 1.20, fac.trim, tfH);
+          addBox(0, 1.54, -0.02, 0.58, 0.12, 0.58, '#3d2718', tfH);
+          addBox(0, 1.62, -0.26, 0.54, 0.14, 0.10, '#4f331f', tfH);
+          addBox(0, 1.62, 0.24, 0.50, 0.12, 0.10, '#4f331f', tfH);
+          addBox(0, 1.28, 0.76, 0.36, 0.52, 0.42, coat, tfH);
+          addBox(0, 1.62, 0.92, 0.30, 0.44, 0.36, coat, tfH);
+          addBox(0, 1.38, 0.58, 0.12, 0.42, 0.14, mane, tfH);
+          addBox(0, 1.72, 0.74, 0.12, 0.42, 0.14, mane, tfH);
+          addBox(0, 1.84, 1.12, 0.32, 0.34, 0.42, coat, tfH);
+          addBox(0, 1.78, 1.44, 0.24, 0.24, 0.32, darkCoat, tfH);
+          addBox(0, 1.98, 1.18, 0.20, 0.10, 0.34, '#b8c3cc', tfH);
+          addBox(0, 1.84, 1.48, 0.27, 0.06, 0.06, '#3b2518', tfH);
+          for (const s of [-1, 1]) {
+            addBox(s * 0.165, 1.96, 1.16, 0.03, 0.06, 0.06, '#181412', tfH);
+            addBox(s * 0.11, 2.16, 0.98, 0.07, 0.18, 0.08, coat, tfH);
+          }
+          addQuad([[-0.08, 1.42, -0.78], [0.08, 1.42, -0.78], [0.11, 0.62, -1.16], [-0.11, 0.62, -1.16]], mane, tfH, [0, 0, 0.4, 0.4]);
+          for (let k = 0; k < 4; k++) {
+            const hSw = moving ? Math.sin(phase + (k === 0 || k === 3 ? 0 : Math.PI)) * 0.55 : 0;
+            const tfHL = { ox: k % 2 ? 0.24 : -0.24, oy: hBob + 0.94, oz: k < 2 ? 0.56 : -0.56, swing: hSw };
+            addBox(0, -0.46, 0, 0.18, 0.48, 0.20, '#664026', tfHL);
+            addBox(0, -0.82, 0, 0.14, 0.38, 0.16, '#52321c', tfHL);
+            addBox(0, -0.94, 0.02, 0.17, 0.14, 0.20, '#221811', tfHL);
+          }
+          buildPerson('cavalry', 0.94 + hBob, 0, false);
+        } else {
+          buildPerson(role, bob, sw, moving);
+        }
+        return quads;
+      }
+
+      function drawCharacter3D(ctx, w, h, role, fac, t, yaw, pitch = 0.22) {
+        const isMounted = role === 'cavalry';
+        const targetY = isMounted ? 1.38 : 0.96;
+        const camDist = isMounted ? 5.9 : 4.4;
+        const fov = Math.min(w, h) * (isMounted ? 1.48 : 1.66);
+        const cx = w * 0.5, cy = h * (isMounted ? 0.55 : 0.53);
+        const cyaw = Math.cos(yaw), syaw = Math.sin(yaw);
+        const cp = Math.cos(pitch), sp = Math.sin(pitch);
+
+        // Buffer pixel-art con Z-Buffer real por píxel (oclusión 100% exacta igual a WebGL2 + bordes pixel-art nítidos!)
+        const img = ctx.createImageData(w, h);
+        const data = img.data;
+        const zbuf = new Float32Array(w * h);
+        zbuf.fill(-1e9);
+
+        // Fondo degradado de estudio + sombra de contacto bajo pies/cascos
+        const shRx = isMounted ? w * 0.25 : w * 0.17, shRy = shRx * 0.34;
+        const shY = cy + (targetY * fov) / camDist;
+        for (let py = 0; py < h; py++) {
+          const f = py / Math.max(1, h - 1);
+          const bgR = Math.round(f < 0.55 ? 42 + (56 - 42) * (f / 0.55) : 56 + (38 - 56) * ((f - 0.55) / 0.45));
+          const bgG = Math.round(f < 0.55 ? 59 + (76 - 59) * (f / 0.55) : 76 + (55 - 76) * ((f - 0.55) / 0.45));
+          const bgB = Math.round(f < 0.55 ? 69 + (88 - 69) * (f / 0.55) : 88 + (66 - 88) * ((f - 0.55) / 0.45));
+          const dyS = (py - shY) / Math.max(1, shRy);
+          const dy2 = dyS * dyS;
+          for (let px = 0; px < w; px++) {
+            const o = (py * w + px) << 2;
+            const dxS = (px - cx) / Math.max(1, shRx);
+            const inSh = (dxS * dxS + dy2) <= 1 ? 0.62 : 1.0;
+            data[o] = (bgR * inSh) | 0; data[o+1] = (bgG * inSh) | 0; data[o+2] = (bgB * inSh) | 0; data[o+3] = 255;
+          }
+        }
+
+        const quads = collectRolePolys(role, fac, t, speedMult > 0);
+        const sun = [0.46, 0.72, 0.52];
+        const sunL = Math.hypot(...sun); sun[0]/=sunL; sun[1]/=sunL; sun[2]/=sunL;
+
+        // Rasterizador de triángulos con Z-buffer interpolado (1/d)
+        const rastTri = (a, b, c, r, g, bl) => {
+          const minX = Math.max(0, Math.floor(Math.min(a[0], b[0], c[0])));
+          const maxX = Math.min(w - 1, Math.ceil(Math.max(a[0], b[0], c[0])));
+          const minY = Math.max(0, Math.floor(Math.min(a[1], b[1], c[1])));
+          const maxY = Math.min(h - 1, Math.ceil(Math.max(a[1], b[1], c[1])));
+          const area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+          if (Math.abs(area) < 1e-4) return;
+          const invA = 1 / area;
+          for (let py = minY; py <= maxY; py++) {
+            const y = py + 0.5;
+            for (let px = minX; px <= maxX; px++) {
+              const x = px + 0.5;
+              const w0 = ((b[0] - x) * (c[1] - y) - (b[1] - y) * (c[0] - x)) * invA;
+              const w1 = ((c[0] - x) * (a[1] - y) - (c[1] - y) * (a[0] - x)) * invA;
+              const w2 = 1 - w0 - w1;
+              if (w0 < -0.001 || w1 < -0.001 || w2 < -0.001) continue;
+              const z = w0 * a[2] + w1 * b[2] + w2 * c[2];
+              const idx = py * w + px;
+              if (z > zbuf[idx]) {
+                zbuf[idx] = z;
+                const o = idx << 2;
+                data[o] = r; data[o+1] = g; data[o+2] = bl; data[o+3] = 255;
+              }
+            }
+          }
+        };
+
+        for (const q of quads) {
+          const nx1 = q.n[0] * cyaw + q.n[2] * syaw;
+          const ny1 = q.n[1];
+          const nz1 = -q.n[0] * syaw + q.n[2] * cyaw;
+          const ny2 = ny1 * cp - nz1 * sp;
+          const nz2 = ny1 * sp + nz1 * cp;
+          if (!q.doubleSided && nz2 <= -0.02) continue;
+
+          const spts = [];
+          for (const pt of q.pts) {
+            const x1 = pt[0] * cyaw + pt[2] * syaw;
+            const y1 = pt[1] - targetY;
+            const z1 = -pt[0] * syaw + pt[2] * cyaw;
+            const y2 = y1 * cp - z1 * sp;
+            const z2 = y1 * sp + z1 * cp;
+            const d = camDist - z2;
+            if (d < 0.35) continue;
+            spts.push([cx + (x1 * fov) / d, cy - (y2 * fov) / d, 1 / d]);
+          }
+          if (spts.length < 3) continue;
+          const ndotl = Math.max(0, nx1 * sun[0] + ny2 * sun[1] + nz2 * sun[2]);
+          const hemi = 0.46 + 0.16 * (ny2 * 0.5 + 0.5) + ndotl * 0.52;
+          const r = Math.min(255, Math.round(q.c[0] * hemi));
+          const g = Math.min(255, Math.round(q.c[1] * hemi));
+          const bl = Math.min(255, Math.round(q.c[2] * hemi));
+          for (let i = 1; i + 1 < spts.length; i++) {
+            rastTri(spts[0], spts[i], spts[i + 1], r, g, bl);
+          }
+        }
+        ctx.putImageData(img, 0, 0);
+      }
 
       // =========================================================================
       // MOTOR DE RENDERIZADO DEL CATÁLOGO
@@ -2108,7 +2567,7 @@
           card.innerHTML = `
             <div class="stage-wrap">
               <canvas></canvas>
-              <span class="badge">LIVE · TEXTURIZADO</span>
+              <span class="badge">${item.is3d ? '3D · ARRASTRA PARA GIRAR' : 'LIVE · TEXTURIZADO'}</span>
               <span class="cat-tag">${item.catLabel}</span>
             </div>
             <div class="card-body">
@@ -2121,7 +2580,21 @@
           `;
           gridEl.appendChild(card);
           const cv = card.querySelector('canvas');
-          runtimes.push({ item, cv, ctx: cv.getContext('2d') });
+          const rt = { item, cv, ctx: cv.getContext('2d'), yaw: 0.45, pitch: 0.18, dragging: false, lastX: 0, lastY: 0 };
+          if (item.is3d) {
+            cv.style.cursor = 'grab';
+            cv.addEventListener('pointerdown', (e) => { rt.dragging = true; rt.lastX = e.clientX; rt.lastY = e.clientY; cv.style.cursor = 'grabbing'; cv.setPointerCapture(e.pointerId); });
+            cv.addEventListener('pointermove', (e) => {
+              if (!rt.dragging) return;
+              rt.yaw += (e.clientX - rt.lastX) * 0.015;
+              rt.pitch = Math.max(-0.35, Math.min(0.65, rt.pitch + (e.clientY - rt.lastY) * 0.01));
+              rt.lastX = e.clientX; rt.lastY = e.clientY;
+            });
+            const endD = () => { rt.dragging = false; cv.style.cursor = 'grab'; };
+            cv.addEventListener('pointerup', endD);
+            cv.addEventListener('pointercancel', endD);
+          }
+          runtimes.push(rt);
         }
       }
 
@@ -2144,6 +2617,18 @@
           const { cv, ctx, item } = rc;
           const rect = cv.getBoundingClientRect();
           if (rect.width < 10 || rect.height < 10) continue;
+
+          if (item.is3d) {
+            // Render pixel-art 3D nítido (resolución 1/2 para efecto voxel pixel-art limpio + giro 360°!)
+            const lw = Math.max(96, Math.round(rect.width / 2));
+            const lh = Math.max(96, Math.round(rect.height / 2));
+            if (cv.width !== lw || cv.height !== lh) { cv.width = lw; cv.height = lh; }
+            if (!rc.dragging && speedMult > 0) rc.yaw += dt * 0.55 * speedMult;
+            ctx.imageSmoothingEnabled = false;
+            drawBg(ctx, lw, lh);
+            drawCharacter3D(ctx, lw, lh, item.role3d, fac, simTime, rc.yaw, rc.pitch);
+            continue;
+          }
 
           let effZoom = pixelZoom;
           if (item.minLw || item.minLh) {
