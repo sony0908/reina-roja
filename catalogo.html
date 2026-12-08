@@ -267,6 +267,7 @@
     <button class="tab-btn" data-cat="personajes3d">🧑 Personajes 3D (1ª Persona)</button>
     <button class="tab-btn" data-cat="naturaleza3d">🌲 Árboles y Rocas 3D</button>
     <button class="tab-btn" data-cat="castillos3d">🏰 Castillos 3D (1ª Persona)</button>
+    <button class="tab-btn" data-cat="edificios3d">🏘️ Edificios 3D (1ª Persona)</button>
     <button class="tab-btn" data-cat="castillos">Castillos (6 Estilos)</button>
     <button class="tab-btn" data-cat="casas">Casas (6 Estilos)</button>
     <button class="tab-btn" data-cat="guerra">Guerra y Fortificación</button>
@@ -2227,6 +2228,67 @@
           title: 'Fortaleza de Sierra (3D)', axis: '🛡️ Inexpugnable', axisClass: 'def',
           desc: 'Donjón monolítico escalonado de piedra oscura con contrafuertes masivos, matacanes almenados pesados, torres octogonales sin agujas y gran almenara de fuego.',
         },
+        // --- EDIFICIOS URBANOS, REINO Y GUERRA 3D (1ª PERSONA) ---
+        {
+          id: 'b3d_peasant', cat: 'edificios3d', catLabel: '3D · Vivienda', is3d: true, building3d: 'peasant',
+          title: 'Cabaña Campesina (3D)', axis: '🏡 Paja', axisClass: 'eco',
+          desc: 'Zócalo de piedra, madera rústica, tejado de paja con alero curvo, chimenea de piedra, porche con farol cálido y leña apilada.',
+        },
+        {
+          id: 'b3d_tudor', cat: 'edificios3d', catLabel: '3D · Vivienda', is3d: true, building3d: 'tudor',
+          title: 'Casa Tudor en Voladizo (3D)', axis: '🏘️ Urbana', axisClass: 'eco',
+          desc: 'Planta baja de piedra con ménsulas diagonales sosteniendo el segundo piso entramado en voladizo, buhardilla, jardineras y farol nocturno.',
+        },
+        {
+          id: 'b3d_tavern', cat: 'edificios3d', catLabel: '3D · Ciudad', is3d: true, building3d: 'tavern',
+          title: 'Taberna Medieval (3D)', axis: '🍺 Posada', axisClass: 'eco',
+          desc: 'Posada de dos plantas con voladizo entramado, letrero colgante de hierro, terraza con mesa y bancos, barriles de roble y faroles cálidos.',
+        },
+        {
+          id: 'b3d_blacksmith', cat: 'edificios3d', catLabel: '3D · Oficio', is3d: true, building3d: 'blacksmith',
+          title: 'Herrería y Fragua (3D)', axis: '⚒️ Forja', axisClass: '',
+          desc: 'Taller de piedra con cobertizo inclinado, fragua abovedada con brasas ardientes, yunque esculpido sobre tocón y tonel de templado.',
+        },
+        {
+          id: 'b3d_towerhouse', cat: 'edificios3d', catLabel: '3D · Noble', is3d: true, building3d: 'towerhouse',
+          title: 'Casa-Torre Urbana (3D)', axis: '🗼 Noble', axisClass: 'def',
+          desc: 'Torreón circular con matacán acampanado y aguja cónica curva acoplado a una vivienda entramada con techo a dos aguas.',
+        },
+        {
+          id: 'b3d_farm', cat: 'edificios3d', catLabel: '3D · Reino', is3d: true, building3d: 'farm', wide: true,
+          title: 'Granja y Trigales (3D)', axis: '🌾 Alimento', axisClass: 'eco',
+          desc: 'Casa de campo entramada con porche, almiar curvo de paja, cerca de madera, surcos de trigo ondeante y espantapájaros con sombrero cónico.',
+        },
+        {
+          id: 'b3d_sawmill', cat: 'edificios3d', catLabel: '3D · Reino', is3d: true, building3d: 'sawmill', wide: true,
+          title: 'Aserradero con Rueda (3D)', axis: '🪵 Madera', axisClass: 'eco',
+          desc: 'Molino maderero con gran rueda de radios de madera, cobertizo de sierra circular, troncos apilados, tablas recién cortadas y tocón con hacha.',
+        },
+        {
+          id: 'b3d_market', cat: 'edificios3d', catLabel: '3D · Reino', is3d: true, building3d: 'market', wide: true,
+          title: 'Plaza del Mercado (3D)', axis: '💰 Comercio', axisClass: 'eco',
+          desc: 'Plaza empedrada con fuente central octogonal, 3 puestos con toldos curvos a rayas llenos de mercancías y farolas de esquina encendidas.',
+        },
+        {
+          id: 'b3d_barracks', cat: 'edificios3d', catLabel: '3D · Guerra', is3d: true, building3d: 'barracks', wide: true,
+          title: 'Cuartel Fortificado (3D)', axis: '⚔️ Tropas', axisClass: '',
+          desc: 'Barracón de piedra con portada arqueada, torreón almenado con aguja y bandera, armero con lanzas, diana de tiro y muñeco de práctica.',
+        },
+        {
+          id: 'b3d_watchtower', cat: 'edificios3d', catLabel: '3D · Defensa', is3d: true, building3d: 'watchtower', tall: true,
+          title: 'Torre de Vigilancia (3D)', axis: '👁️ Vigía', axisClass: 'def',
+          desc: 'Base ataludada de piedra, matacán curvo, galería volada de madera para arqueros, cubierta piramidal acampanada y brasero de alarma.',
+        },
+        {
+          id: 'b3d_catapult', cat: 'edificios3d', catLabel: '3D · Asedio', is3d: true, building3d: 'catapult',
+          title: 'Catapulta de Asedio (3D)', axis: '🪨 Asedio', axisClass: '',
+          desc: 'Chasis reforzado con 4 ruedas de madera con radios, bobina de cuerda de torsión, brazo lanzador con honda cargada de roca y munición.',
+        },
+        {
+          id: 'b3d_war_camp', cat: 'edificios3d', catLabel: '3D · Guerra', is3d: true, building3d: 'war_camp',
+          title: 'Carpa de Guerra Real (3D)', axis: '⛺ Campamento', axisClass: '',
+          desc: 'Pabellón medieval acampanado a rayas de facción con cortinas abiertas, fogata en círculo de piedras con trípode y caldero, y armero.',
+        },
       ];
 
       // =========================================================================
@@ -3515,6 +3577,322 @@
       }
 
       // =========================================================================
+      // EDIFICIOS URBANOS, REINO Y GUERRA 3D ESCULPIDOS (VOLADIZOS, RUEDAS, TOLDOS!)
+      // =========================================================================
+      function collectBuildingPolys(kind, fac, t) {
+        const quads = [];
+        const pushPoly = (pts, color, doubleSided = false) => {
+          const c = rgb3(color);
+          const a = pts[0], b = pts[1], d = pts[pts.length - 1];
+          const e1 = [b[0]-a[0], b[1]-a[1], b[2]-a[2]], e2 = [d[0]-a[0], d[1]-a[1], d[2]-a[2]];
+          const n = [e1[1]*e2[2]-e1[2]*e2[1], e1[2]*e2[0]-e1[0]*e2[2], e1[0]*e2[1]-e1[1]*e2[0]];
+          const l = Math.hypot(...n) || 1;
+          quads.push({ pts, n: [n[0]/l, n[1]/l, n[2]/l], c, doubleSided });
+        };
+        const addBox = (x, y0, z, w, h, d, color) => {
+          const x0 = x - w/2, x1 = x + w/2, z0 = z - d/2, z1 = z + d/2, y1 = y0 + h;
+          pushPoly([[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]], color);
+          pushPoly([[x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0]], color);
+          pushPoly([[x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1]], color);
+          pushPoly([[x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0]], color);
+          pushPoly([[x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[x0,y1,z0]], color);
+        };
+        const addLathe = (x, y0, z, rings, seg, color, capTop = true) => {
+          const ringPts = rings.map(([r, y]) => {
+            const arr = [];
+            for (let i = 0; i < seg; i++) {
+              const a = (i / seg) * Math.PI * 2;
+              arr.push([x + Math.cos(a) * r, y0 + y, z + Math.sin(a) * r]);
+            }
+            return arr;
+          });
+          for (let r = 0; r < rings.length - 1; r++) {
+            const A = ringPts[r], B = ringPts[r + 1];
+            for (let i = 0; i < seg; i++) {
+              const j = (i + 1) % seg;
+              pushPoly([A[i], B[i], B[j], A[j]], color);
+            }
+          }
+          if (capTop && rings[rings.length - 1][0] > 0.02) pushPoly(ringPts[rings.length - 1].slice().reverse(), color);
+        };
+        const addTube = (p0, p1, r0, r1, seg, color) => {
+          const dx = p1[0]-p0[0], dy = p1[1]-p0[1], dz = p1[2]-p0[2];
+          const len = Math.hypot(dx, dy, dz) || 1, ax = [dx/len, dy/len, dz/len];
+          const up = Math.abs(ax[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
+          let u = [ax[1]*up[2]-ax[2]*up[1], ax[2]*up[0]-ax[0]*up[2], ax[0]*up[1]-ax[1]*up[0]];
+          const ul = Math.hypot(...u) || 1; u = u.map(v => v/ul);
+          const v = [ax[1]*u[2]-ax[2]*u[1], ax[2]*u[0]-ax[0]*u[2], ax[0]*u[1]-ax[1]*u[0]];
+          const A = [], B = [];
+          for (let i = 0; i < seg; i++) {
+            const a = (i / seg) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+            const ox = u[0]*ca + v[0]*sa, oy = u[1]*ca + v[1]*sa, oz = u[2]*ca + v[2]*sa;
+            A.push([p0[0] + ox*r0, p0[1] + oy*r0, p0[2] + oz*r0]);
+            B.push([p1[0] + ox*r1, p1[1] + oy*r1, p1[2] + oz*r1]);
+          }
+          for (let i = 0; i < seg; i++) {
+            const j = (i + 1) % seg;
+            pushPoly([A[i], A[j], B[j], B[i]], color);
+          }
+          if (r1 > 0.01) pushPoly(B.slice(), color);
+          if (r0 > 0.01) pushPoly(A.slice().reverse(), mul3(rgb3(color), 0.78));
+        };
+        // Tejado medieval con alero ligeramente acampanado/curvo en 2 tramos!
+        const addCurvedGable = (x, y, z, w, d, h, roofC, wallC) => {
+          const x0 = x - w/2 - 0.34, x1 = x + w/2 + 0.34;
+          const zMid = d * 0.28, zOut = d * 0.5 + 0.44;
+          const yMid = y + h * 0.46, yOut = y - 0.20;
+          // Faldón frontal (+Z) en 2 tramos curvos
+          pushPoly([[x0, yOut, z + zOut], [x1, yOut, z + zOut], [x1, yMid, z + zMid], [x0, yMid, z + zMid]], roofC, true);
+          pushPoly([[x0, yMid, z + zMid], [x1, yMid, z + zMid], [x1, y + h, z], [x0, y + h, z]], mul3(rgb3(roofC), 1.06), true);
+          // Faldón trasero (-Z)
+          pushPoly([[x1, yOut, z - zOut], [x0, yOut, z - zOut], [x0, yMid, z - zMid], [x1, yMid, z - zMid]], mul3(rgb3(roofC), 0.88), true);
+          pushPoly([[x1, yMid, z - zMid], [x0, yMid, z - zMid], [x0, y + h, z], [x1, y + h, z]], mul3(rgb3(roofC), 0.94), true);
+          // Hastiales laterales
+          for (const xx of [x - w/2, x + w/2]) pushPoly([[xx, y, z + d/2], [xx, y, z - d/2], [xx, y + h, z]], wallC, true);
+          addBox(x, y + h - 0.06, z, w + 0.78, 0.20, 0.24, mul3(rgb3(roofC), 0.65));
+        };
+        const addLantern = (x, y, z) => {
+          addBox(x, y + 0.28, z, 0.08, 0.08, 0.36, '#2f2c2a');
+          addBox(x, y, z + 0.14, 0.22, 0.26, 0.22, '#ffde6b');
+          addBox(x, y + 0.26, z + 0.14, 0.28, 0.07, 0.28, '#2f2c2a');
+        };
+        const addBarrel = (x, z) => {
+          addLathe(x, 0, z, [[0.30,0],[0.38,0.45],[0.30,0.90]], 8, '#7d5430');
+          addLathe(x, 0.16, z, [[0.36,0],[0.37,0.08]], 8, '#2e2f33', false);
+          addLathe(x, 0.68, z, [[0.36,0],[0.35,0.08]], 8, '#2e2f33', false);
+        };
+        const addCrate = (x, z, s = 0.7) => { addBox(x, 0, z, s, s, s, '#9c7446'); addBox(x, s*0.44, z, s*1.06, 0.08, s*1.06, '#5c3f26'); };
+        const addWheel = (cx, cy, cz, r, axisX = true) => {
+          const seg = 10;
+          for (let i = 0; i < seg; i++) {
+            const a0 = (i / seg) * Math.PI * 2, a1 = ((i + 1) / seg) * Math.PI * 2;
+            const p0 = axisX ? [cx, cy + Math.sin(a0)*r, cz + Math.cos(a0)*r] : [cx + Math.cos(a0)*r, cy + Math.sin(a0)*r, cz];
+            const p1 = axisX ? [cx, cy + Math.sin(a1)*r, cz + Math.cos(a1)*r] : [cx + Math.cos(a1)*r, cy + Math.sin(a1)*r, cz];
+            addTube(p0, p1, 0.085, 0.085, 5, '#5c3c22');
+            if (i % 2 === 0) addTube([cx, cy, cz], p0, 0.045, 0.045, 4, '#7d5634');
+          }
+          addTube(axisX ? [cx - 0.14, cy, cz] : [cx, cy, cz - 0.14], axisX ? [cx + 0.14, cy, cz] : [cx, cy, cz + 0.14], 0.14, 0.14, 6, '#36363b');
+        };
+        const addFlag = (x, y, z, len = 1.35, fh = 0.70) => {
+          addLathe(x, y, z, [[0.05, 0], [0.04, 1.5]], 5, '#3a3430');
+          const sw = Math.sin(t * 3.5 + x) * 0.18;
+          pushPoly([[x, y+1.45, z], [x+len, y+1.45-fh*0.2, z+sw], [x+len*0.8, y+1.45-fh*0.5, z+sw*0.7], [x+len, y+1.45-fh, z+sw], [x, y+1.45-fh, z]], fac.banner1, true);
+        };
+        // Casa medieval esculpida con voladizo (jetty), aleros curvos, porche, farol y jardineras!
+        const addHouse = (x, z, w, d, h, o = {}) => {
+          const wallC = o.wall || fac.stoneHi, roofC = o.roof || fac.roofMid;
+          const roofH = o.roofH || d * 0.50;
+          addBox(x, -0.15, z, w + 0.35, 0.50, d + 0.35, fac.stoneShade);
+          if (o.jetty && h > 4.0) {
+            const h1 = h * 0.48, h2 = h - h1;
+            addBox(x, 0.35, z, w, h1 - 0.35, d, o.baseWall || fac.stoneMid);
+            // Ménsulas diagonales de madera sosteniendo el segundo piso en voladizo!
+            const w2 = w + 0.56, d2 = d + 0.56;
+            for (const sx of [-w*0.42, -w*0.14, w*0.14, w*0.42]) {
+              addTube([x + sx, h1 - 0.55, z + d/2], [x + sx, h1 + 0.04, z + d2/2], 0.08, 0.08, 4, '#543822');
+              addTube([x + sx, h1 - 0.55, z - d/2], [x + sx, h1 + 0.04, z - d2/2], 0.08, 0.08, 4, '#543822');
+            }
+            addBox(x, h1, z, w2, h2, d2, wallC);
+            // Entramado de madera oscuro en la planta superior
+            for (const sz of [z + d2/2 + 0.04, z - d2/2 - 0.04]) {
+              for (const xx of [-w2/2 + 0.1, -w2/6, w2/6, w2/2 - 0.1]) addBox(x + xx, h1, sz, 0.15, h2, 0.08, '#543822');
+              for (const yy of [h1, h - 0.16]) addBox(x, yy, sz, w2 + 0.06, 0.16, 0.10, '#543822');
+            }
+            addCurvedGable(x, h, z, w2, d2, roofH, roofC, wallC);
+            // Ventanas luminosas arriba y abajo
+            for (const s of [-1, 1]) {
+              addBox(x + s * w2 * 0.28, h1 + 0.65, z + d2/2 + 0.06, 0.72, 0.92, 0.08, '#f7d572');
+              addBox(x + s * w * 0.30, 1.05, z + d/2 + 0.05, 0.68, 0.85, 0.08, '#f7d572');
+            }
+            addBox(x, h1 + 0.65, z + d2/2 + 0.06, 0.72, 0.92, 0.08, '#f7d572');
+            if (o.dormer) {
+              addBox(x, h + roofH*0.22, z + d2*0.30, 1.15, 1.15, 1.15, wallC);
+              addCurvedGable(x, h + roofH*0.22 + 1.15, z + d2*0.30, 1.15, 1.15, 0.65, roofC, wallC);
+              addBox(x, h + roofH*0.22 + 0.22, z + d2*0.30 + 0.60, 0.56, 0.72, 0.08, '#f7d572');
+            }
+          } else {
+            addBox(x, 0.35, z, w, h - 0.35, d, wallC);
+            if (o.timber) {
+              for (const xx of [-w/2 + 0.1, 0, w/2 - 0.1]) addBox(x + xx, 0.35, z + d/2 + 0.04, 0.15, h - 0.35, 0.08, '#543822');
+              addBox(x, h - 0.16, z + d/2 + 0.04, w + 0.06, 0.16, 0.09, '#543822');
+            }
+            addCurvedGable(x, h, z, w, d, roofH, roofC, wallC);
+            for (const s of [-1, 1]) addBox(x + s * w * 0.30, 1.05, z + d/2 + 0.05, 0.65, 0.82, 0.08, '#f7d572');
+          }
+          // Puerta de roble + porche de entrada + farol cálido!
+          if (o.door !== false) {
+            addBox(x, 0.22, z + d/2 + 0.06, 1.05, 1.95, 0.12, '#694326');
+            addBox(x, 2.25, z + d/2 + 0.34, 1.45, 0.14, 0.72, roofC);
+            addLantern(x + 0.82, 1.75, z + d/2 + 0.12);
+          }
+          if (o.chimney !== false) {
+            addBox(x + w*0.28, h - 0.2, z - d*0.22, 0.62, roofH + 0.9, 0.62, fac.stoneShade);
+            addBox(x + w*0.28, h + roofH + 0.7, z - d*0.22, 0.80, 0.20, 0.80, fac.stoneDark);
+          }
+        };
+
+        if (kind === 'peasant') {
+          addHouse(0, 0, 4.4, 3.6, 2.7, { wall: '#a9814f', roof: '#cfb055', roofH: 2.15, timber: true });
+          for (let k = 0; k < 3; k++) addTube([2.55, 0.22 + k*0.28, 0.1], [3.35, 0.22 + k*0.28, 0.1], 0.16, 0.16, 6, '#6e4c30');
+          addBarrel(-2.6, 1.1);
+        } else if (kind === 'tudor') {
+          addHouse(0, 0, 4.8, 3.8, 4.9, { wall: '#ebe0c7', baseWall: fac.stoneMid, roof: fac.roofMid, jetty: true, dormer: true });
+          addBarrel(-2.9, 1.4); addCrate(2.8, 1.4, 0.65);
+        } else if (kind === 'tavern') {
+          addHouse(0, 0, 5.6, 4.0, 5.1, { wall: '#e2d4b3', baseWall: fac.stoneShade, roof: fac.roofMid, jetty: true, dormer: true });
+          // Letrero colgante de hierro + terraza con mesa, bancos y barriles!
+          addBox(2.3, 2.7, 2.6, 0.08, 0.08, 1.0, '#2c2c30');
+          addBox(2.3, 1.95, 2.95, 0.10, 0.68, 0.78, '#d4a348');
+          addBarrel(-3.3, 1.2); addBarrel(-3.3, 0.35);
+          addBox(-1.6, 0.55, 3.0, 1.65, 0.12, 0.75, '#8a6238');
+          for (const s of [-0.65, 0.65]) addBox(-1.6 + s, 0, 3.0, 0.14, 0.55, 0.55, '#5a3d26');
+          addBox(-1.6, 0.35, 3.62, 1.55, 0.10, 0.32, '#7a5430');
+        } else if (kind === 'blacksmith') {
+          addHouse(-0.9, 0, 3.9, 3.8, 3.3, { wall: fac.stoneShade, roof: fac.roofDark });
+          // Cobertizo abierto de forja + fragua abovedada ardiente + yunque esculpido + tonel de templado!
+          for (const zz of [-1.5, 1.5]) addBox(2.9, 0, zz, 0.20, 2.45, 0.20, '#5a3d26');
+          pushPoly([[1.0, 3.2, -1.85], [3.25, 2.4, -1.85], [3.25, 2.4, 1.85], [1.0, 3.2, 1.85]], fac.roofDark, true);
+          addBox(2.1, 0, -1.0, 1.2, 1.05, 1.1, '#68615b');
+          addLathe(2.1, 1.05, -1.0, [[0.56,0],[0.36,0.95],[0.26,2.1]], 6, '#544e49');
+          addBox(2.1, 1.02, -0.75, 0.65, 0.22, 0.50, '#ff8e2b');
+          addLathe(2.2, 0, 0.65, [[0.28,0],[0.24,0.55]], 7, '#5c3c22');
+          addBox(2.2, 0.55, 0.65, 0.82, 0.24, 0.32, '#43464f');
+          addTube([2.55, 0.68, 0.65], [2.92, 0.72, 0.65], 0.13, 0.03, 6, '#545863'); // cuerno del yunque
+          addBarrel(2.8, 1.6);
+        } else if (kind === 'towerhouse') {
+          addLathe(-0.8, 0, 0, [[1.95,0],[1.75,0.9],[1.68,5.6],[1.92,6.2],[1.96,6.6]], 10, fac.stoneMid);
+          addLathe(-0.8, 6.6, 0, [[2.35,-0.1],[1.65,1.0],[0.85,2.2],[0.03,3.3]], 10, fac.roofMid);
+          addBox(-0.8, 4.4, 1.75, 0.65, 0.95, 0.10, '#f7d572');
+          addHouse(2.0, 0.5, 2.7, 3.0, 2.8, { wall: '#ebe0c7', roof: fac.roofMid, timber: true, chimney: false });
+        } else if (kind === 'farm') {
+          addBox(-1.1, -0.15, 0.2, 7.2, 0.24, 7.0, '#7a593a');
+          for (let r = 0; r < 6; r++) {
+            const zz = -2.4 + r * 0.95;
+            addBox(-1.1, 0.09, zz, 6.2, 0.12, 0.36, '#66462b');
+            for (let k = 0; k < 9; k++) {
+              const xx = -3.9 + k * 0.70, sw = Math.sin(t * 2.5 + k + r) * 0.10;
+              pushPoly([[xx-0.28,0.12,zz],[xx+0.28,0.12,zz+0.12],[xx+0.28+sw,0.95,zz+0.12],[xx-0.28+sw,0.95,zz]], r % 2 ? '#e3c76b' : '#cca44e', true);
+            }
+          }
+          addHouse(3.8, -1.2, 3.2, 3.2, 2.8, { wall: '#e6d9bc', roof: fac.roofMid, timber: true });
+          // Almiar curvo abombado de paja + espantapájaros con sombrero cónico!
+          addLathe(3.8, 0, 2.1, [[0.98,0],[1.06,0.65],[0.78,1.35],[0.06,1.95]], 10, '#deb95b');
+          addTube([-1.5, 0, 0.5], [-1.5, 1.8, 0.5], 0.06, 0.05, 5, '#6b492c');
+          addTube([-2.2, 1.32, 0.5], [-0.8, 1.32, 0.5], 0.05, 0.05, 5, '#6b492c');
+          addBox(-1.5, 0.85, 0.5, 0.58, 0.68, 0.24, fac.banner2);
+          addLathe(-1.5, 1.82, 0.5, [[0.46,0],[0.24,0.12],[0.03,0.45]], 8, '#d4b054');
+        } else if (kind === 'sawmill') {
+          addHouse(-1.0, -0.7, 4.6, 3.5, 3.1, { wall: '#9c734c', roof: fac.roofDark, timber: true });
+          // GRAN RUEDA DE MADERA con radios en el costado del aserradero!
+          addWheel(-3.45, 1.45, -0.7, 1.38, true);
+          // Cobertizo de sierra circular + pilas de troncos y tablas
+          addBox(2.7, 0.72, 0.2, 1.05, 0.20, 2.6, '#8a6238');
+          for (const zz of [-0.8, 1.2]) addBox(2.7, 0, zz, 0.82, 0.72, 0.16, '#5a3d26');
+          addLathe(2.7, 1.15, 0.2, [[0.58,0],[0.58,0.06]], 10, '#cfd8de');
+          for (let r = 0; r < 3; r++) for (let k = 0; k < 3 - r; k++) {
+            addTube([-2.3, 0.22 + r*0.36, 2.2 + k*0.44], [0.7, 0.22 + r*0.36, 2.2 + k*0.44], 0.20, 0.20, 6, '#6e4c30');
+          }
+          for (let k = 0; k < 5; k++) addBox(3.6, k*0.12, -1.8, 0.95, 0.09, 2.0, k % 2 ? '#cca066' : '#b88a50');
+        } else if (kind === 'market') {
+          addBox(0, -0.15, 0, 8.2, 0.22, 8.2, '#b8aa8f');
+          // Fuente / cruz octogonal central + 3 puestos con toldos curvos a rayas + farolas!
+          addLathe(0, 0.07, -0.1, [[1.05,0],[1.05,0.55],[0.78,0.58]], 8, fac.stoneMid);
+          addLathe(0, 0.48, -0.1, [[0.75,0],[0.75,0.08]], 8, '#3f768c');
+          addLathe(0, 0.52, -0.1, [[0.18,0],[0.14,1.2],[0.38,1.35]], 8, fac.stoneHi);
+          const stallColors = [fac.stall1, fac.stall2, fac.stall3];
+          [[-2.5, -1.8, 0], [2.5, -1.8, 1], [0, 2.4, 2]].forEach(([sx, sz, ci]) => {
+            for (const dx of [-1.1, 1.1]) for (const dz of [-0.65, 0.65]) addBox(sx + dx, 0, sz + dz, 0.12, dz > 0 ? 2.15 : 2.55, 0.12, '#5a3d26');
+            addBox(sx, 0.72, sz + 0.15, 2.25, 0.16, 1.0, '#8a6238');
+            addBox(sx, 0, sz + 0.62, 2.15, 0.72, 0.08, '#6e4c2e');
+            // Toldo a rayas en 2 tramos curvos
+            for (let k = 0; k < 6; k++) {
+              const x0 = sx - 1.26 + k * 0.42, c2 = k % 2 ? '#ede3cc' : stallColors[ci];
+              pushPoly([[x0, 2.15, sz + 0.95], [x0 + 0.42, 2.15, sz + 0.95], [x0 + 0.42, 2.68, sz - 0.75], [x0, 2.68, sz - 0.75]], c2, true);
+              pushPoly([[x0, 1.88, sz + 0.98], [x0 + 0.42, 1.88, sz + 0.98], [x0 + 0.42, 2.15, sz + 0.95], [x0, 2.15, sz + 0.95]], c2, true);
+            }
+          });
+          addCrate(-3.3, 1.9); addBarrel(3.3, 1.9);
+          addBox(3.5, 0, 3.4, 0.14, 2.8, 0.14, '#363432'); addBox(3.5, 2.8, 3.4, 0.30, 0.36, 0.30, '#ffde6b');
+        } else if (kind === 'barracks') {
+          addHouse(-1.2, -0.6, 5.4, 3.8, 3.9, { wall: fac.stoneMid, roof: fac.roofMid });
+          // Torreón de vigilancia con matacán curvo y aguja!
+          addLathe(2.9, 0, -0.6, [[1.62,0],[1.42,0.9],[1.36,5.8],[1.58,6.3],[1.60,6.7]], 10, fac.stoneMid);
+          addLathe(2.9, 6.7, -0.6, [[1.95,-0.1],[1.32,1.0],[0.65,2.1],[0.03,3.1]], 10, fac.spireMid);
+          addFlag(2.9, 9.7, -0.6);
+          // Armero de lanzas + muñeco de práctica + diana de tiro
+          addBox(1.5, 0.9, 2.9, 1.85, 0.10, 0.14, '#5a3d26');
+          for (let k = 0; k < 5; k++) addTube([0.85 + k*0.34, 0, 3.0], [0.85 + k*0.34, 2.25, 3.0], 0.035, 0.02, 5, '#8a6a45');
+          addTube([-2.9, 0, 2.9], [-2.9, 1.8, 2.9], 0.07, 0.06, 5, '#6b492c');
+          addLathe(-2.9, 0.85, 2.9, [[0.26,0],[0.24,0.80]], 8, '#d4b260');
+          addTube([-3.45, 1.35, 2.9], [-2.35, 1.35, 2.9], 0.06, 0.06, 5, '#6b492c');
+        } else if (kind === 'watchtower') {
+          // Base ataludada + matacán curvo + galería de madera volada (hourding) + cubierta piramidal + brasero!
+          addLathe(0, 0, 0, [[2.05,0],[1.68,1.3],[1.56,7.0],[1.84,7.8],[1.88,8.2]], 10, fac.stoneMid);
+          addBox(0, 0.3, 1.68, 0.95, 1.95, 0.14, '#694326');
+          addBox(0, 4.8, 1.62, 0.50, 1.05, 0.08, '#f7d572');
+          // Galería volada de madera + pilares + cubierta piramidal acampanada
+          addBox(0, 8.2, 0, 3.65, 1.15, 3.65, '#825d38');
+          for (const sx of [-1.45, 1.45]) for (const sz of [-1.45, 1.45]) addBox(sx, 9.35, sz, 0.20, 1.65, 0.20, '#543822');
+          addLathe(0, 11.0, 0, [[2.85,-0.15],[1.95,0.75],[0.95,1.65],[0.03,2.45]], 4, fac.roofMid);
+          addLathe(0, 9.35, 0, [[0.35,0],[0.52,0.70]], 8, '#38383c');
+          addLathe(0, 10.0, 0, [[0.42,0],[0.50,0.45],[0.10,1.25]], 6, '#ff8a24');
+          addFlag(0, 13.3, 0);
+        } else if (kind === 'catapult') {
+          // Chasis de roble reforzado + 4 ruedas con radios reales + bobina de torsión + brazo con honda y roca!
+          for (const zz of [-0.90, 0.90]) {
+            addBox(0, 0.50, zz, 3.7, 0.30, 0.26, '#6e4c2e');
+            addBox(0.35, 0.78, zz * 0.82, 0.28, 1.95, 0.24, '#5c3f26');
+            addTube([0.35, 2.45, zz * 0.82], [-1.25, 0.75, zz * 0.88], 0.11, 0.11, 5, '#7a5430');
+            for (const xx of [-1.35, 1.35]) addWheel(xx, 0.58, zz * 1.30, 0.58, false);
+          }
+          for (const xx of [-1.62, 1.62]) addBox(xx, 0.50, 0, 0.30, 0.30, 2.0, '#5c3f26');
+          addBox(0.35, 2.55, 0, 0.32, 0.26, 1.9, '#8a623a');
+          addTube([0.35, 0.75, -0.85], [0.35, 0.75, 0.85], 0.22, 0.22, 7, '#bda066'); // bobina de cuerda de torsión
+          addTube([0.45, 0.80, 0], [-2.15, 2.45, 0], 0.13, 0.10, 6, '#8c643f'); // brazo lanzador
+          addLathe(-2.22, 2.35, 0, [[0.34,0],[0.48,0.34]], 8, '#3b291a'); // honda
+          addLathe(-2.22, 2.62, 0, [[0.36,0],[0.42,0.22],[0.26,0.48]], 7, '#9c968b'); // roca cargada
+          for (let k = 0; k < 4; k++) addLathe(1.95 + (k % 2)*0.55, 0, 1.45 + (k > 1 ? 0.52 : 0), [[0.32,0],[0.36,0.22],[0.18,0.42]], 6, '#8f897f');
+          addFlag(1.65, 0.80, -0.92, 1.0, 0.55);
+        } else {
+          // CARPA DE GUERRA REAL: pabellón medieval acampanado a rayas + fogata en piedras + trípode con caldero!
+          const n = 12;
+          for (let k = 0; k < n; k++) {
+            if (k === 3) continue;
+            const a0 = (k - 0.5) / n * 6.283, a1 = (k + 0.5) / n * 6.283;
+            const c = k % 2 ? fac.banner1 : '#e6dcc4';
+            const p = (a, r, y) => [Math.cos(a) * r, y, Math.sin(a) * r];
+            pushPoly([p(a0, 2.55, 0), p(a1, 2.55, 0), p(a1, 2.38, 1.55), p(a0, 2.38, 1.55)], c, true);
+            // Techo acampanado curvo en 2 tramos!
+            pushPoly([p(a0, 2.68, 1.48), p(a1, 2.68, 1.48), p(a1, 1.38, 2.55), p(a0, 1.38, 2.55)], mul3(rgb3(c), 0.94), true);
+            pushPoly([p(a0, 1.38, 2.55), p(a1, 1.38, 2.55), [0, 3.85, 0]], mul3(rgb3(c), 1.04), true);
+          }
+          addLathe(0, 3.75, 0, [[0.14,0],[0.03,0.45]], 6, fac.trim);
+          addFlag(0, 3.85, 0, 1.25, 0.62);
+          // Fogata en círculo de piedras + trípode de madera + caldero
+          for (let k = 0; k < 7; k++) { const a = k / 7 * 6.283; addLathe(3.2 + Math.cos(a)*0.58, 0, 2.0 + Math.sin(a)*0.58, [[0.22,0],[0.18,0.22]], 6, '#7d776d'); }
+          addLathe(3.2, 0.15, 2.0, [[0.38,0],[0.46,0.42],[0.08,1.15]], 6, '#ff8e2b');
+          for (let k = 0; k < 3; k++) { const a = k * 2.094; addTube([3.2 + Math.cos(a)*0.85, 0, 2.0 + Math.sin(a)*0.85], [3.2, 1.75, 2.0], 0.05, 0.04, 4, '#5a3d26'); }
+          addLathe(3.2, 0.72, 2.0, [[0.28,0],[0.36,0.24],[0.30,0.48]], 7, '#2d2e33');
+          addCrate(-3.0, 1.3); addBarrel(-3.1, 0.3);
+        }
+        return quads;
+      }
+
+      function drawBuilding3D(ctx, w, h, kind, fac, t, yaw, pitch = 0.26) {
+        const quads = collectBuildingPolys(kind, fac, speedMult > 0 ? t : 0);
+        const tall = kind === 'watchtower' || kind === 'towerhouse';
+        const wide = kind === 'farm' || kind === 'market' || kind === 'sawmill' || kind === 'barracks';
+        renderPolys3D(ctx, w, h, quads, {
+          targetY: kind === 'watchtower' ? 6.0 : kind === 'barracks' ? 3.8 : tall ? 4.8 : wide ? 2.6 : 2.9,
+          camDist: kind === 'watchtower' ? 24.5 : kind === 'barracks' ? 20.5 : tall ? 18.5 : wide ? 17.8 : 14.5,
+          fov: Math.min(w, h) * 1.45,
+          cyRatio: 0.56,
+          shRatio: 0.30,
+          yaw, pitch,
+        });
+      }
+
+      // =========================================================================
       // MOTOR DE RENDERIZADO DEL CATÁLOGO
       // =========================================================================
       let pixelZoom = 3;
@@ -3596,6 +3974,7 @@
             ctx.imageSmoothingEnabled = false;
             drawBg(ctx, lw, lh);
             if (item.castle3d) drawCastle3D(ctx, lw, lh, item.castle3d, fac, simTime, rc.yaw, rc.pitch);
+            else if (item.building3d) drawBuilding3D(ctx, lw, lh, item.building3d, fac, simTime, rc.yaw, rc.pitch);
             else if (item.nature3d) drawNature3D(ctx, lw, lh, item.nature3d, simTime, rc.yaw, rc.pitch);
             else drawCharacter3D(ctx, lw, lh, item.role3d, fac, simTime, rc.yaw, rc.pitch);
             continue;
