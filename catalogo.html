@@ -265,6 +265,7 @@
   <nav class="tabs" id="tabs">
     <button class="tab-btn active" data-cat="all">Todo el Catálogo</button>
     <button class="tab-btn" data-cat="personajes3d">🧑 Personajes 3D (1ª Persona)</button>
+    <button class="tab-btn" data-cat="naturaleza3d">🌲 Árboles y Rocas 3D</button>
     <button class="tab-btn" data-cat="castillos">Castillos (6 Estilos)</button>
     <button class="tab-btn" data-cat="casas">Casas (6 Estilos)</button>
     <button class="tab-btn" data-cat="guerra">Guerra y Fortificación</button>
@@ -2133,6 +2134,67 @@
           title: 'Ciudadano Rebelde (3D)', axis: '🔥 Rebelde', axisClass: '',
           desc: 'Bandana carmesí atada a la frente, vestimenta campesina raída, morral de huida a la espalda y antorcha encendida con llama viva.',
         },
+        // --- NATURALEZA 3D ESCULPIDA POR BIOMA (1ª PERSONA) ---
+        {
+          id: 'n3d_boreal_pine', cat: 'naturaleza3d', catLabel: '3D · Bosque Boreal', is3d: true, nature3d: 'boreal_pine', tall: true,
+          title: 'Pino Boreal Esculpido (3D)', axis: '🌲 Conífera', axisClass: 'eco',
+          desc: 'Raíces acanaladas, tronco inclinado con ramas secas bajas y 5 coronas de ramas colgantes en estrella con follaje profundo.',
+        },
+        {
+          id: 'n3d_olive_oak', cat: 'naturaleza3d', catLabel: '3D · Valle', is3d: true, nature3d: 'olive_oak', tall: true,
+          title: 'Roble Verde Oliva (3D)', axis: '🌳 Caducifolio', axisClass: 'eco',
+          desc: 'Raíces anchas, tronco curvo nudoso bifurcado en 4 ramas mayores y copa multicapa en nubes de follaje ondeante.',
+        },
+        {
+          id: 'n3d_golden_oak', cat: 'naturaleza3d', catLabel: '3D · Valle / Sabana', is3d: true, nature3d: 'golden_oak', tall: true,
+          title: 'Roble Dorado / Acacia (3D)', axis: '🍂 Otoño', axisClass: 'eco',
+          desc: 'Tronco retorcido de corteza oscura con ramas abiertas sosteniendo terrazas de hojas doradas y ámbar iluminadas por el sol.',
+        },
+        {
+          id: 'n3d_crimson_maple', cat: 'naturaleza3d', catLabel: '3D · Valle Otoñal', is3d: true, nature3d: 'crimson_maple', tall: true,
+          title: 'Arce Otoñal Carmesí (3D)', axis: '🍁 Carmesí', axisClass: '',
+          desc: 'Tronco elegante ligeramente arqueado, ramificación ascendente y follaje en capas rojo cobrizo con destellos albaricoque.',
+        },
+        {
+          id: 'n3d_snow_fir', cat: 'naturaleza3d', catLabel: '3D · Tundra', is3d: true, nature3d: 'snow_fir', tall: true,
+          title: 'Abeto Nevado de Tundra (3D)', axis: '❄️ Helado', axisClass: 'def',
+          desc: 'Tronco escarchado con ramas azul-verdosas vencidas por el peso de gruesos mantos curvos de nieve blanca en cada piso.',
+        },
+        {
+          id: 'n3d_desert_palm', cat: 'naturaleza3d', catLabel: '3D · Oasis', is3d: true, nature3d: 'desert_palm', tall: true,
+          title: 'Palmera de Oasis (3D)', axis: '🌴 Árido', axisClass: 'eco',
+          desc: 'Tronco segmentado con curvatura orgánica en S, racimo de cocos bajo la corona y 8 frondas arqueadas en 3 tramos que caen con el viento.',
+        },
+        {
+          id: 'n3d_rock_valley', cat: 'naturaleza3d', catLabel: '3D · Valle', is3d: true, nature3d: 'rock_valley',
+          title: 'Roca Granítica con Musgo (3D)', axis: '🪨 Valle', axisClass: 'eco',
+          desc: 'Peñasco facetado de granito acompañado de piedras menores, coronado con almohadillas curvas de musgo esmeralda y brotes.',
+        },
+        {
+          id: 'n3d_rock_tundra', cat: 'naturaleza3d', catLabel: '3D · Tundra', is3d: true, nature3d: 'rock_tundra',
+          title: 'Risco Helado con Nieve (3D)', axis: '🏔️ Tundra', axisClass: 'def',
+          desc: 'Bloques angulosos de pizarra azulada inclinados con acumulaciones esculpidas de nieve sobre sus repisas superiores.',
+        },
+        {
+          id: 'n3d_rock_glacier', cat: 'naturaleza3d', catLabel: '3D · Glaciar', is3d: true, nature3d: 'rock_glacier',
+          title: 'Cristales de Hielo Glacial (3D)', axis: '🧊 Glaciar', axisClass: 'def',
+          desc: 'Cúmulo de agujas hexagonales de hielo biseladas en ángulos dramáticos con degradado de turquesa profundo a punta cristalina.',
+        },
+        {
+          id: 'n3d_rock_desert', cat: 'naturaleza3d', catLabel: '3D · Desierto', is3d: true, nature3d: 'rock_desert',
+          title: 'Arenisca Estratificada (3D)', axis: '🏜️ Desierto', axisClass: '',
+          desc: 'Formación mesetaria de arenisca ocre y terracota tallada por el viento en estratos curvos con guijarros arenosos en la base.',
+        },
+        {
+          id: 'n3d_rock_savanna', cat: 'naturaleza3d', catLabel: '3D · Sabana', is3d: true, nature3d: 'rock_savanna',
+          title: 'Kopje de Granito Ocre (3D)', axis: '🌾 Sabana', axisClass: 'eco',
+          desc: 'Domos redondeados de granito cálido erosionado apilados naturalmente con grietas y matojos dorados secos.',
+        },
+        {
+          id: 'n3d_rock_coast', cat: 'naturaleza3d', catLabel: '3D · Orilla', is3d: true, nature3d: 'rock_coast',
+          title: 'Rocas Costeras Húmedas (3D)', axis: '🌊 Costa', axisClass: 'def',
+          desc: 'Peñascos ribereños suavizados por el oleaje con base oscura húmeda, crestas grises secas y cantos rodados alrededor.',
+        },
       ];
 
       // =========================================================================
@@ -2629,12 +2691,9 @@
         return quads;
       }
 
-      function drawCharacter3D(ctx, w, h, role, fac, t, yaw, pitch = 0.22) {
-        const isMounted = role === 'cavalry';
-        const targetY = isMounted ? 1.38 : 0.96;
-        const camDist = isMounted ? 5.9 : 4.4;
-        const fov = Math.min(w, h) * (isMounted ? 1.48 : 1.66);
-        const cx = w * 0.5, cy = h * (isMounted ? 0.55 : 0.53);
+      function renderPolys3D(ctx, w, h, quads, cam) {
+        const { targetY, camDist, fov, cyRatio, shRatio, yaw, pitch } = cam;
+        const cx = w * 0.5, cy = h * cyRatio;
         const cyaw = Math.cos(yaw), syaw = Math.sin(yaw);
         const cp = Math.cos(pitch), sp = Math.sin(pitch);
 
@@ -2644,8 +2703,8 @@
         const zbuf = new Float32Array(w * h);
         zbuf.fill(-1e9);
 
-        // Fondo degradado de estudio + sombra de contacto bajo pies/cascos
-        const shRx = isMounted ? w * 0.25 : w * 0.17, shRy = shRx * 0.34;
+        // Fondo degradado de estudio + sombra de contacto bajo pies/raíces/rocas
+        const shRx = w * shRatio, shRy = shRx * 0.34;
         const shY = cy + (targetY * fov) / camDist;
         for (let py = 0; py < h; py++) {
           const f = py / Math.max(1, h - 1);
@@ -2662,11 +2721,9 @@
           }
         }
 
-        const quads = collectRolePolys(role, fac, t, speedMult > 0);
         const sun = [0.46, 0.72, 0.52];
         const sunL = Math.hypot(...sun); sun[0]/=sunL; sun[1]/=sunL; sun[2]/=sunL;
 
-        // Rasterizador de triángulos con Z-buffer interpolado (1/d)
         const rastTri = (a, b, c, r, g, bl) => {
           const minX = Math.max(0, Math.floor(Math.min(a[0], b[0], c[0])));
           const maxX = Math.min(w - 1, Math.ceil(Math.max(a[0], b[0], c[0])));
@@ -2725,6 +2782,316 @@
           }
         }
         ctx.putImageData(img, 0, 0);
+      }
+
+      function drawCharacter3D(ctx, w, h, role, fac, t, yaw, pitch = 0.22) {
+        const isMounted = role === 'cavalry';
+        const quads = collectRolePolys(role, fac, t, speedMult > 0);
+        renderPolys3D(ctx, w, h, quads, {
+          targetY: isMounted ? 1.38 : 0.96,
+          camDist: isMounted ? 5.9 : 4.4,
+          fov: Math.min(w, h) * (isMounted ? 1.48 : 1.66),
+          cyRatio: isMounted ? 0.55 : 0.53,
+          shRatio: isMounted ? 0.25 : 0.17,
+          yaw, pitch,
+        });
+      }
+
+      // =========================================================================
+      // ÁRBOLES Y ROCAS 3D ESCULPIDOS POR BIOMA (RAÍCES, RAMAS CURVAS, FOLLAJE EN CAPAS)
+      // =========================================================================
+      const NATURE_TREE_PALS = {
+        boreal_pine:   { dark: [36, 48, 35],  mid: [52, 69, 47],   hi: [75, 94, 62],    bark: '#543c2a' },
+        olive_oak:     { dark: [52, 65, 43],  mid: [76, 92, 59],   hi: [108, 124, 79],  bark: '#5c412d' },
+        golden_oak:    { dark: [122, 95, 42], mid: [176, 141, 56], hi: [216, 184, 86],  bark: '#543a27' },
+        crimson_maple: { dark: [116, 59, 41], mid: [158, 86, 52],  hi: [194, 120, 70],  bark: '#4d3326' },
+        snow_fir:      { dark: [48, 66, 72],  mid: [88, 112, 118], hi: [228, 238, 244], bark: '#4a3a30' },
+        desert_palm:   { dark: [78, 90, 50],  mid: [114, 126, 72], hi: [156, 166, 98],  bark: '#82623e' },
+      };
+
+      function collectNaturePolys(kind, t) {
+        const quads = [];
+        const sway = (pt, amt) => amt ? [pt[0] + Math.sin(t * 2.2 + pt[1] * 0.65) * amt, pt[1], pt[2] + Math.cos(t * 1.7 + pt[0] * 0.5) * amt * 0.5] : pt;
+        const pushPoly = (pts, color, doubleSided = false) => {
+          const c = rgb3(color);
+          const a = pts[0], b = pts[1], d = pts[pts.length - 1];
+          const e1 = [b[0]-a[0], b[1]-a[1], b[2]-a[2]], e2 = [d[0]-a[0], d[1]-a[1], d[2]-a[2]];
+          const n = [e1[1]*e2[2]-e1[2]*e2[1], e1[2]*e2[0]-e1[0]*e2[2], e1[0]*e2[1]-e1[1]*e2[0]];
+          const l = Math.hypot(...n) || 1;
+          quads.push({ pts, n: [n[0]/l, n[1]/l, n[2]/l], c, doubleSided });
+        };
+        const addTube = (p0, p1, r0, r1, seg, color, sw0 = 0, sw1 = 0) => {
+          const q0 = sway(p0, sw0), q1 = sway(p1, sw1);
+          const dx = q1[0]-q0[0], dy = q1[1]-q0[1], dz = q1[2]-q0[2];
+          const len = Math.hypot(dx, dy, dz) || 1;
+          const ax = [dx/len, dy/len, dz/len];
+          const up = Math.abs(ax[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
+          let u = [ax[1]*up[2]-ax[2]*up[1], ax[2]*up[0]-ax[0]*up[2], ax[0]*up[1]-ax[1]*up[0]];
+          const ul = Math.hypot(...u) || 1; u = u.map(v => v/ul);
+          const v = [ax[1]*u[2]-ax[2]*u[1], ax[2]*u[0]-ax[0]*u[2], ax[0]*u[1]-ax[1]*u[0]];
+          const A = [], B = [];
+          for (let i = 0; i < seg; i++) {
+            const a = (i / seg) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+            const ox = u[0]*ca + v[0]*sa, oy = u[1]*ca + v[1]*sa, oz = u[2]*ca + v[2]*sa;
+            A.push([q0[0] + ox*r0, q0[1] + oy*r0, q0[2] + oz*r0]);
+            B.push([q1[0] + ox*r1, q1[1] + oy*r1, q1[2] + oz*r1]);
+          }
+          for (let i = 0; i < seg; i++) {
+            const j = (i + 1) % seg;
+            pushPoly([A[i], A[j], B[j], B[i]], color);
+          }
+          if (r1 > 0.01) pushPoly(B.slice(), color);
+          if (r0 > 0.01) pushPoly(A.slice().reverse(), mul3(rgb3(color), 0.78));
+        };
+        const addOval = (cx, cy, cz, rx, ry, rz, seg, stacks, color, jitter = 0, seed = 1, swAmt = 0) => {
+          const rings = [];
+          for (let s = 0; s <= stacks; s++) {
+            const f = -1 + 2 * (s / stacks);
+            const phi = Math.asin(Math.max(-1, Math.min(1, f)));
+            const cr = Math.cos(phi);
+            const arr = [];
+            for (let i = 0; i < seg; i++) {
+              const a = (i / seg) * Math.PI * 2;
+              const jn = jitter ? (1 + (Math.sin(i * 3.7 + s * 2.3 + seed * 1.9) * 0.5 + Math.cos(i * 1.9 - s * 4.1 + seed) * 0.5) * jitter) : 1;
+              arr.push(sway([cx + Math.cos(a) * Math.max(0.01, rx * cr) * jn, cy + ry * Math.sin(phi) * (1 + (jn - 1) * 0.5), cz + Math.sin(a) * Math.max(0.01, rz * cr) * jn], swAmt));
+            }
+            rings.push(arr);
+          }
+          for (let r = 0; r < stacks; r++) {
+            const A = rings[r], B = rings[r + 1];
+            for (let i = 0; i < seg; i++) {
+              const j = (i + 1) % seg;
+              pushPoly([A[i], B[i], B[j], A[j]], color);
+            }
+          }
+        };
+        // Peñasco poligonal facetado con estratos y cimas biseladas (rocas orgánicas no esféricas!)
+        const addCrag = (ox, oy, oz, rx, ry, rz, seg, ringsSpec, seed, colBot, colTop) => {
+          const rings = ringsSpec.map(([sf, yf, xOff, zOff], rIdx) => {
+            const arr = [];
+            for (let i = 0; i < seg; i++) {
+              const a = (i / seg) * Math.PI * 2 + seed * 0.7 + rIdx * 0.14;
+              const n = 0.78 + 0.36 * (0.5 + 0.5 * Math.sin(i * 2.7 + seed * 3.1 + rIdx * 1.4));
+              arr.push([ox + xOff + Math.cos(a) * rx * sf * n, oy + ry * yf, oz + zOff + Math.sin(a) * rz * sf * n]);
+            }
+            return arr;
+          });
+          for (let r = 0; r < rings.length - 1; r++) {
+            const A = rings[r], B = rings[r + 1];
+            const k = r / Math.max(1, rings.length - 2);
+            const cB = rgb3(colBot), cT = rgb3(colTop);
+            const col = [cB[0] + (cT[0] - cB[0]) * k, cB[1] + (cT[1] - cB[1]) * k, cB[2] + (cT[2] - cB[2]) * k];
+            for (let i = 0; i < seg; i++) {
+              const j = (i + 1) % seg;
+              pushPoly([A[i], B[i], B[j], A[j]], col);
+            }
+          }
+          pushPoly(rings[rings.length - 1].slice().reverse(), colTop);
+          pushPoly(rings[0].slice(), mul3(rgb3(colBot), 0.7));
+        };
+
+        if (kind === 'boreal_pine' || kind === 'snow_fir') {
+          const pal = NATURE_TREE_PALS[kind];
+          const snowy = kind === 'snow_fir';
+          // 4 raíces acanaladas agarrando la tierra + tronco cónico suavemente inclinado
+          for (let k = 0; k < 4; k++) {
+            const a = k * 1.57 + 0.35;
+            addTube([0, 0.75, 0], [Math.cos(a) * 0.78, -0.05, Math.sin(a) * 0.78], 0.24, 0.08, 5, pal.bark);
+          }
+          addTube([0, -0.05, 0], [0.08, 2.2, -0.05], 0.32, 0.20, 7, pal.bark);
+          addTube([0.08, 2.2, -0.05], [0.02, 5.2, 0.04], 0.20, 0.07, 6, pal.bark, 0, 0.04);
+          // 2 ramitas secas bajas
+          addTube([0.04, 1.05, 0], [0.62, 1.32, 0.22], 0.06, 0.02, 4, pal.bark);
+          addTube([0.04, 1.38, 0], [-0.55, 1.58, -0.28], 0.05, 0.018, 4, pal.bark);
+          // 5 pisos de ramas colgantes 3D volumétricas (cero cono liso, cero z-fighting!)
+          const tiers = 5;
+          for (let ti = 0; ti < tiers; ti++) {
+            const f = ti / (tiers - 1);
+            const yBase = 1.60 + f * 3.85;
+            const rad = 2.15 * (1 - f * 0.66);
+            const boughs = ti < 3 ? 7 : 6;
+            const swAmt = 0.04 + f * 0.09;
+            for (let k = 0; k < boughs; k++) {
+              const a = (k / boughs) * Math.PI * 2 + ti * 0.58;
+              const ca = Math.cos(a), sa = Math.sin(a);
+              const px = 0.04 * (1 - f), pz = 0;
+              const midR = rad * 0.54, tipR = rad;
+              const w = rad * 0.34;
+              const pRoot = sway([px, yBase + 0.44, pz], swAmt * 0.4);
+              const pRootB = sway([px, yBase + 0.06, pz], swAmt * 0.4);
+              const pMidL = sway([px + ca * midR - sa * w, yBase + 0.04, pz + sa * midR + ca * w], swAmt * 0.7);
+              const pMidR = sway([px + ca * midR + sa * w, yBase + 0.04, pz + sa * midR - ca * w], swAmt * 0.7);
+              const pMidTop = sway([px + ca * midR * 0.88, yBase + 0.46, pz + sa * midR * 0.88], swAmt * 0.7);
+              const pTip = sway([px + ca * tipR, yBase - 0.36 * (1 - f * 0.45), pz + sa * tipR], swAmt);
+              const colTop = snowy ? pal.mid : (ti % 2 ? pal.hi : pal.mid);
+              const colBot = pal.dark;
+              // Volumen 3D completo de cada rama (cresta superior + caras laterales inferiores separadas)
+              pushPoly([pRoot, pMidTop, pTip, pMidL], colTop, true);
+              pushPoly([pRoot, pMidR, pTip, pMidTop], mul3(colTop, 0.90), true);
+              pushPoly([pRootB, pMidL, pTip], colBot, true);
+              pushPoly([pRootB, pTip, pMidR], mul3(colBot, 0.88), true);
+              // Grueso manto curvo de nieve esculpido bien separado sobre la cresta del abeto nevado
+              if (snowy) {
+                const snRoot = [pRoot[0], pRoot[1] + 0.16, pRoot[2]];
+                const snTop = [pMidTop[0], pMidTop[1] + 0.22, pMidTop[2]];
+                const snL = [pMidL[0] * 0.80 + pRoot[0] * 0.20, pMidL[1] + 0.20, pMidL[2] * 0.80 + pRoot[2] * 0.20];
+                const snR = [pMidR[0] * 0.80 + pRoot[0] * 0.20, pMidR[1] + 0.20, pMidR[2] * 0.80 + pRoot[2] * 0.20];
+                const snTip = [pTip[0] * 0.84 + pRoot[0] * 0.16, pTip[1] + 0.24, pTip[2] * 0.84 + pRoot[2] * 0.16];
+                pushPoly([snRoot, snTop, snTip, snL], pal.hi, true);
+                pushPoly([snRoot, snR, snTip, snTop], mul3(pal.hi, 0.94), true);
+              }
+            }
+          }
+          // Punta cónica superior
+          addTube([0.02, 5.45, 0.04], [0.02, 6.45, 0.04], 0.44, 0.02, 6, snowy ? pal.hi : pal.hi, 0.10, 0.15);
+        } else if (kind === 'olive_oak' || kind === 'golden_oak' || kind === 'crimson_maple') {
+          const pal = NATURE_TREE_PALS[kind];
+          const isGold = kind === 'golden_oak';
+          const isMaple = kind === 'crimson_maple';
+          // 4 raíces curvas gruesas + tronco nudoso con silueta propia por especie!
+          for (let k = 0; k < 4; k++) {
+            const a = k * 1.57 + (isGold ? 0.55 : isMaple ? 0.85 : 0.2);
+            addTube([0, 0.85, 0], [Math.cos(a) * 0.88, -0.05, Math.sin(a) * 0.88], 0.28, 0.10, 5, pal.bark);
+          }
+          const leanX = isGold ? -0.32 : isMaple ? 0.28 : 0.16;
+          const topX = isGold ? 0.18 : isMaple ? -0.18 : 0.05;
+          addTube([0, -0.05, 0], [leanX, 1.75, -0.08], 0.40, 0.29, 7, pal.bark);
+          addTube([leanX, 1.75, -0.08], [topX, 3.15, 0.06], 0.29, 0.21, 7, pal.bark);
+          const branches = isGold ? [
+            [[topX, 2.90, 0.06], [ 1.85, 4.05,  0.55]],
+            [[topX, 3.00, 0.06], [-1.65, 4.15,  0.48]],
+            [[topX, 2.95, 0.06], [ 0.25, 4.20, -1.55]],
+            [[topX, 3.10, 0.06], [-0.25, 4.45,  0.85]],
+          ] : isMaple ? [
+            [[topX, 2.75, 0.06], [ 1.65, 3.55,  0.70]],
+            [[topX, 3.05, 0.06], [-1.35, 4.35,  0.35]],
+            [[topX, 2.95, 0.06], [ 0.35, 4.10, -1.25]],
+            [[topX, 3.15, 0.06], [-0.45, 4.85, -0.15]],
+          ] : [
+            [[topX, 2.85, 0.06], [ 1.35, 3.85,  0.65]],
+            [[topX, 2.95, 0.06], [-1.25, 3.95,  0.55]],
+            [[topX, 2.90, 0.06], [ 0.25, 4.15, -1.25]],
+            [[topX, 3.00, 0.06], [-0.45, 4.45,  0.15]],
+          ];
+          for (const [p0, p1] of branches) addTube(p0, p1, 0.16, 0.065, 5, pal.bark);
+          // Copas distintas: roble redondo clásico, copa amplia dorada en terrazas, y arce asimétrico en cascada!
+          const puffs = isGold ? [
+            [ 0.00, 4.25,  0.00, 1.75, 0.88, 1.65, pal.dark, 0.06],
+            [ 1.75, 4.22,  0.55, 1.48, 0.72, 1.32, pal.mid,  0.08],
+            [-1.60, 4.32,  0.45, 1.42, 0.70, 1.28, pal.mid,  0.08],
+            [ 0.28, 4.35, -1.45, 1.45, 0.74, 1.32, pal.dark, 0.08],
+            [-0.25, 4.65,  0.88, 1.25, 0.68, 1.15, pal.hi,   0.10],
+            [ 0.95, 4.92, -0.35, 1.35, 0.68, 1.22, pal.hi,   0.11],
+            [-0.65, 5.05, -0.20, 1.32, 0.72, 1.20, pal.hi,   0.12],
+          ] : isMaple ? [
+            [ 0.00, 4.35,  0.00, 1.38, 1.00, 1.32, pal.dark, 0.06],
+            [ 1.65, 3.65,  0.72, 1.32, 0.76, 1.18, pal.mid,  0.08],
+            [-1.35, 4.50,  0.38, 1.28, 0.92, 1.20, pal.mid,  0.09],
+            [ 0.35, 4.20, -1.25, 1.24, 0.88, 1.18, pal.dark, 0.08],
+            [-0.85, 5.15, -0.25, 1.30, 0.88, 1.18, pal.hi,   0.11],
+            [ 0.65, 4.95,  0.15, 1.08, 0.78, 1.02, pal.hi,   0.11],
+            [-0.35, 5.75, -0.10, 0.92, 0.64, 0.88, pal.hi,   0.13],
+          ] : [
+            [ 0.00, 4.35,  0.00, 1.55, 1.15, 1.45, pal.dark, 0.06],
+            [ 1.35, 4.05,  0.65, 1.25, 0.90, 1.18, pal.mid,  0.08],
+            [-1.30, 4.15,  0.58, 1.22, 0.88, 1.15, pal.mid,  0.08],
+            [ 0.28, 4.28, -1.22, 1.24, 0.92, 1.18, pal.dark, 0.08],
+            [-0.95, 4.35, -0.82, 1.10, 0.85, 1.05, pal.mid,  0.09],
+            [ 0.95, 4.82, -0.35, 1.12, 0.82, 1.08, pal.hi,   0.11],
+            [-0.48, 5.15,  0.22, 1.28, 0.92, 1.18, pal.hi,   0.12],
+            [ 0.25, 5.55,  0.05, 0.95, 0.68, 0.90, pal.hi,   0.13],
+          ];
+          puffs.forEach(([px, py, pz, rx, ry, rz, col, sw], idx) => {
+            addOval(px, py, pz, rx, ry, rz, 8, 4, col, 0.20, idx + 3, sw);
+          });
+        } else if (kind === 'desert_palm') {
+          const pal = NATURE_TREE_PALS.desert_palm;
+          // Tronco curvo segmentado en S con anillos de corteza + 4 cocos bajo la corona!
+          const pts = [[0, -0.05, 0], [0.22, 1.25, 0.08], [0.58, 2.55, 0.14], [0.84, 3.85, 0.06], [0.76, 5.05, -0.04]];
+          const rads = [0.30, 0.24, 0.20, 0.17, 0.14];
+          for (let i = 0; i < pts.length - 1; i++) {
+            addTube(pts[i], pts[i + 1], rads[i], rads[i + 1], 7, i % 2 ? pal.bark : '#6e5032', i * 0.02, (i + 1) * 0.03);
+          }
+          const top = pts[pts.length - 1];
+          // Racimo de 4 cocos redondeados
+          for (let k = 0; k < 4; k++) {
+            const a = k * 1.57 + 0.4;
+            addOval(top[0] + Math.cos(a) * 0.20, top[1] - 0.18, top[2] + Math.sin(a) * 0.20, 0.13, 0.15, 0.13, 6, 4, '#5e3c20', 0, k, 0.12);
+          }
+          // 8 frondas arqueadas en 3 tramos doblados en V (realistas desde todo ángulo 360°!)
+          for (let k = 0; k < 8; k++) {
+            const a = (k / 8) * Math.PI * 2 + 0.25, ca = Math.cos(a), sa = Math.sin(a);
+            const lift = k % 2 ? 0.65 : 0.35;
+            const reach = k % 2 ? 2.35 : 2.65;
+            const cFrond = k % 2 ? pal.hi : pal.mid;
+            const p0 = sway([top[0], top[1] + 0.06, top[2]], 0.12);
+            const p1 = sway([top[0] + ca * reach * 0.38, top[1] + lift + 0.35, top[2] + sa * reach * 0.38], 0.16);
+            const p2 = sway([top[0] + ca * reach * 0.76, top[1] + lift * 0.45, top[2] + sa * reach * 0.76], 0.22);
+            const p3 = sway([top[0] + ca * reach, top[1] - 0.85, top[2] + sa * reach], 0.28);
+            const w1 = 0.34, w2 = 0.38;
+            const side = (p, w, drop) => [[p[0] - sa * w, p[1] - drop, p[2] + ca * w], [p[0] + sa * w, p[1] - drop, p[2] - ca * w]];
+            const [l1, r1] = side(p1, w1, 0.12), [l2, r2] = side(p2, w2, 0.20);
+            pushPoly([p0, p1, l1], cFrond, true); pushPoly([p0, r1, p1], mul3(cFrond, 0.88), true);
+            pushPoly([p1, p2, l2, l1], cFrond, true); pushPoly([p1, r1, r2, p2], mul3(cFrond, 0.88), true);
+            pushPoly([p2, p3, l2], pal.dark, true); pushPoly([p2, r2, p3], mul3(pal.dark, 0.9), true);
+          }
+        } else if (kind === 'rock_valley') {
+          // Peñasco granítico facetado + 2 piedras compañeras + almohadillas de musgo esmeralda!
+          addCrag(0, -0.05, 0, 1.35, 1.35, 1.15, 7, [[1.05,0,0,0],[1.0,0.45,0.06,-0.04],[0.78,0.88,-0.05,0.02],[0.42,1.0,-0.08,0.04]], 1, '#5c5b54', '#949184');
+          addCrag(1.05, -0.05, 0.55, 0.72, 0.75, 0.68, 6, [[1.05,0,0,0],[0.92,0.52,0,0],[0.48,1.0,-0.08,0]], 4, '#54524c', '#858277');
+          addCrag(-0.98, -0.05, -0.45, 0.65, 0.62, 0.60, 6, [[1.0,0,0,0],[0.88,0.55,0.04,0],[0.45,1.0,0.06,0]], 7, '#5a5850', '#8c887d');
+          // Capas curvas de musgo sobre las cimas
+          addOval(-0.08, 1.26, 0.04, 0.72, 0.18, 0.62, 7, 3, '#5c7d3c', 0.15, 2);
+          addOval(0.98, 0.68, 0.52, 0.42, 0.12, 0.38, 6, 3, '#6e9147', 0.15, 5);
+        } else if (kind === 'rock_tundra') {
+          // Risco angular de pizarra azulada inclinada + gruesos mantos de nieve encima
+          addCrag(0, -0.05, 0, 1.30, 1.65, 1.05, 6, [[1.08,0,0,0],[0.96,0.42,0.12,0.05],[0.74,0.82,0.22,0.08],[0.38,1.0,0.28,0.08]], 2, '#546473', '#8ba0b0');
+          addCrag(-0.95, -0.05, 0.45, 0.78, 0.95, 0.70, 6, [[1.05,0,0,0],[0.86,0.56,-0.10,0],[0.40,1.0,-0.16,0.04]], 5, '#4b5b69', '#7d92a3');
+          addOval(0.24, 1.56, 0.08, 0.64, 0.22, 0.52, 7, 3, '#e8f1f5', 0.12, 1);
+          addOval(-1.08, 0.88, 0.46, 0.44, 0.16, 0.38, 6, 3, '#dce8ee', 0.12, 3);
+        } else if (kind === 'rock_glacier') {
+          // 4 agujas hexagonales de hielo glacial biseladas en ángulos dramáticos
+          addTube([0, -0.05, 0], [0.22, 2.05, 0.10], 0.56, 0.10, 6, '#7ac6db');
+          addTube([0.22, 2.05, 0.10], [0.26, 2.38, 0.12], 0.10, 0.01, 6, '#e2f7ff');
+          addTube([-0.68, -0.05, 0.35], [-1.05, 1.38, 0.55], 0.42, 0.07, 6, '#5ea8c2');
+          addTube([-1.05, 1.38, 0.55], [-1.12, 1.62, 0.60], 0.07, 0.01, 6, '#d9f4ff');
+          addTube([0.74, -0.05, -0.32], [1.12, 1.25, -0.48], 0.38, 0.06, 6, '#6bb8d1');
+          addTube([0.12, -0.05, -0.68], [0.24, 0.95, -0.98], 0.34, 0.05, 6, '#4d93ad');
+          addCrag(0, -0.05, 0, 1.25, 0.45, 1.15, 7, [[1.05,0,0,0],[0.88,0.65,0,0],[0.62,1.0,0,0]], 3, '#3c778f', '#8ed5e8');
+        } else if (kind === 'rock_desert') {
+          // Arenisca estratificada en capas horizontales talladas por el viento (mesa/hoodoo)
+          addCrag(0, -0.05, 0, 1.38, 0.58, 1.15, 8, [[1.08,0,0,0],[0.96,0.6,0,0],[0.88,1.0,0,0]], 2, '#9c623a', '#c4834d');
+          addCrag(0.08, 0.48, -0.04, 1.12, 0.56, 0.94, 8, [[0.85,0,0,0],[1.06,0.55,0,0],[0.96,1.0,0,0]], 4, '#b37142', '#d99b5e');
+          addCrag(0.04, 0.98, -0.02, 0.95, 0.46, 0.82, 8, [[0.92,0,0,0],[1.08,0.6,0,0],[0.76,1.0,0,0]], 6, '#c7824a', '#e6b273');
+          addCrag(-1.10, -0.05, 0.65, 0.54, 0.42, 0.48, 6, [[1.0,0,0,0],[0.9,0.6,0,0],[0.55,1.0,0,0]], 8, '#a66a3e', '#d6975c');
+        } else if (kind === 'rock_savanna') {
+          // Kopje de domos redondeados de granito ocre cálido + matojos dorados
+          addOval(0, 0.62, 0, 1.35, 0.78, 1.12, 9, 5, '#b58453', 0.14, 1);
+          addOval(-0.35, 1.18, -0.15, 0.82, 0.52, 0.72, 8, 4, '#cc9962', 0.12, 3);
+          addOval(1.02, 0.36, 0.52, 0.65, 0.44, 0.58, 8, 4, '#9c6e42', 0.14, 5);
+          addOval(-0.98, 0.32, 0.62, 0.52, 0.36, 0.46, 7, 4, '#a67647', 0.14, 7);
+          addOval(0.55, 0.15, 0.92, 0.32, 0.24, 0.30, 6, 3, '#c7a448', 0.22, 9, 0.05);
+        } else {
+          // Rocas costeras suavizadas por el agua (base húmeda oscura -> cresta seca)
+          addCrag(0, -0.05, 0, 1.42, 1.05, 1.18, 8, [[1.08,0,0,0],[1.02,0.42,0.04,0],[0.82,0.82,0.02,0.04],[0.52,1.0,0,0.04]], 3, '#3b4347', '#8f9694');
+          addCrag(1.08, -0.05, -0.35, 0.82, 0.62, 0.72, 7, [[1.05,0,0,0],[0.92,0.55,0,0],[0.54,1.0,0,0]], 6, '#363e42', '#828a88');
+          addOval(-1.05, 0.22, 0.55, 0.54, 0.30, 0.46, 7, 4, '#5a6366', 0.12, 2);
+          addOval(0.32, 0.16, 1.05, 0.38, 0.22, 0.34, 7, 3, '#6e7678', 0.12, 4);
+        }
+        return quads;
+      }
+
+      function drawNature3D(ctx, w, h, kind, t, yaw, pitch = 0.24) {
+        const isRock = kind.startsWith('rock_');
+        const quads = collectNaturePolys(kind, speedMult > 0 ? t : 0);
+        renderPolys3D(ctx, w, h, quads, {
+          targetY: isRock ? 0.65 : 2.95,
+          camDist: isRock ? 5.2 : 11.4,
+          fov: Math.min(w, h) * (isRock ? 1.55 : 1.52),
+          cyRatio: isRock ? 0.56 : 0.54,
+          shRatio: isRock ? 0.27 : 0.22,
+          yaw, pitch,
+        });
       }
 
       // =========================================================================
@@ -2808,7 +3175,8 @@
             if (!rc.dragging && speedMult > 0) rc.yaw += dt * 0.55 * speedMult;
             ctx.imageSmoothingEnabled = false;
             drawBg(ctx, lw, lh);
-            drawCharacter3D(ctx, lw, lh, item.role3d, fac, simTime, rc.yaw, rc.pitch);
+            if (item.nature3d) drawNature3D(ctx, lw, lh, item.nature3d, simTime, rc.yaw, rc.pitch);
+            else drawCharacter3D(ctx, lw, lh, item.role3d, fac, simTime, rc.yaw, rc.pitch);
             continue;
           }
 

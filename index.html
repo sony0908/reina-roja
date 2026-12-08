@@ -7219,38 +7219,324 @@
     detail.x = Infinity;
   }
 
-  function treeModel(b, x, y, z, palIdx, size, seed, lod) {
-    const pal = TREE_PALETTES[palIdx], h = (size === 2 ? 8.5 : size === 1 ? 6.4 : 4.6) * (0.85 + hash2D(seed, 2, 9) * 0.35);
+  // Primitivas curvas de revolución / esferoides / tubos / peñascos sobre Builder WebGL2 (compartidas por naturaleza y personajes!)
+  function addLathe(b, x, y0, z, rings, seg, c, layer = T.PLAIN, opt = {}, capTop = true, capBot = true) {
+    const ringPts = rings.map(([rx, rz, y]) => {
+      const arr = [];
+      for (let i = 0; i < seg; i++) {
+        const a = (i / seg) * Math.PI * 2;
+        arr.push([x + Math.cos(a) * rx, y0 + y, z + Math.sin(a) * rz]);
+      }
+      return arr;
+    });
+    for (let r = 0; r < rings.length - 1; r++) {
+      const A = ringPts[r], B = ringPts[r + 1];
+      for (let i = 0; i < seg; i++) {
+        const j = (i + 1) % seg;
+        b.face([A[i], B[i], B[j], A[j]], c, layer, opt);
+      }
+    }
+    if (capTop && rings[rings.length - 1][0] > 0.005) b.face(ringPts[rings.length - 1].slice().reverse(), c, layer, opt);
+    if (capBot && rings[0][0] > 0.005) b.face(ringPts[0].slice(), mul(col(c), 0.78), layer, opt);
+  }
+
+  function addOval(b, x, y, z, rx, ry, rz, seg, stacks, c, layer = T.PLAIN, opt = {}, yMin = -1, yMax = 1) {
+    const rings = [];
+    for (let s = 0; s <= stacks; s++) {
+      const f = yMin + (yMax - yMin) * (s / stacks);
+      const phi = Math.asin(Math.max(-1, Math.min(1, f)));
+      const cr = Math.cos(phi);
+      rings.push([Math.max(0.004, rx * cr), Math.max(0.004, rz * cr), ry * Math.sin(phi)]);
+    }
+    addLathe(b, x, y, z, rings, seg, c, layer, opt, yMax < 0.99, yMin > -0.99);
+  }
+
+  function addOrganicOval(b, cx, cy, cz, rx, ry, rz, seg, stacks, c, layer, jitter = 0.18, seed = 1, fx = 0) {
+    const rings = [];
+    for (let s = 0; s <= stacks; s++) {
+      const f = -1 + 2 * (s / stacks);
+      const phi = Math.asin(Math.max(-1, Math.min(1, f)));
+      const cr = Math.cos(phi);
+      const arr = [];
+      for (let i = 0; i < seg; i++) {
+        const a = (i / seg) * Math.PI * 2;
+        const jn = jitter ? (1 + (Math.sin(i * 3.7 + s * 2.3 + seed * 1.9) * 0.5 + Math.cos(i * 1.9 - s * 4.1 + seed) * 0.5) * jitter) : 1;
+        arr.push([cx + Math.cos(a) * Math.max(0.01, rx * cr) * jn, cy + ry * Math.sin(phi) * (1 + (jn - 1) * 0.5), cz + Math.sin(a) * Math.max(0.01, rz * cr) * jn]);
+      }
+      rings.push(arr);
+    }
+    const opt = fx ? { fx } : {};
+    for (let r = 0; r < stacks; r++) {
+      const A = rings[r], B = rings[r + 1];
+      for (let i = 0; i < seg; i++) {
+        const j = (i + 1) % seg;
+        b.face([A[i], B[i], B[j], A[j]], c, layer, opt);
+      }
+    }
+  }
+
+  function addTube(b, p0, p1, r0, r1, seg, c, layer = T.PLAIN, opt = {}) {
+    const dx = p1[0] - p0[0], dy = p1[1] - p0[1], dz = p1[2] - p0[2];
+    const len = Math.hypot(dx, dy, dz) || 1;
+    const ax = [dx / len, dy / len, dz / len];
+    const up = Math.abs(ax[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
+    let u = [ax[1] * up[2] - ax[2] * up[1], ax[2] * up[0] - ax[0] * up[2], ax[0] * up[1] - ax[1] * up[0]];
+    const ul = Math.hypot(...u) || 1; u = u.map(v => v / ul);
+    const v = [ax[1] * u[2] - ax[2] * u[1], ax[2] * u[0] - ax[0] * u[2], ax[0] * u[1] - ax[1] * u[0]];
+    const A = [], B = [];
+    for (let i = 0; i < seg; i++) {
+      const a = (i / seg) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+      const ox = u[0] * ca + v[0] * sa, oy = u[1] * ca + v[1] * sa, oz = u[2] * ca + v[2] * sa;
+      A.push([p0[0] + ox * r0, p0[1] + oy * r0, p0[2] + oz * r0]);
+      B.push([p1[0] + ox * r1, p1[1] + oy * r1, p1[2] + oz * r1]);
+    }
+    for (let i = 0; i < seg; i++) {
+      const j = (i + 1) % seg;
+      b.face([A[i], A[j], B[j], B[i]], c, layer, opt);
+    }
+    if (r1 > 0.005) b.face(B.slice(), c, layer, opt);
+    if (r0 > 0.005) b.face(A.slice().reverse(), mul(col(c), 0.8), layer, opt);
+  }
+
+  function addCrag(b, ox, oy, oz, rx, ry, rz, seg, ringsSpec, seed, colBot, colTop, layer = T.STONE) {
+    const cB = col(colBot), cT = col(colTop);
+    const rings = ringsSpec.map(([sf, yf, xOff, zOff], rIdx) => {
+      const arr = [];
+      for (let i = 0; i < seg; i++) {
+        const a = (i / seg) * Math.PI * 2 + seed * 0.7 + rIdx * 0.14;
+        const n = 0.78 + 0.36 * (0.5 + 0.5 * Math.sin(i * 2.7 + seed * 3.1 + rIdx * 1.4));
+        arr.push([ox + xOff + Math.cos(a) * rx * sf * n, oy + ry * yf, oz + zOff + Math.sin(a) * rz * sf * n]);
+      }
+      return arr;
+    });
+    for (let r = 0; r < rings.length - 1; r++) {
+      const A = rings[r], B = rings[r + 1];
+      const k = r / Math.max(1, rings.length - 2);
+      const cMix = [cB[0] + (cT[0] - cB[0]) * k, cB[1] + (cT[1] - cB[1]) * k, cB[2] + (cT[2] - cB[2]) * k];
+      for (let i = 0; i < seg; i++) {
+        const j = (i + 1) % seg;
+        b.face([A[i], B[i], B[j], A[j]], cMix, layer);
+      }
+    }
+    b.face(rings[rings.length - 1].slice().reverse(), cT, layer);
+  }
+
+  // ÁRBOLES 3D ESCULPIDOS POR ESPECIE Y BIOMA (raíces, troncos curvos, ramas, frondas y nieve!)
+  function treeModel(b, x, y, z, palIdx, size, seed, lod, biome = 0) {
+    const pal = TREE_PALETTES[palIdx] || TREE_PALETTES[0];
+    const sc = (size === 2 ? 1.32 : size === 1 ? 1.04 : 0.76) * (0.88 + hash2D(seed, 2, 9) * 0.28);
+    const yaw = hash2D(seed, 5, 13) * 6.283;
     const conifer = palIdx === 0 || palIdx === 4;
-    const leaf = pal.mid, hi = mix(pal.mid, pal.hi, 0.6);
+    const snowy = palIdx === 4;
+    const leaf = pal.mid, hi = pal.hi, dark = pal.dark;
+
     if (lod > 0) {
-      if (conifer) b.cyl(x, y + 0.6, z, h * 0.24, 0, h, leaf, T.LEAF, 5);
-      else b.blob(x, y + h * 0.58, z, h * 0.3, h * 0.38, h * 0.3, leaf, T.LEAF, seed, 0.2, 0);
+      if (conifer) {
+        b.cyl(x, y - 0.2, z, 0.22 * sc, 0.08 * sc, 2.2 * sc, '#543c2a', T.BARK, 5);
+        for (let t = 0; t < 3; t++) {
+          const f = t / 2, r = 2.0 * sc * (1 - f * 0.58), yy = y + (1.5 + f * 3.2) * sc;
+          b.cyl(x, yy, z, r, r * 0.08, 2.1 * sc, t === 2 && snowy ? hi : leaf, T.LEAF, 6);
+        }
+      } else if (palIdx === 5) {
+        b.cyl(x, y - 0.2, z, 0.22 * sc, 0.12 * sc, 4.4 * sc, '#80603c', T.BARK, 5);
+        b.blob(x, y + 4.4 * sc, z, 2.2 * sc, 0.9 * sc, 2.2 * sc, leaf, T.LEAF, seed, 0.25, 0);
+      } else {
+        b.cyl(x, y - 0.2, z, 0.30 * sc, 0.18 * sc, 2.8 * sc, '#5a3f2b', T.BARK, 5);
+        b.blob(x, y + 4.3 * sc, z, (palIdx === 2 ? 2.5 : 2.1) * sc, (palIdx === 2 ? 1.25 : 1.75) * sc, (palIdx === 2 ? 2.4 : 2.1) * sc, leaf, T.LEAF, seed, 0.22, 0);
+      }
       return;
     }
+
+    b.push(x, y, z, yaw);
+    const S = (p) => [p[0] * sc, p[1] * sc, p[2] * sc];
+    const bark = palIdx === 4 ? '#4a3a30' : palIdx === 3 ? '#4d3326' : palIdx === 5 ? '#82623e' : '#59402c';
+
     if (conifer) {
-      b.cyl(x, y - 0.3, z, 0.24, 0.12, h * 0.55, '#59422f', T.BARK, 7);
-      const tiers = 5;
-      for (let i = 0; i < tiers; i++) {
-        const t = i / tiers, r = h * 0.27 * (1 - t * 0.72), yy = y + h * (0.2 + t * 0.7);
-        b.cyl(x, yy, z, r, r * 0.12, h * 0.25, i % 2 ? leaf : mix(pal.dark, pal.mid, 0.6), T.LEAF, 9, { sway0: 0.12, sway1: 0.25 });
-        if (palIdx === 4) b.cyl(x, yy + h * 0.12, z, r * 0.56, r * 0.1, h * 0.14, pal.hi, T.PLAIN, 9, { sway0: 0.18, sway1: 0.26 });
+      // 4 raíces acanaladas + tronco suavemente inclinado + ramitas secas bajas
+      for (let k = 0; k < 4; k++) {
+        const a = k * 1.57 + 0.35;
+        addTube(b, S([0, 0.72, 0]), S([Math.cos(a) * 0.75, -0.30, Math.sin(a) * 0.75]), 0.22 * sc, 0.07 * sc, 4, bark, T.BARK);
       }
+      addTube(b, S([0, -0.35, 0]), S([0.08, 2.2, -0.05]), 0.30 * sc, 0.19 * sc, 6, bark, T.BARK);
+      addTube(b, S([0.08, 2.2, -0.05]), S([0.02, 5.2, 0.04]), 0.19 * sc, 0.07 * sc, 5, bark, T.BARK);
+      addTube(b, S([0.04, 1.05, 0]), S([0.60, 1.32, 0.20]), 0.055 * sc, 0.02 * sc, 4, bark, T.BARK);
+      addTube(b, S([0.04, 1.38, 0]), S([-0.52, 1.58, -0.26]), 0.05 * sc, 0.018 * sc, 4, bark, T.BARK);
+      // 5 pisos de ramas colgantes 3D volumétricas (cero cono liso!)
+      const tiers = 5;
+      for (let ti = 0; ti < tiers; ti++) {
+        const f = ti / (tiers - 1);
+        const yBase = 1.60 + f * 3.85;
+        const rad = 2.15 * (1 - f * 0.66);
+        const boughs = ti < 3 ? 6 : 5;
+        const sw0 = 0.08 + f * 0.10, sw1 = 0.20 + f * 0.18;
+        for (let k = 0; k < boughs; k++) {
+          const a = (k / boughs) * Math.PI * 2 + ti * 0.62;
+          const ca = Math.cos(a), sa = Math.sin(a);
+          const px = 0.04 * (1 - f), pz = 0;
+          const midR = rad * 0.54, tipR = rad, w = rad * 0.36;
+          const pRoot = S([px, yBase + 0.44, pz]);
+          const pRootB = S([px, yBase + 0.06, pz]);
+          const pMidL = S([px + ca * midR - sa * w, yBase + 0.04, pz + sa * midR + ca * w]);
+          const pMidR = S([px + ca * midR + sa * w, yBase + 0.04, pz + sa * midR - ca * w]);
+          const pMidTop = S([px + ca * midR * 0.88, yBase + 0.46, pz + sa * midR * 0.88]);
+          const pTip = S([px + ca * tipR, yBase - 0.36 * (1 - f * 0.45), pz + sa * tipR]);
+          const colTop = snowy ? leaf : (ti % 2 ? hi : leaf);
+          b.face([pRoot, pMidTop, pTip, pMidL], colTop, T.LEAF, { sway: [sw0, sw0 * 1.4, sw1, sw0 * 1.4] });
+          b.face([pRoot, pMidR, pTip, pMidTop], mul(colTop, 0.90), T.LEAF, { sway: [sw0, sw0 * 1.4, sw1, sw0 * 1.4] });
+          b.face([pRootB, pMidL, pTip], dark, T.LEAF, { sway: [sw0, sw0 * 1.4, sw1] });
+          b.face([pRootB, pTip, pMidR], mul(dark, 0.88), T.LEAF, { sway: [sw0, sw1, sw0 * 1.4] });
+          if (snowy) {
+            const snRoot = [pRoot[0], pRoot[1] + 0.16 * sc, pRoot[2]];
+            const snTop = [pMidTop[0], pMidTop[1] + 0.22 * sc, pMidTop[2]];
+            const snL = [pMidL[0] * 0.80 + pRoot[0] * 0.20, pMidL[1] + 0.20 * sc, pMidL[2] * 0.80 + pRoot[2] * 0.20];
+            const snR = [pMidR[0] * 0.80 + pRoot[0] * 0.20, pMidR[1] + 0.20 * sc, pMidR[2] * 0.80 + pRoot[2] * 0.20];
+            const snTip = [pTip[0] * 0.84 + pRoot[0] * 0.16, pTip[1] + 0.24 * sc, pTip[2] * 0.84 + pRoot[2] * 0.16];
+            b.face([snRoot, snTop, snTip, snL], hi, T.PLAIN, { sway: [sw0, sw0 * 1.4, sw1, sw0 * 1.4] });
+            b.face([snRoot, snR, snTip, snTop], mul(hi, 0.94), T.PLAIN, { sway: [sw0, sw0 * 1.4, sw1, sw0 * 1.4] });
+          }
+        }
+      }
+      addTube(b, S([0.02, 5.45, 0.04]), S([0.02, 6.45, 0.04]), 0.44 * sc, 0.02 * sc, 5, hi, snowy ? T.PLAIN : T.LEAF, { fx: 0.22 });
     } else if (palIdx === 5) {
       if (size > 0) {
-        b.cyl(x, y - 0.3, z, 0.22, 0.13, h * 0.75, '#80603c', T.BARK, 6, { sway1: 0.2 });
-        for (let k = 0; k < 6; k++) {
-          const a = k * 1.047 + seed, cs = Math.cos(a), sn = Math.sin(a), top = y + h * 0.72;
-          b.face([[x, top, z], [x + cs * 1.4 - sn * 0.45, top + 0.35, z + sn * 1.4 + cs * 0.45], [x + cs * 2.7, top - 0.8, z + sn * 2.7], [x + cs * 1.4 + sn * 0.45, top + 0.35, z + sn * 1.4 - cs * 0.45]], k % 2 ? leaf : hi, T.LEAF, { sway: [0.1, 0.35, 0.6, 0.35] });
+        // Palmera de oasis con tronco curvo en S, cocos bajo la corona y 8 frondas arqueadas en V!
+        const pts = [[0, -0.35, 0], [0.22, 1.25, 0.08], [0.58, 2.55, 0.14], [0.84, 3.85, 0.06], [0.76, 5.05, -0.04]].map(S);
+        const rads = [0.30, 0.24, 0.20, 0.17, 0.14].map(r => r * sc);
+        for (let i = 0; i < pts.length - 1; i++) {
+          addTube(b, pts[i], pts[i + 1], rads[i], rads[i + 1], 6, i % 2 ? bark : '#6e5032', T.BARK);
         }
-      } else b.blob(x, y + 0.5, z, 0.9, 0.7, 0.9, leaf, T.LEAF, seed, 0.35, 1, 0.12);
+        const top = pts[pts.length - 1];
+        for (let k = 0; k < 4; k++) {
+          const a = k * 1.57 + 0.4;
+          addOval(b, top[0] + Math.cos(a) * 0.20 * sc, top[1] - 0.18 * sc, top[2] + Math.sin(a) * 0.20 * sc, 0.13 * sc, 0.15 * sc, 0.13 * sc, 5, 3, '#5e3c20', T.BARK);
+        }
+        for (let k = 0; k < 8; k++) {
+          const a = (k / 8) * Math.PI * 2 + 0.25, ca = Math.cos(a), sa = Math.sin(a);
+          const lift = (k % 2 ? 0.65 : 0.35) * sc, reach = (k % 2 ? 2.35 : 2.65) * sc;
+          const cF = k % 2 ? hi : leaf;
+          const p0 = [top[0], top[1] + 0.06 * sc, top[2]];
+          const p1 = [top[0] + ca * reach * 0.38, top[1] + lift + 0.35 * sc, top[2] + sa * reach * 0.38];
+          const p2 = [top[0] + ca * reach * 0.76, top[1] + lift * 0.45, top[2] + sa * reach * 0.76];
+          const p3 = [top[0] + ca * reach, top[1] - 0.85 * sc, top[2] + sa * reach];
+          const side = (p, w, drop) => [[p[0] - sa * w * sc, p[1] - drop * sc, p[2] + ca * w * sc], [p[0] + sa * w * sc, p[1] - drop * sc, p[2] - ca * w * sc]];
+          const [l1, r1] = side(p1, 0.34, 0.12), [l2, r2] = side(p2, 0.38, 0.20);
+          b.face([p0, p1, l1], cF, T.LEAF, { sway: [0.12, 0.26, 0.28] });
+          b.face([p0, r1, p1], mul(cF, 0.88), T.LEAF, { sway: [0.12, 0.28, 0.26] });
+          b.face([p1, p2, l2, l1], cF, T.LEAF, { sway: [0.26, 0.44, 0.46, 0.28] });
+          b.face([p1, r1, r2, p2], mul(cF, 0.88), T.LEAF, { sway: [0.26, 0.28, 0.46, 0.44] });
+          b.face([p2, p3, l2], dark, T.LEAF, { sway: [0.44, 0.62, 0.46] });
+          b.face([p2, r2, p3], mul(dark, 0.90), T.LEAF, { sway: [0.44, 0.46, 0.62] });
+        }
+      } else {
+        addOrganicOval(b, 0, 0.55 * sc, 0, 1.05 * sc, 0.72 * sc, 1.0 * sc, 7, 3, leaf, T.LEAF, 0.28, seed, 0.14);
+        addOrganicOval(b, 0.42 * sc, 0.45 * sc, 0.32 * sc, 0.68 * sc, 0.52 * sc, 0.65 * sc, 6, 3, hi, T.LEAF, 0.24, seed + 2, 0.16);
+      }
     } else {
-      b.cyl(x, y - 0.3, z, 0.3, 0.17, h * 0.5, '#5f4430', T.BARK, 7);
-      b.cyl(x + 0.1, y + h * 0.32, z, 0.1, 0.05, h * 0.3, '#5f4430', T.BARK, 5);
-      b.blob(x, y + h * 0.66, z, h * 0.27, h * 0.25, h * 0.27, leaf, T.LEAF, seed, 0.25, 1, 0.22);
-      b.blob(x + h * 0.17, y + h * 0.56, z + h * 0.07, h * 0.18, h * 0.16, h * 0.18, mix(pal.dark, pal.mid, 0.5), T.LEAF, seed + 1, 0.28, 1, 0.2);
-      b.blob(x - h * 0.13, y + h * 0.78, z - h * 0.08, h * 0.19, h * 0.17, h * 0.19, hi, T.LEAF, seed + 2, 0.28, 1, 0.28);
+      // Robles y Arces (palIdx 1=Roble oliva, 2=Roble dorado/Acacia de sabana, 3=Arce carmesí asimétrico!)
+      const isGold = palIdx === 2 || biome === 4;
+      const isMaple = palIdx === 3;
+      for (let k = 0; k < 4; k++) {
+        const a = k * 1.57 + (isGold ? 0.55 : isMaple ? 0.85 : 0.2);
+        addTube(b, S([0, 0.85, 0]), S([Math.cos(a) * 0.88, -0.30, Math.sin(a) * 0.88]), 0.26 * sc, 0.09 * sc, 4, bark, T.BARK);
+      }
+      const leanX = isGold ? -0.32 : isMaple ? 0.28 : 0.16;
+      const topX = isGold ? 0.18 : isMaple ? -0.18 : 0.05;
+      addTube(b, S([0, -0.35, 0]), S([leanX, 1.75, -0.08]), 0.38 * sc, 0.28 * sc, 6, bark, T.BARK);
+      addTube(b, S([leanX, 1.75, -0.08]), S([topX, 3.15, 0.06]), 0.28 * sc, 0.20 * sc, 6, bark, T.BARK);
+      const branches = isGold ? [
+        [[topX, 2.90, 0.06], [ 1.85, 4.05,  0.55]],
+        [[topX, 3.00, 0.06], [-1.65, 4.15,  0.48]],
+        [[topX, 2.95, 0.06], [ 0.25, 4.20, -1.55]],
+        [[topX, 3.10, 0.06], [-0.25, 4.45,  0.85]],
+      ] : isMaple ? [
+        [[topX, 2.75, 0.06], [ 1.65, 3.55,  0.70]],
+        [[topX, 3.05, 0.06], [-1.35, 4.35,  0.35]],
+        [[topX, 2.95, 0.06], [ 0.35, 4.10, -1.25]],
+        [[topX, 3.15, 0.06], [-0.45, 4.85, -0.15]],
+      ] : [
+        [[topX, 2.85, 0.06], [ 1.35, 3.85,  0.65]],
+        [[topX, 2.95, 0.06], [-1.25, 3.95,  0.55]],
+        [[topX, 2.90, 0.06], [ 0.25, 4.15, -1.25]],
+        [[topX, 3.00, 0.06], [-0.45, 4.45,  0.15]],
+      ];
+      for (const [p0, p1] of branches) addTube(b, S(p0), S(p1), 0.15 * sc, 0.06 * sc, 4, bark, T.BARK);
+      const puffs = isGold ? [
+        [ 0.00, 4.25,  0.00, 1.75, 0.88, 1.65, dark, 0.16],
+        [ 1.75, 4.22,  0.55, 1.48, 0.72, 1.32, leaf, 0.22],
+        [-1.60, 4.32,  0.45, 1.42, 0.70, 1.28, leaf, 0.22],
+        [ 0.28, 4.35, -1.45, 1.45, 0.74, 1.32, dark, 0.22],
+        [-0.25, 4.65,  0.88, 1.25, 0.68, 1.15, hi,   0.26],
+        [ 0.95, 4.92, -0.35, 1.35, 0.68, 1.22, hi,   0.28],
+        [-0.65, 5.05, -0.20, 1.32, 0.72, 1.20, hi,   0.30],
+      ] : isMaple ? [
+        [ 0.00, 4.35,  0.00, 1.38, 1.00, 1.32, dark, 0.16],
+        [ 1.65, 3.65,  0.72, 1.32, 0.76, 1.18, leaf, 0.22],
+        [-1.35, 4.50,  0.38, 1.28, 0.92, 1.20, leaf, 0.24],
+        [ 0.35, 4.20, -1.25, 1.24, 0.88, 1.18, dark, 0.22],
+        [-0.85, 5.15, -0.25, 1.30, 0.88, 1.18, hi,   0.28],
+        [ 0.65, 4.95,  0.15, 1.08, 0.78, 1.02, hi,   0.28],
+        [-0.35, 5.75, -0.10, 0.92, 0.64, 0.88, hi,   0.32],
+      ] : [
+        [ 0.00, 4.35,  0.00, 1.55, 1.15, 1.45, dark, 0.16],
+        [ 1.35, 4.05,  0.65, 1.25, 0.90, 1.18, leaf, 0.22],
+        [-1.30, 4.15,  0.58, 1.22, 0.88, 1.15, leaf, 0.22],
+        [ 0.28, 4.28, -1.22, 1.24, 0.92, 1.18, dark, 0.22],
+        [-0.95, 4.35, -0.82, 1.10, 0.85, 1.05, leaf, 0.24],
+        [ 0.95, 4.82, -0.35, 1.12, 0.82, 1.08, hi,   0.28],
+        [-0.48, 5.15,  0.22, 1.28, 0.92, 1.18, hi,   0.30],
+        [ 0.25, 5.55,  0.05, 0.95, 0.68, 0.90, hi,   0.32],
+      ];
+      puffs.forEach(([px, py, pz, rx, ry, rz, cP, sw], idx) => {
+        addOrganicOval(b, px * sc, py * sc, pz * sc, rx * sc, ry * sc, rz * sc, 7, 3, cP, T.LEAF, 0.20, seed + idx, sw);
+      });
     }
+    b.pop();
+  }
+
+  // FORMACIONES ROCOSAS 3D ESCULPIDAS POR BIOMA (musgo, nieve, cristales de hielo, arenisca, kopje, costa!)
+  function rockModel(b, x, y, z, biome, isCoast, scale, seed) {
+    const sc = scale * 0.92;
+    const yaw = hash2D(seed, 3, 19) * 6.283;
+    b.push(x, y, z, yaw);
+    if (biome === 2) {
+      // Glaciar: agujas hexagonales de hielo glacial biseladas
+      addTube(b, [0, -0.25 * sc, 0], [0.22 * sc, 2.05 * sc, 0.10 * sc], 0.56 * sc, 0.10 * sc, 6, '#7ac6db', T.PLAIN);
+      addTube(b, [0.22 * sc, 2.05 * sc, 0.10 * sc], [0.26 * sc, 2.38 * sc, 0.12 * sc], 0.10 * sc, 0.01 * sc, 6, '#e2f7ff', T.PLAIN);
+      addTube(b, [-0.68 * sc, -0.25 * sc, 0.35 * sc], [-1.05 * sc, 1.38 * sc, 0.55 * sc], 0.42 * sc, 0.07 * sc, 6, '#5ea8c2', T.PLAIN);
+      addTube(b, [0.74 * sc, -0.25 * sc, -0.32 * sc], [1.12 * sc, 1.25 * sc, -0.48 * sc], 0.38 * sc, 0.06 * sc, 6, '#6bb8d1', T.PLAIN);
+      addCrag(b, 0, -0.20 * sc, 0, 1.25 * sc, 0.55 * sc, 1.15 * sc, 6, [[1.05,0,0,0],[0.88,0.65,0,0],[0.62,1.0,0,0]], seed, '#3c778f', '#8ed5e8', T.PLAIN);
+    } else if (biome === 1) {
+      // Tundra: risco angular de pizarra azulada + mantos de nieve
+      addCrag(b, 0, -0.25 * sc, 0, 1.30 * sc, 1.65 * sc, 1.05 * sc, 6, [[1.08,0,0,0],[0.96,0.42,0.12*sc,0.05*sc],[0.74,0.82,0.22*sc,0.08*sc],[0.38,1.0,0.28*sc,0.08*sc]], seed, '#546473', '#8ba0b0');
+      addCrag(b, -0.95 * sc, -0.25 * sc, 0.45 * sc, 0.78 * sc, 0.95 * sc, 0.70 * sc, 5, [[1.05,0,0,0],[0.86,0.56,-0.10*sc,0],[0.40,1.0,-0.16*sc,0.04*sc]], seed + 3, '#4b5b69', '#7d92a3');
+      addOrganicOval(b, 0.24 * sc, 1.38 * sc, 0.08 * sc, 0.64 * sc, 0.22 * sc, 0.52 * sc, 6, 3, '#e8f1f5', T.PLAIN, 0.12, seed);
+      addOrganicOval(b, -1.08 * sc, 0.72 * sc, 0.46 * sc, 0.44 * sc, 0.16 * sc, 0.38 * sc, 5, 3, '#dce8ee', T.PLAIN, 0.12, seed + 1);
+    } else if (biome === 3) {
+      // Desierto: arenisca estratificada tallada por el viento
+      addCrag(b, 0, -0.25 * sc, 0, 1.38 * sc, 0.68 * sc, 1.15 * sc, 7, [[1.08,0,0,0],[0.96,0.6,0,0],[0.88,1.0,0,0]], seed, '#9c623a', '#c4834d');
+      addCrag(b, 0.08 * sc, 0.36 * sc, -0.04 * sc, 1.12 * sc, 0.58 * sc, 0.94 * sc, 7, [[0.85,0,0,0],[1.06,0.55,0,0],[0.96,1.0,0,0]], seed + 2, '#b37142', '#d99b5e');
+      addCrag(b, 0.04 * sc, 0.88 * sc, -0.02 * sc, 0.95 * sc, 0.46 * sc, 0.82 * sc, 7, [[0.92,0,0,0],[1.08,0.6,0,0],[0.76,1.0,0,0]], seed + 4, '#c7824a', '#e6b273');
+      addCrag(b, -1.10 * sc, -0.20 * sc, 0.65 * sc, 0.54 * sc, 0.48 * sc, 0.48 * sc, 5, [[1.0,0,0,0],[0.9,0.6,0,0],[0.55,1.0,0,0]], seed + 6, '#a66a3e', '#d6975c');
+    } else if (biome === 4) {
+      // Sabana: kopje de domos redondeados de granito ocre cálido
+      addOrganicOval(b, 0, 0.50 * sc, 0, 1.35 * sc, 0.78 * sc, 1.12 * sc, 7, 4, '#b58453', T.STONE, 0.14, seed);
+      addOrganicOval(b, -0.35 * sc, 1.05 * sc, -0.15 * sc, 0.82 * sc, 0.52 * sc, 0.72 * sc, 7, 3, '#cc9962', T.STONE, 0.12, seed + 2);
+      addOrganicOval(b, 1.02 * sc, 0.26 * sc, 0.52 * sc, 0.65 * sc, 0.44 * sc, 0.58 * sc, 6, 3, '#9c6e42', T.STONE, 0.14, seed + 4);
+      addOrganicOval(b, -0.98 * sc, 0.24 * sc, 0.62 * sc, 0.52 * sc, 0.36 * sc, 0.46 * sc, 6, 3, '#a67647', T.STONE, 0.14, seed + 6);
+    } else if (isCoast) {
+      // Costa / Orilla: rocas húmedas suavizadas con base oscura
+      addCrag(b, 0, -0.25 * sc, 0, 1.42 * sc, 1.15 * sc, 1.18 * sc, 7, [[1.08,0,0,0],[1.02,0.42,0.04*sc,0],[0.82,0.82,0.02*sc,0.04*sc],[0.52,1.0,0,0.04*sc]], seed, '#3b4347', '#8f9694');
+      addCrag(b, 1.08 * sc, -0.20 * sc, -0.35 * sc, 0.82 * sc, 0.68 * sc, 0.72 * sc, 6, [[1.05,0,0,0],[0.92,0.55,0,0],[0.54,1.0,0,0]], seed + 3, '#363e42', '#828a88');
+      addOrganicOval(b, -1.05 * sc, 0.18 * sc, 0.55 * sc, 0.54 * sc, 0.30 * sc, 0.46 * sc, 6, 3, '#5a6366', T.STONE, 0.12, seed + 5);
+    } else {
+      // Valle y Bosque Boreal: peñasco granítico facetado + piedras compañeras + musgo esmeralda!
+      addCrag(b, 0, -0.25 * sc, 0, 1.35 * sc, 1.45 * sc, 1.15 * sc, 6, [[1.05,0,0,0],[1.0,0.45,0.06*sc,-0.04*sc],[0.78,0.88,-0.05*sc,0.02*sc],[0.42,1.0,-0.08*sc,0.04*sc]], seed, '#5c5b54', '#949184');
+      addCrag(b, 1.05 * sc, -0.20 * sc, 0.55 * sc, 0.72 * sc, 0.80 * sc, 0.68 * sc, 5, [[1.05,0,0,0],[0.92,0.52,0,0],[0.48,1.0,-0.08*sc,0]], seed + 3, '#54524c', '#858277');
+      addCrag(b, -0.98 * sc, -0.20 * sc, -0.45 * sc, 0.65 * sc, 0.68 * sc, 0.60 * sc, 5, [[1.0,0,0,0],[0.88,0.55,0.04*sc,0],[0.45,1.0,0.06*sc,0]], seed + 6, '#5a5850', '#8c887d');
+      addOrganicOval(b, -0.08 * sc, 1.16 * sc, 0.04 * sc, 0.72 * sc, 0.18 * sc, 0.62 * sc, 6, 3, '#5c7d3c', T.LEAF, 0.15, seed + 2);
+      addOrganicOval(b, 0.98 * sc, 0.58 * sc, 0.52 * sc, 0.42 * sc, 0.12 * sc, 0.38 * sc, 5, 3, '#6e9147', T.LEAF, 0.15, seed + 5);
+    }
+    b.pop();
   }
 
   const ROCK_COL = (biome) => biome === 1 || biome === 2 ? [150, 172, 188] : biome === 3 || biome === 4 ? [160, 122, 84] : [122, 118, 108];
@@ -7366,13 +7652,13 @@
         const y = terrainY(gx, gy);
         if (pal >= 0) {
           const size = s.h > 11.5 ? 0 : tr > 0.84 ? 2 : 1;
-          treeModel(b, gx * TILE, y, gy * TILE, pal, size, tx * 31 + ty * 17, lod);
-          if (lod === 0) trees.push([gx * TILE, gy * TILE, 0.35]);
+          treeModel(b, gx * TILE, y, gy * TILE, pal, size, tx * 31 + ty * 17, lod, s.biome);
+          if (lod === 0) trees.push([gx * TILE, gy * TILE, 0.42]);
           maxY = Math.max(maxY, y + 10);
         } else if (lod === 0 && ((s.h >= 13.4 && tr > 0.86) || (s.shoreDist < 1.3 && s.h > 0.6 && tr > 0.9) || ((s.biome === 2 || s.biome === 3) && tr > 0.93) || tr > 0.985)) {
-          const r = 0.4 + hash2D(tx, ty, 91) * (s.h > 11 ? 1.5 : 0.8);
-          b.blob(gx * TILE, y + r * 0.2, gy * TILE, r, r * 0.7, r * 0.9, ROCK_COL(s.biome), T.STONE, tx + ty * 7, 0.35, 1);
-          if (r > 0.7) trees.push([gx * TILE, gy * TILE, r * 0.8]);
+          const r = 0.55 + hash2D(tx, ty, 91) * (s.h > 11 ? 1.35 : 0.75);
+          rockModel(b, gx * TILE, y, gy * TILE, s.biome, s.shoreDist < 1.4, r, tx * 19 + ty * 37);
+          if (r > 0.7) trees.push([gx * TILE, gy * TILE, r * 0.95]);
         }
       }
     }
@@ -7799,65 +8085,6 @@
     let m = part.get(key);
     if (!m) { const b = new Builder(); fn(b); m = upload(b); part.set(key, m); }
     return m;
-  }
-
-  // Primitivas curvas de revolución / esferoides / tubos sobre Builder WebGL2 (normales hacia afuera)
-  function addLathe(b, x, y0, z, rings, seg, c, layer = T.PLAIN, opt = {}, capTop = true, capBot = true) {
-    const ringPts = rings.map(([rx, rz, y]) => {
-      const arr = [];
-      for (let i = 0; i < seg; i++) {
-        const a = (i / seg) * Math.PI * 2;
-        arr.push([x + Math.cos(a) * rx, y0 + y, z + Math.sin(a) * rz]);
-      }
-      return arr;
-    });
-    for (let r = 0; r < rings.length - 1; r++) {
-      const A = ringPts[r], B = ringPts[r + 1];
-      for (let i = 0; i < seg; i++) {
-        const j = (i + 1) % seg;
-        b.face([A[i], B[i], B[j], A[j]], c, layer, opt);
-      }
-    }
-    if (capTop && rings[rings.length - 1][0] > 0.005) {
-      b.face(ringPts[rings.length - 1].slice().reverse(), c, layer, opt);
-    }
-    if (capBot && rings[0][0] > 0.005) {
-      b.face(ringPts[0].slice(), mul(col(c), 0.78), layer, opt);
-    }
-  }
-
-  function addOval(b, x, y, z, rx, ry, rz, seg, stacks, c, layer = T.PLAIN, opt = {}, yMin = -1, yMax = 1) {
-    const rings = [];
-    for (let s = 0; s <= stacks; s++) {
-      const f = yMin + (yMax - yMin) * (s / stacks);
-      const phi = Math.asin(Math.max(-1, Math.min(1, f)));
-      const cr = Math.cos(phi);
-      rings.push([Math.max(0.004, rx * cr), Math.max(0.004, rz * cr), ry * Math.sin(phi)]);
-    }
-    addLathe(b, x, y, z, rings, seg, c, layer, opt, yMax < 0.99, yMin > -0.99);
-  }
-
-  function addTube(b, p0, p1, r0, r1, seg, c, layer = T.PLAIN, opt = {}) {
-    const dx = p1[0] - p0[0], dy = p1[1] - p0[1], dz = p1[2] - p0[2];
-    const len = Math.hypot(dx, dy, dz) || 1;
-    const ax = [dx / len, dy / len, dz / len];
-    const up = Math.abs(ax[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
-    let u = [ax[1] * up[2] - ax[2] * up[1], ax[2] * up[0] - ax[0] * up[2], ax[0] * up[1] - ax[1] * up[0]];
-    const ul = Math.hypot(...u) || 1; u = u.map(v => v / ul);
-    const v = [ax[1] * u[2] - ax[2] * u[1], ax[2] * u[0] - ax[0] * u[2], ax[0] * u[1] - ax[1] * u[0]];
-    const A = [], B = [];
-    for (let i = 0; i < seg; i++) {
-      const a = (i / seg) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
-      const ox = u[0] * ca + v[0] * sa, oy = u[1] * ca + v[1] * sa, oz = u[2] * ca + v[2] * sa;
-      A.push([p0[0] + ox * r0, p0[1] + oy * r0, p0[2] + oz * r0]);
-      B.push([p1[0] + ox * r1, p1[1] + oy * r1, p1[2] + oz * r1]);
-    }
-    for (let i = 0; i < seg; i++) {
-      const j = (i + 1) % seg;
-      b.face([A[i], A[j], B[j], B[i]], c, layer, opt);
-    }
-    if (r1 > 0.005) b.face(B.slice(), c, layer, opt);
-    if (r0 > 0.005) b.face(A.slice().reverse(), mul(col(c), 0.8), layer, opt);
   }
 
   function addHeaterShield(b, ox, oy, oz, w, h, mainCol, trimCol) {
