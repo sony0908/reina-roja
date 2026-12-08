@@ -2563,14 +2563,30 @@
         }
       }
 
+      // Calcula una elevación visual coherente para puentes en 2D según las orillas cercanas
+      function bridgeElevation2D(gx, gy) {
+        let sum = 0, cnt = 0;
+        for (let r = 1; r <= 3 && cnt === 0; r++) {
+          for (let dy = -r; dy <= r; dy++) {
+            for (let dx = -r; dx <= r; dx++) {
+              if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+              const ns = sampleTerrain(gx + dx + 0.5, gy + dy + 0.5);
+              if (!ns.isWater) { sum += ns.h; cnt++; }
+            }
+          }
+        }
+        return cnt > 0 ? clamp((sum / cnt) * 0.58, 0.14, 1.65) : 0.18;
+      }
+
       function addRoadTile(gx, gy, owner = 'player', kind = 'street', facId = 'royal', dirHint = 0) {
         const k = roadKey(gx, gy);
         const s = sampleTerrain(gx + 0.5, gy + 0.5);
         if (s.isWater) {
-          state.roads.set(k, { gx, gy, h: 0.12, kind: 'bridge', owner, biome: s.biome });
+          const bh = bridgeElevation2D(gx, gy);
+          state.roads.set(k, { gx, gy, h: bh, kind: 'bridge', owner, biome: s.biome });
           const hasB = state.buildings.some(b => b.type === 'bridge' && b.gx === gx && b.gy === gy);
           if (!hasB) {
-            state.buildings.push({ id: state.nextId++, owner, type: 'bridge', gx, gy, h: 0.12, facId, dir: dirHint, anim: 0.9 });
+            state.buildings.push({ id: state.nextId++, owner, type: 'bridge', gx, gy, h: bh, facId, dir: dirHint, anim: 0.9 });
           }
           invalidateRoadVisuals(gx, gy);
           return;
@@ -2813,7 +2829,9 @@
         } else if (type !== 'wall' && type !== 'bridge') {
           connectRoadToNetwork(gx, gy, 'player', 'royal');
         } else if (type === 'bridge') {
-          state.roads.set(roadKey(gx, gy), { gx, gy, h: 0.12, kind: 'bridge', owner: 'player' });
+          const bh = bridgeElevation2D(gx, gy);
+          b.h = bh;
+          state.roads.set(roadKey(gx, gy), { gx, gy, h: bh, kind: 'bridge', owner: 'player' });
         }
 
         autoAssignJobs();
@@ -5827,7 +5845,7 @@
         };
 
         for (const [k, rd] of state.roads.entries()) {
-          const p = isoToWorld(rd.gx + 0.5, rd.gy + 0.5, rd.kind === 'bridge' ? 0.14 : rd.h);
+          const p = isoToWorld(rd.gx + 0.5, rd.gy + 0.5, rd.kind === 'bridge' ? (rd.h || 0.18) : rd.h);
           const sL = sampleTerrain(rd.gx - 0.1, rd.gy + 0.5).h;
           const sR = sampleTerrain(rd.gx + 1.1, rd.gy + 0.5).h;
           const sU = sampleTerrain(rd.gx + 0.5, rd.gy - 0.1).h;
@@ -7146,11 +7164,16 @@
   // ===========================================================================
   // TERRENO: alturas, trozos, árboles y caminos
   // ===========================================================================
-  let heightCache = new Map(), pads = new Map(), bridgeTiles = new Set(), blocked = new Set();
+  let heightCache = new Map(), pads = new Map(), bridgeTiles = new Set(), bridgeDecks = new Map(), blocked = new Set();
   const chunks = new Map();
   let chunkSig = new Map(), worldSig = '';
 
   const tileKey = (x, y) => x + ',' + y;
+
+  function baseTerrainY(gx, gy) {
+    const s = sampleTerrain(gx, gy);
+    return s.isWater ? -0.3 - s.depth * 4 : s.h * HM + 0.05 + (smoothNoise(gx * 3.1, gy * 3.1, 77) - 0.5) * 0.14;
+  }
 
   function rawSample(i, j) {
     const k = (i + 1000000) * 2000003 + (j + 1000000);
@@ -7159,7 +7182,7 @@
     const gx = i / SUB, gy = j / SUB;
     s = sampleTerrain(gx, gy);
     let y = s.isWater ? -0.3 - s.depth * 4 : s.h * HM + 0.05 + (smoothNoise(gx * 3.1, gy * 3.1, 77) - 0.5) * 0.14;
-    // Terreno nivelado bajo los edificios
+    // Terreno nivelado bajo los edificios y rampas de acceso a puentes
     const list = pads.get(tileKey(Math.floor(gx), Math.floor(gy)));
     if (list) for (const p of list) {
       const d = Math.max(Math.abs(gx - p.x), Math.abs(gy - p.z));
@@ -7176,9 +7199,17 @@
     const a = rawSample(i, j).y, b = rawSample(i + 1, j).y, c = rawSample(i + 1, j + 1).y, d = rawSample(i, j + 1).y;
     return u > v ? a + (b - a) * u + (c - b) * v : a + (c - d) * u + (d - a) * v;
   }
+  function bridgeSurfaceY(gx, gy) {
+    const ix = Math.floor(gx), iy = Math.floor(gy);
+    const d = bridgeDecks.get(tileKey(ix, iy));
+    if (!d) return -1e9;
+    const u = clamp(gx - ix, 0, 1), v = clamp(gy - iy, 0, 1);
+    return lerp(lerp(d.y00, d.y10, u), lerp(d.y01, d.y11, u), v);
+  }
   function floorY(gx, gy) {
     const y = terrainY(gx, gy);
-    return bridgeTiles.has(tileKey(Math.floor(gx), Math.floor(gy))) ? Math.max(y, BRIDGE_Y) : y;
+    const by = bridgeSurfaceY(gx, gy);
+    return by > -1e8 ? Math.max(y, by) : y;
   }
 
   // Detecta construcciones y caminos nuevos para rehacer solo los trozos afectados
@@ -7187,7 +7218,7 @@
     for (const b of state.buildings) sig += b.id + (b.status || '') + ';';
     if (sig === worldSig) return;
     worldSig = sig;
-    pads = new Map(); bridgeTiles = new Set(); blocked = new Set();
+    pads = new Map(); bridgeTiles = new Set(); bridgeDecks = new Map(); blocked = new Set();
     const sigs = new Map();
     const touchChunks = (gx, gy, code) => {
       for (let cy = Math.floor((gy - 3) / CH); cy <= Math.floor((gy + 3) / CH); cy++)
@@ -7196,23 +7227,114 @@
           sigs.set(k, ((sigs.get(k) || 0) + code) % 2147483647);
         }
     };
-    for (const b of state.buildings) {
-      touchChunks(b.gx, b.gy, Math.floor(hash2D(b.gx, b.gy, b.type.length + b.type.charCodeAt(0)) * 1e6) + 1);
-      if (b.type === 'bridge') { bridgeTiles.add(tileKey(b.gx, b.gy)); continue; }
-      const castle = b.type === 'castle';
-      const reach = castle ? 2 : 1;
-      for (let dy = -reach; dy <= reach; dy++) for (let dx = -reach; dx <= reach; dx++) {
-        if (Math.hypot(dx, dy) <= (castle ? 1.9 : 0.9)) blocked.add(tileKey(b.gx + dx, b.gy + dy));
-      }
-      if (b.type === 'wall') continue;
-      const pad = { x: b.gx + 0.5, z: b.gy + 0.5, y: Math.max(0.6, b.h * HM), r0: castle ? 1.45 : 0.55, r1: castle ? 2.7 : 1.15 };
+    const pushPad = (pad) => {
       for (let y = Math.floor(pad.z - pad.r1); y <= Math.floor(pad.z + pad.r1); y++)
         for (let x = Math.floor(pad.x - pad.r1); x <= Math.floor(pad.x + pad.r1); x++) {
           const k = tileKey(x, y);
           if (!pads.has(k)) pads.set(k, []);
           pads.get(k).push(pad);
         }
+    };
+    const bridgeList = [];
+    for (const b of state.buildings) {
+      touchChunks(b.gx, b.gy, Math.floor(hash2D(b.gx, b.gy, b.type.length + b.type.charCodeAt(0)) * 1e6) + 1);
+      if (b.type === 'bridge') { bridgeTiles.add(tileKey(b.gx, b.gy)); bridgeList.push(b); continue; }
+      const castle = b.type === 'castle';
+      const reach = castle ? 2 : 1;
+      for (let dy = -reach; dy <= reach; dy++) for (let dx = -reach; dx <= reach; dx++) {
+        if (Math.hypot(dx, dy) <= (castle ? 1.9 : 0.9)) blocked.add(tileKey(b.gx + dx, b.gy + dy));
+      }
+      if (b.type === 'wall') continue;
+      pushPad({ x: b.gx + 0.5, z: b.gy + 0.5, y: Math.max(0.6, b.h * HM), r0: castle ? 1.45 : 0.55, r1: castle ? 2.7 : 1.15 });
     }
+
+    // === ELEVACIÓN ADAPTATIVA DE PUENTES POR TRAMO CONECTADO + RAMPAS DE ORILLA ===
+    const visited = new Set();
+    const card4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    for (const startB of bridgeList) {
+      const sk = tileKey(startB.gx, startB.gy);
+      if (visited.has(sk)) continue;
+      const span = [];
+      const queue = [startB];
+      visited.add(sk);
+      while (queue.length) {
+        const cur = queue.shift();
+        span.push(cur);
+        for (const [dx, dy] of card4) {
+          const nk = tileKey(cur.gx + dx, cur.gy + dy);
+          if (!bridgeTiles.has(nk) || visited.has(nk)) continue;
+          const nb = bridgeList.find(o => o.gx === cur.gx + dx && o.gy === cur.gy + dy);
+          if (nb) { visited.add(nk); queue.push(nb); }
+        }
+      }
+      // Recolecta todos los estribos de tierra adyacentes a este tramo de puente
+      const abutMap = new Map();
+      for (const br of span) {
+        for (const [dx, dy] of card4) {
+          const lx = br.gx + dx, ly = br.gy + dy, lk = tileKey(lx, ly);
+          if (bridgeTiles.has(lk) || abutMap.has(lk)) continue;
+          const s = sampleTerrain(lx + 0.5, ly + 0.5);
+          if (!s.isWater) {
+            const yBank = Math.max(0.68, baseTerrainY(lx + 0.5, ly + 0.5));
+            abutMap.set(lk, { x: lx + 0.5, z: ly + 0.5, y: yBank, isRoad: state.roads.has(lk) });
+          }
+        }
+      }
+      const abuts = [...abutMap.values()];
+      const vertexY = new Map();
+      const getCornerY = (vx, vy) => {
+        const vk = tileKey(vx, vy);
+        if (vertexY.has(vk)) return vertexY.get(vk);
+        // Si esta esquina toca directamente una orilla de tierra, se ajusta exactamente al nivel de la orilla!
+        let landSum = 0, landCnt = 0;
+        for (const [ox, oy] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) {
+          const tx = vx + ox, ty = vy + oy;
+          if (bridgeTiles.has(tileKey(tx, ty))) continue;
+          const s = sampleTerrain(tx + 0.5, ty + 0.5);
+          if (!s.isWater) {
+            landSum += Math.max(0.68, baseTerrainY(vx + ox * 0.25 + 0.125, vy + oy * 0.25 + 0.125));
+            landCnt++;
+          }
+        }
+        let yRes;
+        if (landCnt > 0) {
+          yRes = landSum / landCnt;
+        } else if (abuts.length > 0) {
+          // Esquina sobre el agua: interpolación suave ponderada por distancia inversa entre orillas + ligero arco medieval!
+          let wSum = 0, ySum = 0, minDist = Infinity;
+          for (const ab of abuts) {
+            const d = Math.hypot(vx - ab.x, vy - ab.z);
+            if (d < minDist) minDist = d;
+            const w = (ab.isRoad ? 1.35 : 1.0) / Math.pow(Math.max(0.45, d), 2.0);
+            wSum += w; ySum += ab.y * w;
+          }
+          const archLift = abuts.length >= 2 ? Math.min(0.42, Math.max(0, minDist - 0.85) * 0.14) : 0;
+          yRes = Math.max(0.75, ySum / wSum + archLift);
+        } else {
+          yRes = BRIDGE_Y;
+        }
+        vertexY.set(vk, yRes);
+        return yRes;
+      };
+      for (const br of span) {
+        const y00 = getCornerY(br.gx, br.gy);
+        const y10 = getCornerY(br.gx + 1, br.gy);
+        const y11 = getCornerY(br.gx + 1, br.gy + 1);
+        const y01 = getCornerY(br.gx, br.gy + 1);
+        bridgeDecks.set(tileKey(br.gx, br.gy), { y00, y10, y11, y01, avg: (y00 + y10 + y11 + y01) * 0.25 });
+        // Terraplén suave de transición en las orillas colindantes para eliminar cualquier escalón!
+        for (const [dx, dy] of card4) {
+          const lx = br.gx + dx, ly = br.gy + dy, lk = tileKey(lx, ly);
+          if (bridgeTiles.has(lk)) continue;
+          const s = sampleTerrain(lx + 0.5, ly + 0.5);
+          if (!s.isWater) {
+            const yEdge = dx > 0 ? (y10 + y11) * 0.5 : dx < 0 ? (y00 + y01) * 0.5 : dy > 0 ? (y01 + y11) * 0.5 : (y00 + y10) * 0.5;
+            pushPad({ x: br.gx + 0.5 + dx * 0.68, z: br.gy + 0.5 + dy * 0.68, y: yEdge - 0.02, r0: 0.36, r1: 1.05 });
+          }
+        }
+      }
+    }
+
     for (const r of state.roads.values()) touchChunks(r.gx, r.gy, Math.floor(hash2D(r.gx, r.gy, 3) * 1e6) + (r.kind || '').length);
     chunkSig = sigs;
     heightCache = new Map();
@@ -7545,7 +7667,7 @@
     return biome === 1 || biome === 2 ? RAMPS.roadCold : biome === 3 || biome === 4 ? RAMPS.roadDesert : biome === 5 ? RAMPS.roadBoreal : RAMPS.roadWarm;
   }
 
-  // Cinta de camino que sigue el relieve
+  // Cinta de camino que sigue el relieve (y se suelda suavemente a la altura de los puentes!)
   function ribbon(b, ax, ay, bx, by, width, c, layer, lift) {
     const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy), nx = -dy / len * width / 2 / TILE, ny = dx / len * width / 2 / TILE;
     const steps = Math.max(2, Math.ceil(len * 5));
@@ -7553,7 +7675,9 @@
       const pts = [], uvs = [];
       for (const [t, s] of [[i / steps, -1], [(i + 1) / steps, -1], [(i + 1) / steps, 0], [i / steps, 0], [i / steps, 1], [(i + 1) / steps, 1]]) {
         const gx = ax + dx * t + nx * s, gy = ay + dy * t + ny * s;
-        pts.push([gx * TILE, terrainY(gx, gy) + lift + (s === 0 ? 0.03 : 0), gy * TILE]);
+        const ty = terrainY(gx, gy), byBridge = bridgeSurfaceY(gx, gy);
+        const ySurf = byBridge > -1e8 ? Math.max(ty, byBridge - 0.02) : ty;
+        pts.push([gx * TILE, ySurf + lift + (s === 0 ? 0.03 : 0), gy * TILE]);
         uvs.push([gx * TILE * 0.7, gy * TILE * 0.7]);
       }
       const q = (idx, tint) => b.face(idx.map(k => pts[k]), tint, layer, { uvs: idx.map(k => uvs[k]) });
@@ -8025,25 +8149,98 @@
       crate(b, -3.1, 1.2); barrel(b, -3.2, 0.2);
       boxes = [{ x0: -2.4, z0: -2.4, x1: 2.4, z1: 0.2 }];
     } else if (type === 'bridge') {
-      // dir = lados abiertos al agua (bits: +X, -X, +Z, -Z), que llevan baranda
+      // Malla plana de respaldo si no se pasa deck inclinado
       const stone = mul(rgb(fac.stoneShade), 0.82);
       b.box(0, -0.35, 0, TILE + 0.05, 0.35, TILE + 0.05, stone, T.COBBLE);
-      for (const x of [-2.2, 2.2]) for (const z of [-2.2, 2.2]) b.box(x, -5.5, z, 0.8, 5.2, 0.8, mul(stone, 0.85), T.STONE);
-      [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dz], i) => {
-        if (!(dir & (1 << i))) return;
-        const x = dx * (TILE / 2 - 0.2), z = dz * (TILE / 2 - 0.2), w = dx ? 0.36 : TILE, d = dz ? 0.36 : TILE;
-        b.box(x, 0, z, w, 0.85, d, fac.stoneMid, T.STONE);
-        b.box(x, 0.85, z, w + 0.12, 0.14, d + 0.12, fac.stoneHi, T.STONE);
-        for (const k of [-2.6, 2.6]) {
-          b.box(x + (dz ? k : 0), 0, z + (dx ? k : 0), 0.46, 1.25, 0.46, fac.stoneMid, T.STONE);
-        }
-      });
+      for (const x of [-2.2, 2.2]) for (const z of [-2.2, 2.2]) b.box(x, -12, z, 0.8, 11.7, 0.8, mul(stone, 0.85), T.STONE);
     }
     if (status === 'ruined') for (let k = 0; k < 28; k++) {
       const x = (hash2D(k, 1, 311) - 0.5) * 6.5, z = (hash2D(k, 2, 311) - 0.5) * 6.5, r = 0.15 + hash2D(k, 3, 311) * 0.4;
       b.blob(x, r * 0.4, z, r, r * 0.7, r, k % 3 ? [110, 104, 96] : [60, 48, 40], T.STONE, k, 0.4, 0);
     }
     m = { mesh: upload(b), boxes: status === 'ruined' && type !== 'castle' ? [] : boxes, emit: status === 'active' ? emit : [] };
+    models.set(key, m);
+    return m;
+  }
+
+  // Puente 3D adaptativo con tablero inclinado a las 4 esquinas, pilares profundos al lecho, arcos de piedra y barandas continuas!
+  function buildBridgeMesh(facId, dir, deck, status, hasLantern) {
+    const q = v => Math.round(v * 20);
+    const key = `bridge3d:${facId}:${dir}:${q(deck.y00)}:${q(deck.y10)}:${q(deck.y11)}:${q(deck.y01)}:${status}:${hasLantern ? 1 : 0}`;
+    let m = models.get(key);
+    if (m) return m;
+    const fac = FACTIONS[facId] || FACTIONS.royal;
+    const b = new Builder(); b.status = status;
+    const stone = mul(rgb(fac.stoneShade), 0.86);
+    const darkStone = mul(stone, 0.78);
+    const hT = TILE * 0.5 + 0.03, thick = 0.44;
+    const x0 = -hT, x1 = hT, z0 = -hT, z1 = hT;
+    const { y00, y10, y11, y01 } = deck;
+
+    // Tablero empedrado superior inclinado siguiendo exactamente (y00, y10, y11, y01)
+    b.face([[x0, y00, z0], [x0, y01, z1], [x1, y11, z1], [x1, y10, z0]], stone, T.COBBLE);
+    // Cara inferior del tablero
+    b.face([[x0, y00 - thick, z0], [x1, y10 - thick, z0], [x1, y11 - thick, z1], [x0, y01 - thick, z1]], darkStone, T.STONE);
+    // 4 costados gruesos del tablero (sellan cualquier diferencia de altura con la orilla!)
+    b.face([[x1, y10, z0], [x1, y11, z1], [x1, y11 - thick, z1], [x1, y10 - thick, z0]], fac.stoneMid, T.STONE);
+    b.face([[x0, y01, z1], [x0, y00, z0], [x0, y00 - thick, z0], [x0, y01 - thick, z1]], fac.stoneMid, T.STONE);
+    b.face([[x0, y01, z1], [x1, y11, z1], [x1, y11 - thick, z1], [x0, y01 - thick, z1]], fac.stoneMid, T.STONE);
+    b.face([[x1, y10, z0], [x0, y00, z0], [x0, y00 - thick, z0], [x1, y10 - thick, z0]], fac.stoneMid, T.STONE);
+
+    // 4 pilares de piedra robustos que bajan hasta el lecho (-14) para no flotar nunca!
+    const pierPts = [[-2.35, -2.35, y00], [2.35, -2.35, y10], [2.35, 2.35, y11], [-2.35, 2.35, y01]];
+    for (const [px, pz, py] of pierPts) {
+      b.box(px, -14, pz, 0.86, Math.max(1.0, py - 0.35 + 14), 0.86, darkStone, T.STONE);
+    }
+
+    // Helper para un segmento de pared/baranda/coping inclinado de (ax,ay,az) a (bx,by,bz)
+    const slopedWall = (ax, ay, az, bx, by, bz, th, h, c, layer) => {
+      const dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz) || 1;
+      const nx = -dz / len * th * 0.5, nz = dx / len * th * 0.5;
+      const p0 = [ax + nx, ay, az + nz], p1 = [bx + nx, by, bz + nz];
+      const p2 = [bx - nx, by, bz - nz], p3 = [ax - nx, ay, az - nz];
+      const q0 = [p0[0], ay + h, p0[2]], q1 = [p1[0], by + h, p1[2]];
+      const q2 = [p2[0], by + h, p2[2]], q3 = [p3[0], ay + h, p3[2]];
+      b.face([p0, p1, q1, q0], c, layer);
+      b.face([p2, p3, q3, q2], c, layer);
+      b.face([p1, p2, q2, q1], c, layer);
+      b.face([p3, p0, q0, q3], c, layer);
+      b.face([q0, q1, q2, q3], c, layer);
+    };
+
+    // Barandas inclinadas continuas + arcos inferiores de piedra en cada borde abierto al agua (dir bits: +X,-X,+Z,-Z)
+    const edges = [
+      [x1 - 0.18, y10, z0, x1 - 0.18, y11, z1], // 0: +X
+      [x0 + 0.18, y01, z1, x0 + 0.18, y00, z0], // 1: -X
+      [x0, y01, z1 - 0.18, x1, y11, z1 - 0.18], // 2: +Z
+      [x1, y10, z0 + 0.18, x0, y00, z0 + 0.18], // 3: -Z
+    ];
+    edges.forEach(([ax, ay, az, bx, by, bz], i) => {
+      if (!(dir & (1 << i))) return;
+      slopedWall(ax, ay, az, bx, by, bz, 0.36, 0.86, fac.stoneMid, T.STONE);
+      slopedWall(ax, ay + 0.86, az, bx, by + 0.86, bz, 0.48, 0.14, fac.stoneHi, T.STONE);
+      // Enjutas de arco medieval bajo el borde del tablero
+      const mx = (ax + bx) * 0.5, my = (ay + by) * 0.5, mz = (az + bz) * 0.5;
+      const qx1 = lerp(ax, mx, 0.55), qz1 = lerp(az, mz, 0.55), qy1 = lerp(ay, my, 0.55);
+      const qx2 = lerp(bx, mx, 0.55), qz2 = lerp(bz, mz, 0.55), qy2 = lerp(by, my, 0.55);
+      b.face([[ax, ay - 0.35, az], [qx1, qy1 - 0.35, qz1], [ax, ay - 1.75, az]], darkStone, T.STONE);
+      b.face([[qx1, qy1 - 0.35, qz1], [mx, my - 0.35, mz], [qx1, qy1 - 0.82, qz1]], darkStone, T.STONE);
+      b.face([[bx, by - 0.35, bz], [bx, by - 1.75, bz], [qx2, qy2 - 0.35, qz2]], darkStone, T.STONE);
+      b.face([[qx2, qy2 - 0.35, qz2], [qx2, qy2 - 0.82, qz2], [mx, my - 0.35, mz]], darkStone, T.STONE);
+      // Bolardos de piedra en ambos extremos de la baranda
+      for (const [px, py, pz] of [[lerp(ax, bx, 0.08), lerp(ay, by, 0.08), lerp(az, bz, 0.08)], [lerp(ax, bx, 0.92), lerp(ay, by, 0.92), lerp(az, bz, 0.92)]]) {
+        b.box(px, py, pz, 0.46, 1.18, 0.46, fac.stoneMid, T.STONE);
+        b.box(px, py + 1.18, pz, 0.54, 0.12, 0.54, fac.stoneHi, T.STONE);
+      }
+      // Farolillo cálido en el centro de la baranda (en tramos alternos, brilla de noche!)
+      if (hasLantern) {
+        b.box(mx, my + 0.96, mz, 0.12, 0.65, 0.12, '#3a3634', T.PLAIN);
+        b.box(mx, my + 1.60, mz, 0.24, 0.30, 0.24, '#ffd966', T.GLASS, { fx: -1 });
+        b.box(mx, my + 1.90, mz, 0.32, 0.08, 0.32, '#3a3634', T.PLAIN);
+      }
+    });
+
+    m = { mesh: upload(b), boxes: [], emit: [] };
     models.set(key, m);
     return m;
   }
@@ -8063,14 +8260,20 @@
     for (const b of state.buildings) {
       const x = (b.gx + 0.5) * TILE, z = (b.gy + 0.5) * TILE;
       if (Math.hypot(x - player.x, z - player.z) > (b.type === 'castle' ? 520 : 300)) continue;
-      const style = b.type === 'castle' ? (b.styleId || 'bastion') : '';
-      let dir = b.type === 'castle' ? 0 : (b.dir || 0);
       if (b.type === 'bridge') {
-        dir = [[1, 0], [-1, 0], [0, 1], [0, -1]].reduce((mask, [dx, dy], i) =>
+        const dir = [[1, 0], [-1, 0], [0, 1], [0, -1]].reduce((mask, [dx, dy], i) =>
           bridgeTiles.has(tileKey(b.gx + dx, b.gy + dy)) || !sampleTerrain(b.gx + dx + 0.5, b.gy + dy + 0.5).isWater ? mask : mask | (1 << i), 0);
+        const deck = bridgeDecks.get(tileKey(b.gx, b.gy)) || { y00: BRIDGE_Y, y10: BRIDGE_Y, y11: BRIDGE_Y, y01: BRIDGE_Y, avg: BRIDGE_Y };
+        const hasLantern = ((b.gx + b.gy) & 1) === 0;
+        const model = buildBridgeMesh(b.facId, dir, deck, b.status || 'active', hasLantern);
+        // La malla del puente ya trae sus 4 alturas absolutas en Y (y = 0 en la matriz!)
+        placed.push({ b, model, x, y: 0, z, yaw: 0, c: 1, s: 0 });
+        continue;
       }
+      const style = b.type === 'castle' ? (b.styleId || 'bastion') : '';
+      const dir = b.type === 'castle' ? 0 : (b.dir || 0);
       const model = buildModel(b.type, b.facId, style, dir, b.status || 'active');
-      const y = b.type === 'bridge' ? BRIDGE_Y : Math.max(0.6, b.h * HM);
+      const y = Math.max(0.6, b.h * HM);
       const yaw = buildingYaw(b);
       placed.push({ b, model, x, y, z, yaw, c: Math.cos(yaw), s: Math.sin(yaw) });
     }
@@ -8650,7 +8853,12 @@
 
   function solidAt(x, z, rad) {
     const gx = x / TILE, gy = z / TILE, tk = tileKey(Math.floor(gx), Math.floor(gy));
-    if (!bridgeTiles.has(tk) && rawSample(Math.round(gx * SUB), Math.round(gy * SUB)).y < -0.7) return true;
+    const onBridge = bridgeTiles.has(tk)
+      || bridgeTiles.has(tileKey(Math.floor(gx - 0.12), Math.floor(gy)))
+      || bridgeTiles.has(tileKey(Math.floor(gx + 0.12), Math.floor(gy)))
+      || bridgeTiles.has(tileKey(Math.floor(gx), Math.floor(gy - 0.12)))
+      || bridgeTiles.has(tileKey(Math.floor(gx), Math.floor(gy + 0.12)));
+    if (!onBridge && rawSample(Math.round(gx * SUB), Math.round(gy * SUB)).y < -0.7) return true;
     for (const p of placed) {
       const dx = x - p.x, dz = z - p.z;
       if (Math.abs(dx) > 10 || Math.abs(dz) > 10) continue;
@@ -8674,7 +8882,8 @@
     if (len > 0.05) {
       const k = Math.min(1, len) / len;
       let speed = (keys.has('shift') || len > 1.3) ? 13 : 5.2;
-      if (terrainY(player.x / TILE, player.z / TILE) < WATER_Y && player.y < 0.6) speed *= 0.55;
+      const onBr = bridgeTiles.has(tileKey(Math.floor(player.x / TILE), Math.floor(player.z / TILE)));
+      if (!onBr && terrainY(player.x / TILE, player.z / TILE) < WATER_Y && player.y < 0.6) speed *= 0.55;
       const sn = Math.sin(player.yaw), cs = Math.cos(player.yaw);
       const dx = (sn * f + cs * s) * k * speed * dt, dz = (-cs * f + sn * s) * k * speed * dt;
       const stuck = solidAt(player.x, player.z, 0.35);
