@@ -442,13 +442,13 @@
     }
     .start-cta:hover { filter: brightness(1.08); }
 
-    /* ===== PANTALLA DEDICADA DE REINO REBELDE (1 SOLO REINO, CLARA Y GRANDE) ===== */
-    #rebel-modal {
+    /* ===== PANTALLA DEDICADA DE REINO REBELDE Y DE CADA CONSTRUCCIÓN ===== */
+    #rebel-modal, #building-modal {
       position: fixed; inset: 0; z-index: 38;
       display: flex; align-items: center; justify-content: center; padding: 14px;
       background: rgba(10, 16, 21, 0.70); backdrop-filter: blur(5px);
     }
-    #rebel-modal.hidden { display: none; }
+    #rebel-modal.hidden, #building-modal.hidden { display: none; }
     .rm-card {
       width: 560px; max-width: 100%; max-height: 90vh; overflow-y: auto;
       background: linear-gradient(180deg, rgba(26, 37, 45, 0.98), rgba(16, 24, 30, 0.99));
@@ -550,8 +550,9 @@
   </style>
 </head>
 <body>
-  <!-- MODAL DEDICADO PARA UN SOLO REINO REBELDE -->
+  <!-- MODAL DEDICADO PARA UN SOLO REINO REBELDE Y MODAL INTERACTIVO DE CADA CONSTRUCCIÓN -->
   <div id="rebel-modal" class="hidden" role="dialog" aria-modal="true" aria-label="Información del Reino Rebelde"></div>
+  <div id="building-modal" class="hidden" role="dialog" aria-modal="true" aria-label="Información de Construcción"></div>
 
   <!-- MODAL DE FUNDACIÓN: ELIGE TU CASTILLO ENTRE LOS 6 ESTILOS -->
   <div id="start-modal">
@@ -1772,9 +1773,9 @@
         }
       }
 
-      // Devuelve el sprite pre-horneado para cualquier edificio/castillo, facción y rotación (0 costo por frame!)
-      function getBuildingSprite(type, facId, styleId = 'bastion', dir = 0) {
-        const key = `${type}:${facId}:${styleId}:${dir}`;
+      // Devuelve el sprite pre-horneado para cualquier edificio/castillo, facción, rotación y estado (active | abandoned | ruined)
+      function getBuildingSprite(type, facId, styleId = 'bastion', dir = 0, status = 'active') {
+        const key = `${type}:${facId}:${styleId}:${dir}:${status}`;
         if (spriteCache.has(key)) return spriteCache.get(key);
         const fac = FACTIONS[facId] || FACTIONS.royal;
         const isCastle = type === 'castle';
@@ -2029,6 +2030,55 @@
           }
         }
 
+        // Post-proceso pixel-art para edificios ABANDONADOS (ventanas apagadas, desaturado, enredaderas/musgo) y EN RUINAS (derrumbados, carbonizados, escombros)
+        if (status === 'abandoned' || status === 'ruined') {
+          try {
+            const img = sctx.getImageData(0, 0, w, h);
+            const d = img.data;
+            const isRuined = status === 'ruined';
+            for (let py = 0; py < h; py++) {
+              for (let px = 0; px < w; px++) {
+                const idx = (py * w + px) << 2;
+                if (d[idx + 3] < 40) continue;
+                let r = d[idx], g = d[idx + 1], b = d[idx + 2];
+                const n = hash2D(px + dir * 13, py + w, isRuined ? 9011 : 7019);
+                // En ruinas: derrumbar irregularmente la parte superior del tejado/torre
+                if (isRuined && py < anchorY - 9 && (n > 0.42 || py < anchorY - 17)) {
+                  d[idx + 3] = 0;
+                  continue;
+                }
+                // Apagar luces cálidas de ventanas
+                if (r > 205 && g > 140 && b < 110) {
+                  r = 26; g = 29; b = 32;
+                } else {
+                  const lum = r * 0.30 + g * 0.59 + b * 0.11;
+                  const desat = isRuined ? 0.68 : 0.46;
+                  const darken = isRuined ? 0.62 : 0.80;
+                  r = Math.round((r * (1 - desat) + lum * desat) * darken);
+                  g = Math.round((g * (1 - desat) + lum * desat) * darken);
+                  b = Math.round((b * (1 - desat) + lum * desat) * darken);
+                  // Musgo/enredaderas en abandonados; hollín/grietas en ruinas
+                  if (!isRuined && py > anchorY - 12 && n > 0.78) {
+                    r = Math.round(r * 0.55 + 34); g = Math.round(g * 0.65 + 48); b = Math.round(b * 0.50 + 22);
+                  } else if (isRuined && n > 0.72) {
+                    r = Math.round(r * 0.48); g = Math.round(g * 0.46); b = Math.round(b * 0.44);
+                  }
+                }
+                d[idx] = clamp(r, 0, 255); d[idx + 1] = clamp(g, 0, 255); d[idx + 2] = clamp(b, 0, 255);
+              }
+            }
+            sctx.putImageData(img, 0, 0);
+            if (isRuined) {
+              // Escombros de piedra y madera quemada en la base
+              for (let k = -10; k <= 10; k += 3) {
+                const ry = anchorY + 3 + Math.round((hash2D(k, 41, 13) - 0.5) * 4);
+                spx(sctx, anchorX + k, ry, 2, 2, (k & 1) ? '#59544e' : '#3a3531');
+                if (hash2D(k, 97, 29) > 0.55) spx(sctx, anchorX + k + 1, ry - 1, 2, 1, '#8c867c');
+              }
+            }
+          } catch (_) {}
+        }
+
         const out = { canvas: cv, w, h, anchorX, anchorY };
         spriteCache.set(key, out);
         return out;
@@ -2102,6 +2152,7 @@
         armies: [],          // Ejércitos tácticos persistentes en el mapa (jugador y rebeldes)
         projectiles: [],     // Flechas, rocas de catapulta y chispas de combate en vivo
         selectedArmyId: null,
+        selectedBuildingId: null, // Edificio abierto en su interfaz individual (#building-modal)
         routingArmy: false,  // Modo trazado multi-punto para el ejército seleccionado
         playerProfile: { eco: 10, mil: 5, def: 5, exp: 10 },
         spyActions: 0,
@@ -2208,22 +2259,84 @@
           name: CITIZEN_NAMES[state.nextId % CITIZEN_NAMES.length],
           job,
           happiness: 76 + Math.floor(Math.random() * 14),
-          gx: c.gx + (Math.random() - 0.5) * 3,
-          gy: c.gy + (Math.random() - 0.5) * 3,
+          gx: c.gx + (Math.random() - 0.5) * 2.4,
+          gy: c.gy + 1.5 + (Math.random() - 0.5) * 1.4,
           targetGx: c.gx,
-          targetGy: c.gy,
+          targetGy: c.gy + 2,
+          path: [],
+          waitTimer: 0.4 + Math.random() * 1.2,
           workBuildingId: null,
         };
         state.citizens.push(cit);
         return cit;
       }
 
+      // Ruta peatonal inteligente para aldeanos: prioriza abrumadoramente los caminos y puentes (evita caminar por pasto si hay calzada!)
+      function findRoadPathForCitizen(ax, ay, bx, by, maxExpand = 180) {
+        const sx = Math.floor(ax), sy = Math.floor(ay);
+        const gx = Math.floor(bx), gy = Math.floor(by);
+        if (sx === gx && sy === gy) return [{ gx: bx, gy: by }];
+        if (Math.abs(gx - sx) + Math.abs(gy - sy) > 36) return [{ gx: bx, gy: by }];
+
+        const startK = roadKey(sx, sy), goalK = roadKey(gx, gy);
+        const open = [{ x: sx, y: sy, g: 0, f: Math.abs(gx - sx) + Math.abs(gy - sy) }];
+        const gScore = new Map([[startK, 0]]);
+        const cameFrom = new Map();
+        const coords = new Map([[startK, { x: sx, y: sy }]]);
+        const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+        let best = open[0], bestH = open[0].f, exp = 0;
+
+        while (open.length > 0 && exp < maxExpand) {
+          let bi = 0;
+          for (let i = 1; i < open.length; i++) if (open[i].f < open[bi].f) bi = i;
+          const cur = open.splice(bi, 1)[0];
+          const ck = roadKey(cur.x, cur.y);
+          if (ck === goalK) { best = cur; break; }
+          const h = Math.abs(gx - cur.x) + Math.abs(gy - cur.y);
+          if (h < bestH) { bestH = h; best = cur; }
+          exp++;
+
+          for (const [dx, dy] of dirs) {
+            const nx = cur.x + dx, ny = cur.y + dy;
+            const nk = roadKey(nx, ny);
+            const rd = state.roads.get(nk);
+            const ns = sampleTerrain(nx + 0.5, ny + 0.5);
+            if (ns.isWater && !(rd && rd.kind === 'bridge') && !hasBridgeNear(nx + 0.5, ny + 0.5, 1.3)) continue;
+            // Coste 1.0 sobre camino/puente vs 8.5 fuera de camino -> los aldeanos siempre prefieren la red vial!
+            const stepCost = rd ? 1.0 : 8.5;
+            const tentG = cur.g + stepCost;
+            if (tentG < (gScore.get(nk) ?? Infinity)) {
+              gScore.set(nk, tentG);
+              cameFrom.set(nk, ck);
+              coords.set(nk, { x: nx, y: ny });
+              open.push({ x: nx, y: ny, g: tentG, f: tentG + (Math.abs(gx - nx) + Math.abs(gy - ny)) * 1.1 });
+            }
+          }
+        }
+
+        const out = [];
+        let k = roadKey(best.x, best.y);
+        while (k && coords.has(k)) {
+          const pt = coords.get(k);
+          out.push({ gx: pt.x + 0.5, gy: pt.y + 0.5 });
+          k = cameFrom.get(k);
+        }
+        out.reverse();
+        if (out.length > 1) out.shift(); // quitar casilla actual
+        if (out.length === 0) out.push({ gx: bx, gy: by });
+        return out;
+      }
+
       function autoAssignJobs() {
         const jobTypes = ['farm', 'sawmill', 'market'];
         for (const jt of jobTypes) {
-          const cap = state.buildings.filter(b => b.owner === 'player' && b.type === jt).length * BUILDINGS_CATALOG[jt].slots;
+          const cap = state.buildings.filter(b => b.owner === 'player' && isBuildingActive(b) && b.type === jt).length * BUILDINGS_CATALOG[jt].slots;
           let cur = state.citizens.filter(c => c.job === jt).length;
-          if (cur < cap) {
+          if (cur > cap) {
+            for (const c of state.citizens) {
+              if (c.job === jt && cur > cap) { c.job = 'idle'; cur--; }
+            }
+          } else if (cur < cap) {
             for (const c of state.citizens) {
               if (c.job === 'idle' && cur < cap) { c.job = jt; cur++; }
             }
@@ -2751,7 +2864,7 @@
         const foodBase = 3, foodJobs = +(farmWorkers * 2.6).toFixed(1), foodCons = +(state.citizens.length * 1.15).toFixed(1);
         const woodBase = 2, woodJobs = +(sawmillWorkers * 2.4).toFixed(1);
         const goldBase = 3, marketGold = +(marketWorkers * 3.2).toFixed(1);
-        const playerHouses = state.buildings.filter(b => b.owner === 'player' && b.type === 'house');
+        const playerHouses = state.buildings.filter(b => b.owner === 'player' && isBuildingActive(b) && b.type === 'house');
         const houseGold = +(playerHouses.reduce((s, h) => s + (h.dir === 3 ? 0.8 : 0.25), 0)).toFixed(1);
         let allyGold = 0, guerrillaLoss = 0;
         for (const r of state.rebels) {
@@ -2770,7 +2883,7 @@
       }
 
       function getPopulationConditions(eco = getEconomyBreakdown()) {
-        const houses = state.buildings.filter(b => b.owner === 'player' && b.type === 'house').length;
+        const houses = state.buildings.filter(b => b.owner === 'player' && isBuildingActive(b) && b.type === 'house').length;
         const popCap = 6 + houses * 2;
         const pop = state.citizens.length;
         const housingFree = Math.max(0, popCap - pop);
@@ -2808,6 +2921,68 @@
           foodState: foodAbundant ? 'ok' : foodOk ? 'warn' : 'bad',
           happyState: avgHappy >= 70 ? 'ok' : avgHappy >= 45 ? 'warn' : 'bad',
         };
+      }
+
+      function getRestoreCost(b) {
+        if (!b) return { wood: 10, gold: 5 };
+        if (b.type === 'castle') return { wood: 60, gold: 75 };
+        const cfg = BUILDINGS_CATALOG[b.type] || { wood: 15, gold: 10 };
+        const mult = b.status === 'ruined' ? 0.65 : 0.45;
+        return {
+          wood: Math.max(5, Math.ceil((cfg.wood || 10) * mult)),
+          gold: Math.max(0, Math.ceil((cfg.gold || 0) * mult)),
+        };
+      }
+
+      function restoreBuilding(buildingId) {
+        const b = state.buildings.find(x => x.id === buildingId);
+        if (!b || isBuildingActive(b)) return false;
+        const cost = getRestoreCost(b);
+        if (state.wood < cost.wood || state.gold < cost.gold) {
+          logEvent(`Necesitas ${cost.wood} madera${cost.gold ? ` y ${cost.gold} oro` : ''} para restaurar.`, 'alert');
+          return false;
+        }
+        state.wood -= cost.wood;
+        state.gold -= cost.gold;
+        b.owner = 'player';
+        b.facId = 'royal';
+        b.status = 'active';
+        b.maxHp = getBuildingMaxHp(b.type);
+        b.hp = b.maxHp;
+        b.anim = 1.0;
+        if (b.type !== 'wall' && b.type !== 'bridge') connectRoadToNetwork(b.gx, b.gy, 'player', 'royal');
+        autoAssignJobs();
+        const bName = b.type === 'castle' ? 'Fortaleza' : (BUILDINGS_CATALOG[b.type]?.name || b.type);
+        logEvent(`🔧 ¡${bName} tomada y restaurada bajo tu estandarte!`, 'good');
+        updateHud(); renderSideDrawer(); renderBuildingModal();
+        return true;
+      }
+
+      function checkPopulationAbandonment() {
+        const pop = state.citizens.length;
+        const activeHouses = state.buildings.filter(b => b.owner === 'player' && isBuildingActive(b) && b.type === 'house');
+        const popCap = 6 + activeHouses.length * 2;
+        if (activeHouses.length > 2 && popCap - pop >= 7 && state.playerCastle) {
+          activeHouses.sort((a, b) => Math.hypot(b.gx - state.playerCastle.gx, b.gy - state.playerCastle.gy) - Math.hypot(a.gx - state.playerCastle.gx, a.gy - state.playerCastle.gy));
+          const target = activeHouses[0];
+          target.status = 'abandoned';
+          logEvent('🏚️ Por baja población, una Casa quedó abandonada. Tócala para restaurarla.', 'alert');
+          return true;
+        }
+        if (pop <= 4) {
+          const prodTypes = ['market', 'sawmill', 'farm'];
+          for (const pt of prodTypes) {
+            const list = state.buildings.filter(b => b.owner === 'player' && isBuildingActive(b) && b.type === pt);
+            const workers = state.citizens.filter(c => c.job === pt).length;
+            if (list.length >= 2 && workers === 0) {
+              list[list.length - 1].status = 'abandoned';
+              logEvent(`🏚️ Un ${BUILDINGS_CATALOG[pt].name} quedó abandonado por falta de mano de obra.`, 'alert');
+              autoAssignJobs();
+              return true;
+            }
+          }
+        }
+        return false;
       }
 
       function runSimulationTick() {
@@ -2874,7 +3049,8 @@
         }
         state.citizens = survivors;
 
-        // 2A) Crecimiento orgánico de la población según viviendas, comida y bienestar del reino
+        // 2A) Crecimiento orgánico de la población y abandono de edificios vacíos cuando baja demasiado la población
+        if (state.turn % 3 === 0) checkPopulationAbandonment();
         const popCond = getPopulationConditions(eco);
         state.popGrowth = clamp(state.popGrowth + popCond.growthRate, 0, 100);
         if (state.popGrowth >= 100 && popCond.housingFree > 0 && state.playerCastle) {
@@ -2884,10 +3060,10 @@
           logEvent(`👶 ¡Las buenas condiciones atraen vida! Nuevo habitante (${state.citizens.length}/${popCond.popCap}).`, 'good');
         }
 
-        // 2B) Crecimiento orgánico denso de casas y calles en tu ciudad (cuando hay comida)
-        if (state.turn % 2 === 0 && !starving && state.playerCastle) {
+        // 2B) Crecimiento orgánico denso de casas y calles en tu ciudad (cuando hay comida y población creciendo)
+        if (state.turn % 2 === 0 && !starving && state.playerCastle && (popCond.popCap - state.citizens.length < 10)) {
           growOrganicCity('player', state.playerCastle, 'royal');
-          if (state.buildings.filter(b => b.owner === 'player' && b.type === 'house').length < 14) {
+          if (state.buildings.filter(b => b.owner === 'player' && isBuildingActive(b) && b.type === 'house').length < 10) {
             growOrganicCity('player', state.playerCastle, 'royal');
           }
         }
@@ -2941,9 +3117,30 @@
           }
         }
 
+        // 4B) Guerras entre Reinos Rebeldes hostiles: los reinos rivales pueden declararse guerra y marchar uno contra otro!
+        if (state.rebels.length >= 2 && state.turn % 9 === 0) {
+          const rA = state.rebels[Math.floor(Math.random() * state.rebels.length)];
+          const rivals = state.rebels.filter(x => x.id !== rA.id && areOwnersHostile(rA.id, x.id));
+          if (rivals.length > 0) {
+            const rB = rivals[Math.floor(Math.random() * rivals.length)];
+            if (!rA.atWarWith) rA.atWarWith = [];
+            if (!rB.atWarWith) rB.atWarWith = [];
+            const newWar = !rA.atWarWith.includes(rB.id);
+            if (newWar) { rA.atWarWith.push(rB.id); rB.atWarWith.push(rA.id); }
+            let armyA = state.armies.find(a => a.owner === rA.id && !a.inCombat);
+            if (!armyA) { spawnRebelArmy(rA); armyA = state.armies.find(a => a.owner === rA.id); }
+            if (armyA) {
+              if (armyA.inCampId) exitWarCamp(armyA.id);
+              armyA.waypoints = [{ gx: rB.gx, gy: rB.gy }];
+              if (newWar) logEvent(`⚔️ ¡"${rA.name}" declaró la guerra y marchó contra "${rB.name}"!`, 'alert');
+            }
+          }
+        }
+
         updateHud();
         if (state.activePanel) renderSideDrawer();
         if (state.selectedRebelId) renderRebelModal();
+        if (state.selectedBuildingId) renderBuildingModal();
       }
 
       // =========================================================================
@@ -3092,10 +3289,82 @@
       }
 
       // =========================================================================
-      // 7B. SISTEMA TÁCTICO DE EJÉRCITOS: ARMAR, DIVIDIR, FUSIONAR, RUTAS Y COMBATE
+      // 7B. SISTEMA TÁCTICO DE EJÉRCITOS: ARMAR, DIVIDIR, FUSIONAR, CARPAS Y COMBATE
       // =========================================================================
+      const CAMP_CAPACITY = 12;        // Capacidad máxima de soldados ocultos por Carpa de Guerra
+      const WORLD_MARCH_SCALE = 0.26;  // Escala realista de marcha para que el mundo se sienta grande y estratégico
+
+      function isBuildingActive(b) {
+        return b && (!b.status || b.status === 'active');
+      }
+
       function armyTotalUnits(a) {
         return (a.units.infantry || 0) + (a.units.archers || 0) + (a.units.cavalry || 0) + (a.units.siege || 0);
+      }
+
+      function getCampGarrisonCount(campId) {
+        let sum = 0;
+        for (const a of state.armies) if (a.inCampId === campId) sum += armyTotalUnits(a);
+        return sum;
+      }
+
+      function enterWarCamp(armyId, campId) {
+        const a = state.armies.find(x => x.id === armyId);
+        const camp = state.buildings.find(b => b.id === campId && b.type === 'war_camp' && isBuildingActive(b));
+        if (!a || !camp || a.owner !== camp.owner) return false;
+        if (a.inCampId === camp.id) return true;
+        if (Math.hypot(camp.gx - a.gx, camp.gy - a.gy) > 8.5) {
+          if (a.owner === 'player') logEvent('Acerca tu legión a la Carpa (< 8 casillas) para esconderla.', 'alert');
+          return false;
+        }
+        const cur = getCampGarrisonCount(camp.id);
+        const need = armyTotalUnits(a);
+        if (cur + need > CAMP_CAPACITY) {
+          if (a.owner === 'player') logEvent(`⛺ Capacidad máxima de la Carpa alcanzada (${cur}/${CAMP_CAPACITY} soldados; esta legión tiene ${need}).`, 'alert');
+          return false;
+        }
+        a.inCampId = camp.id;
+        a.gx = camp.gx + 0.5; a.gy = camp.gy + 0.5;
+        a.waypoints = [];
+        a.hidden = true;
+        a.ambushReady = true;
+        if (a.owner === 'player') {
+          logEvent(`⛺ "${a.name}" se escondió en la Carpa (${cur + need}/${CAMP_CAPACITY} soldados).`, 'good');
+          updateHud(); renderArmyBar(); renderSideDrawer(); renderBuildingModal();
+        }
+        return true;
+      }
+
+      function exitWarCamp(armyId) {
+        const a = state.armies.find(x => x.id === armyId);
+        if (!a || !a.inCampId) return false;
+        const camp = state.buildings.find(b => b.id === a.inCampId);
+        a.inCampId = null;
+        if (camp) {
+          a.gx = camp.gx + 1.4; a.gy = camp.gy + 1.1;
+        }
+        a.ambushReady = true;
+        if (a.owner === 'player') {
+          logEvent(`⚔️ "${a.name}" salió de la Carpa lista para emboscar.`, 'good');
+          updateHud(); renderArmyBar(); renderSideDrawer(); renderBuildingModal();
+        }
+        return true;
+      }
+
+      function areOwnersHostile(ownerA, ownerB) {
+        if (!ownerA || !ownerB || ownerA === ownerB || ownerA === 'neutral' || ownerB === 'neutral') return false;
+        if (ownerA === 'player' || ownerB === 'player') {
+          const rid = ownerA === 'player' ? ownerB : ownerA;
+          const reb = state.rebels.find(r => r.id === rid);
+          return Boolean(reb && !reb.allied);
+        }
+        // Reinos Rebeldes entre sí: hostiles si se declararon guerra, si alguno es Mártir o si son rivales de distinto bioma
+        const rA = state.rebels.find(r => r.id === ownerA);
+        const rB = state.rebels.find(r => r.id === ownerB);
+        if (!rA || !rB) return false;
+        if (rA.martyr || rB.martyr) return true;
+        if ((rA.atWarWith && rA.atWarWith.includes(rB.id)) || (rB.atWarWith && rB.atWarWith.includes(rA.id))) return true;
+        return rA.biome !== rB.biome;
       }
 
       function getBuildingMaxHp(type) {
@@ -3139,6 +3408,8 @@
           morale: 92,
           supply: 100,
           hidden: false,
+          inCampId: null,      // Si está escondido dentro de una Carpa de Guerra (capacidad máxima 12)
+          homeBarracksId: null, // Cuartel al que está asignada esta legión
           ambushReady: formation === 'ambush',
           combatCd: 0,
           inCombat: false,
@@ -3162,13 +3433,13 @@
         return a || null;
       }
 
-      function recruitUnitToArmy(unitKey, forceNew = false) {
+      function recruitUnitToArmy(unitKey, forceNew = false, sourceBuildingId = null) {
         if (!state.playerCastle) return;
         const u = UNIT_TYPES[unitKey];
         if (!u) return;
-        const hasBarracks = state.buildings.some(b => b.owner === 'player' && (b.type === 'barracks' || b.type === 'war_camp'));
+        const hasBarracks = state.buildings.some(b => b.owner === 'player' && isBuildingActive(b) && (b.type === 'barracks' || b.type === 'war_camp'));
         if ((unitKey === 'cavalry' || unitKey === 'siege') && !hasBarracks) {
-          logEvent(`Construye un Cuartel o Carpa de Guerra para reclutar ${u.name}.`, 'alert'); return;
+          logEvent(`Construye un Cuartel o Carpa de Guerra activa para reclutar ${u.name}.`, 'alert'); return;
         }
         if (state.gold < u.gold || state.food < u.food || state.wood < u.wood) {
           logEvent(`Recursos insuficientes para ${u.name} (${u.gold} oro${u.food ? `, ${u.food} comida` : ''}${u.wood ? `, ${u.wood} madera` : ''}).`, 'alert');
@@ -3177,31 +3448,38 @@
         state.gold -= u.gold; state.food -= u.food; state.wood -= u.wood;
         state.playerProfile.mil += (unitKey === 'siege' ? 5 : unitKey === 'cavalry' ? 4 : 2);
 
-        // Si hay un ejército seleccionado cerca de un Cuartel/Castillo/Carpa (<=14 casillas) y no se pide nueva legión, se refuerza!
+        const explicitSrc = sourceBuildingId ? state.buildings.find(b => b.id === sourceBuildingId && b.owner === 'player' && isBuildingActive(b)) : null;
+
+        // Si hay un ejército seleccionado cerca de un Cuartel/Castillo/Carpa (<=16 casillas) y no se pide nueva legión, se refuerza!
         let target = forceNew ? null : getSelectedArmy();
+        if (target && target.inCampId) target = null;
+        if (target && explicitSrc && Math.hypot(explicitSrc.gx - target.gx, explicitSrc.gy - target.gy) > 16) target = null;
         if (target) {
           const nearHome = state.buildings.some(b =>
-            b.owner === 'player' && (b.type === 'castle' || b.type === 'barracks' || b.type === 'war_camp') &&
+            b.owner === 'player' && isBuildingActive(b) && (b.type === 'castle' || b.type === 'barracks' || b.type === 'war_camp') &&
             Math.hypot(b.gx - target.gx, b.gy - target.gy) <= 16
           );
           if (!nearHome) target = null;
         }
         if (!target) {
-          const spawnSrc = state.buildings.find(b => b.owner === 'player' && b.type === 'barracks')
-            || state.buildings.find(b => b.owner === 'player' && b.type === 'war_camp')
+          const spawnSrc = explicitSrc
+            || state.buildings.find(b => b.owner === 'player' && isBuildingActive(b) && b.type === 'barracks')
+            || state.buildings.find(b => b.owner === 'player' && isBuildingActive(b) && b.type === 'war_camp')
             || state.playerCastle;
           const offA = Math.random() * Math.PI * 2;
           const sx = spawnSrc.gx + Math.cos(offA) * 2.2, sy = spawnSrc.gy + Math.sin(offA) * 2.2;
           const num = state.armies.filter(x => x.owner === 'player').length;
           target = createArmy('player', 'royal', sx, sy, { [unitKey]: 1 }, ARMY_NAMES[num % ARMY_NAMES.length], unitKey === 'cavalry' ? 'wedge' : 'line');
+          if (spawnSrc.type === 'barracks') target.homeBarracksId = spawnSrc.id;
           state.selectedArmyId = target.id;
           logEvent(`⚔️ Nueva legión "${target.name}" formada con ${u.name}.`, 'good');
         } else {
           target.units[unitKey] = (target.units[unitKey] || 0) + 1;
           target.morale = Math.min(100, target.morale + 3);
+          if (explicitSrc && explicitSrc.type === 'barracks' && !target.homeBarracksId) target.homeBarracksId = explicitSrc.id;
           logEvent(`⚔️ +1 ${u.name} incorporado a "${target.name}".`, 'good');
         }
-        updateHud(); renderArmyBar(); renderSideDrawer();
+        updateHud(); renderArmyBar(); renderSideDrawer(); renderBuildingModal();
       }
 
       function splitArmy(armyId, mode = 'half') {
@@ -3264,6 +3542,7 @@
       function addArmyWaypoint(armyId, gx, gy, append = true) {
         const a = state.armies.find(x => x.id === armyId && x.owner === 'player');
         if (!a) return;
+        if (a.inCampId) exitWarCamp(a.id);
         if (!append) a.waypoints = [];
         a.waypoints.push({ gx: +gx.toFixed(1), gy: +gy.toFixed(1) });
         renderArmyBar();
@@ -3313,14 +3592,30 @@
         if (!state.started || state.speed === 0) return;
         const sdt = dt * state.speed;
 
-        // 1) Movimiento, velocidad por terreno/puente, suministro por bioma y sigilo en carpas/bosques
+        // 1) Movimiento a escala realista, velocidad por caminos/puentes, suministro, sigilo y carpas con capacidad
         for (const a of state.armies) {
           a.inCombat = false;
           if (a.combatCd > 0) a.combatCd = Math.max(0, a.combatCd - sdt);
 
+          // Si el ejército está escondido dentro de una Carpa de Guerra, permanece oculto y recupera suministros/moral
+          if (a.inCampId) {
+            const camp = state.buildings.find(b => b.id === a.inCampId && isBuildingActive(b) && b.owner === a.owner);
+            if (!camp) {
+              a.inCampId = null;
+            } else {
+              a.gx = camp.gx + 0.5; a.gy = camp.gy + 0.5;
+              a.waypoints = [];
+              a.hidden = true;
+              a.ambushReady = true;
+              a.supply = Math.min(100, a.supply + 20 * sdt);
+              a.morale = Math.min(100, a.morale + 10 * sdt);
+              continue;
+            }
+          }
+
           const tile = sampleTerrain(a.gx, a.gy);
           const nearCamp = state.buildings.some(b =>
-            b.owner === a.owner && (b.type === 'war_camp' || b.type === 'castle') &&
+            b.owner === a.owner && isBuildingActive(b) && (b.type === 'war_camp' || b.type === 'castle') &&
             Math.hypot(b.gx - a.gx, b.gy - a.gy) <= (b.type === 'castle' ? 9.5 : 6.5)
           );
           const onRoadNow = hasRoadNear(a.gx, a.gy);
@@ -3328,37 +3623,41 @@
             a.supply = Math.min(100, a.supply + 16 * sdt);
             a.morale = Math.min(100, a.morale + 7 * sdt);
           } else if (tile.biome === 2 || tile.biome === 3) {
-            // Desierto Helado / Desierto Dorado desgastan suministros (65% menos si marchan por caminos!)
-            a.supply = Math.max(10, a.supply - (onRoadNow ? 0.5 : 1.5) * sdt);
+            a.supply = Math.max(10, a.supply - (onRoadNow ? 0.45 : 1.35) * sdt);
           } else {
             a.supply = Math.min(100, a.supply + 0.8 * sdt);
           }
 
           // Sigilo: en formación Emboscada dentro de bosque o junto a Carpa de Guerra
           const inWoods = !tile.isWater && tile.forestMask > 0.48;
-          a.hidden = (a.formation === 'ambush' && (inWoods || nearCamp)) || (nearCamp && a.waypoints.length === 0 && state.buildings.some(b => b.owner === a.owner && b.type === 'war_camp' && Math.hypot(b.gx - a.gx, b.gy - a.gy) <= 5.5));
+          a.hidden = (a.formation === 'ambush' && (inWoods || nearCamp));
           if (a.hidden) a.ambushReady = true;
 
-          // Avanzar hacia el siguiente waypoint (PROHIBIDO cruzar agua sin puente; bono 1.35x en caminos!)
+          // Avanzar hacia el siguiente waypoint a escala realista (WORLD_MARCH_SCALE; bono 1.38x en caminos; agua bloqueada sin puente!)
           if (a.waypoints.length > 0) {
             const wp = a.waypoints[0];
             const dx = wp.gx - a.gx, dy = wp.gy - a.gy, dist = Math.hypot(dx, dy);
             if (dist < 0.65) {
               a.waypoints.shift();
-              // Patrulla continua para ejércitos rebeldes
+              // Patrulla o guerra activa para ejércitos rebeldes
               if (a.owner !== 'player' && a.waypoints.length === 0) {
                 const reb = state.rebels.find(r => r.id === a.owner);
                 if (reb) {
-                  const ang = Math.random() * Math.PI * 2;
-                  const tgx = reb.gx + Math.cos(ang) * (5 + Math.random() * 8), tgy = reb.gy + Math.sin(ang) * (5 + Math.random() * 8);
-                  if (!sampleTerrain(tgx, tgy).isWater) a.waypoints.push({ gx: tgx, gy: tgy });
+                  const freeCamp = state.buildings.find(b => b.owner === reb.id && b.type === 'war_camp' && isBuildingActive(b) && Math.hypot(b.gx - a.gx, b.gy - a.gy) < 7 && getCampGarrisonCount(b.id) + armyTotalUnits(a) <= CAMP_CAPACITY);
+                  if (freeCamp && Math.random() < 0.25) {
+                    enterWarCamp(a.id, freeCamp.id);
+                  } else {
+                    const ang = Math.random() * Math.PI * 2;
+                    const tgx = reb.gx + Math.cos(ang) * (5 + Math.random() * 8), tgy = reb.gy + Math.sin(ang) * (5 + Math.random() * 8);
+                    if (!sampleTerrain(tgx, tgy).isWater) a.waypoints.push({ gx: tgx, gy: tgy });
+                  }
                 }
               }
             } else {
               const onBridge = hasBridgeNear(a.gx, a.gy, 2.2);
-              const terrainMult = onBridge ? 1.22 : onRoadNow ? 1.35 : tile.h > 12 ? 0.68 : 1.0;
+              const terrainMult = onBridge ? 1.25 : onRoadNow ? 1.38 : tile.h > 12 ? 0.62 : 0.88;
               const stats = armyCombatStats(a, false);
-              const step = Math.min(dist, stats.speed * terrainMult * sdt);
+              const step = Math.min(dist, stats.speed * WORLD_MARCH_SCALE * terrainMult * sdt);
               const baseAng = Math.atan2(dy, dx);
               const canEnter = (nx, ny) => {
                 const ns = sampleTerrain(nx, ny);
@@ -3378,7 +3677,6 @@
                 }
               }
               if (!moved) {
-                // Bloqueado por río o mar sin puente!
                 a.waypoints = [];
                 if (a.owner === 'player' && !a.waterBlockedMsg) {
                   a.waterBlockedMsg = true;
@@ -3390,23 +3688,23 @@
           }
         }
 
-        // 2) Combate táctico en tiempo real: Ejército vs Ejército y Asedio a Fortificaciones Rebeldes
+        // 2) Combate táctico en tiempo real: Jugador vs Rebeldes Y Rebeldes vs Rebeldes + Destrucción de ciudades en ruinas!
         const deadArmies = new Set();
-        const deadBuildings = new Set();
+        const ruinedBuildings = new Set();
         const conqueredRebels = new Set();
 
         for (const a of state.armies) {
-          if (deadArmies.has(a.id) || armyTotalUnits(a) <= 0) { deadArmies.add(a.id); continue; }
+          if (deadArmies.has(a.id) || armyTotalUnits(a) <= 0 || a.inCampId) {
+            if (armyTotalUnits(a) <= 0) deadArmies.add(a.id);
+            continue;
+          }
           const isPlayer = a.owner === 'player';
 
-          // Buscar ejército enemigo en alcance (4.5 casillas)
+          // Buscar cualquier ejército hostil en alcance (4.6 casillas; ignora enemigos escondidos en carpas)
           let enemyArmy = null, bestD = 4.6;
           for (const b of state.armies) {
-            if (b.id === a.id || deadArmies.has(b.id) || armyTotalUnits(b) <= 0) continue;
-            const hostile = isPlayer
-              ? (b.owner !== 'player' && !state.rebels.find(r => r.id === b.owner && r.allied))
-              : (b.owner === 'player' && !state.rebels.find(r => r.id === a.owner && r.allied));
-            if (!hostile) continue;
+            if (b.id === a.id || deadArmies.has(b.id) || armyTotalUnits(b) <= 0 || b.inCampId) continue;
+            if (!areOwnersHostile(a.owner, b.owner)) continue;
             const d = Math.hypot(b.gx - a.gx, b.gy - a.gy);
             if (d < bestD) { bestD = d; enemyArmy = b; }
           }
@@ -3435,56 +3733,72 @@
                 if (isPlayer) {
                   state.gold += 20;
                   logEvent(`⚔️ "${a.name}" derrotó a "${enemyArmy.name}" (+20 oro)!`, 'good');
-                } else {
+                } else if (enemyArmy.owner === 'player') {
                   logEvent(`☠️ Tu legión "${enemyArmy.name}" cayó en combate contra "${a.name}".`, 'alert');
+                } else {
+                  logEvent(`⚔️ Guerra entre reinos: "${a.name}" aniquiló a "${enemyArmy.name}".`, 'alert');
                 }
               }
             }
             continue;
           }
 
-          // Asedio de ejércitos del jugador contra edificios / castillos rebeldes (alcance 4.8 casillas)
-          if (isPlayer) {
-            let targetB = null, bestBD = 4.8;
-            for (const b of state.buildings) {
-              if (b.owner === 'player' || deadBuildings.has(b.id)) continue;
-              const reb = state.rebels.find(r => r.id === b.owner);
-              if (!reb || reb.allied) continue;
-              const d = Math.hypot(b.gx - a.gx, b.gy - a.gy);
-              if (d < bestBD) { bestBD = d; targetB = b; }
-            }
-            if (targetB) {
-              a.inCombat = true;
-              if (a.combatCd <= 0) {
-                a.combatCd = 0.78;
-                const reb = state.rebels.find(r => r.id === targetB.owner);
-                if (targetB.hp === undefined) {
-                  targetB.maxHp = getBuildingMaxHp(targetB.type);
-                  targetB.hp = targetB.maxHp;
-                }
-                const stA = armyCombatStats(a, true, reb ? reb.countermeasures : []);
-                const dmg = Math.max(5, stA.atk * 0.42);
-                targetB.hp -= dmg;
-                // Contraataque de defensas (castillo / torre / catapulta / muralla)
-                const defHit = targetB.type === 'castle' ? 11 : targetB.type === 'catapult' ? 12 : targetB.type === 'watchtower' ? 9 : 4;
-                applyCasualties(a, defHit / Math.max(0.7, (FORMATIONS[a.formation]?.def || 1)));
+          // Asedio contra edificios hostiles (Jugador vs Rebelde, Rebelde vs Jugador, o Rebelde A vs Rebelde B!)
+          let targetB = null, bestBD = 4.8;
+          for (const b of state.buildings) {
+            if (!isBuildingActive(b) || ruinedBuildings.has(b.id)) continue;
+            if (!areOwnersHostile(a.owner, b.owner)) continue;
+            const d = Math.hypot(b.gx - a.gx, b.gy - a.gy);
+            if (d < bestBD) { bestBD = d; targetB = b; }
+          }
+          if (targetB) {
+            a.inCombat = true;
+            if (a.combatCd <= 0) {
+              a.combatCd = 0.78;
+              const targetReb = state.rebels.find(r => r.id === targetB.owner);
+              if (targetB.hp === undefined) {
+                targetB.maxHp = getBuildingMaxHp(targetB.type);
+                targetB.hp = targetB.maxHp;
+              }
+              const stA = armyCombatStats(a, true, (isPlayer && targetReb) ? targetReb.countermeasures : []);
+              const dmg = Math.max(5, stA.atk * 0.42);
+              targetB.hp -= dmg;
+              const defHit = targetB.type === 'castle' ? 11 : targetB.type === 'catapult' ? 12 : targetB.type === 'watchtower' ? 9 : 4;
+              applyCasualties(a, defHit / Math.max(0.7, (FORMATIONS[a.formation]?.def || 1)));
 
-                const fxKind = a.units.siege > 0 ? 'boulder' : a.units.archers > 0 ? 'arrow' : 'slash';
-                spawnBattleFx(fxKind, a.gx, a.gy, targetB.gx, targetB.gy, '#f5d06e');
-                if (targetB.type === 'watchtower' || targetB.type === 'catapult' || targetB.type === 'castle') {
-                  spawnBattleFx(targetB.type === 'catapult' ? 'boulder' : 'arrow', targetB.gx, targetB.gy, a.gx, a.gy, '#e8685a');
-                }
+              const fxKind = a.units.siege > 0 ? 'boulder' : a.units.archers > 0 ? 'arrow' : 'slash';
+              spawnBattleFx(fxKind, a.gx, a.gy, targetB.gx, targetB.gy, '#f5d06e');
+              if (targetB.type === 'watchtower' || targetB.type === 'catapult' || targetB.type === 'castle') {
+                spawnBattleFx(targetB.type === 'catapult' ? 'boulder' : 'arrow', targetB.gx, targetB.gy, a.gx, a.gy, '#e8685a');
+              }
 
-                if (targetB.hp <= 0) {
-                  deadBuildings.add(targetB.id);
-                  if (targetB.type === 'castle' && reb) {
-                    conqueredRebels.add(reb.id);
-                    state.gold += 65; state.wood += 40;
-                    a.morale = Math.min(100, a.morale + 20);
-                    logEvent(`👑 ¡"${a.name}" conquistó "${reb.name}"! (+65 oro, +40 madera)`, 'good');
+              if (targetB.hp <= 0) {
+                if (targetB.type === 'war_camp') {
+                  for (const ga of state.armies) if (ga.inCampId === targetB.id) ga.inCampId = null;
+                }
+                if (targetB.owner === 'player' && targetB.type === 'castle') {
+                  targetB.hp = 15;
+                  logEvent(`🚨 ¡Tu Castillo Real sufre un asedio feroz por "${a.name}"! Defiéndelo.`, 'alert');
+                } else {
+                  ruinedBuildings.add(targetB.id);
+                  if (targetB.type === 'castle' && targetReb) {
+                    conqueredRebels.add(targetReb.id);
+                    if (isPlayer) {
+                      state.gold += 65; state.wood += 40;
+                      a.morale = Math.min(100, a.morale + 20);
+                      logEvent(`👑 ¡"${a.name}" destruyó "${targetReb.name}"! Sus ruinas pueden tomarse y restaurarse (+65 oro, +40 madera).`, 'good');
+                    } else {
+                      const atkReb = state.rebels.find(r => r.id === a.owner);
+                      logEvent(`🔥 ¡"${atkReb ? atkReb.name : a.name}" arrasó el reino rebelde "${targetReb.name}"!`, 'alert');
+                    }
                   } else {
-                    state.gold += 10;
-                    logEvent(`🔥 "${a.name}" destruyó ${BUILDINGS_CATALOG[targetB.type]?.name || 'fortificación'} enemigo (+10 oro).`, 'good');
+                    if (isPlayer) state.gold += 10;
+                    const bLbl = BUILDINGS_CATALOG[targetB.type]?.name || 'fortificación';
+                    if (targetB.owner === 'player') {
+                      logEvent(`🔥 "${a.name}" destruyó tu ${bLbl}. Quedó en ruinas (tócalo para restaurar).`, 'alert');
+                    } else if (isPlayer) {
+                      logEvent(`🔥 "${a.name}" dejó en ruinas un/a ${bLbl} enemigo (+10 oro).`, 'good');
+                    }
                   }
                 }
               }
@@ -3492,16 +3806,35 @@
           }
         }
 
+        // Las ciudades conquistadas/destruidas NO desaparecen: quedan en ruinas/abandonadas listas para tomar y restaurar!
+        if (ruinedBuildings.size > 0) {
+          for (const b of state.buildings) {
+            if (ruinedBuildings.has(b.id)) {
+              b.status = 'ruined';
+              b.owner = 'neutral';
+              b.hp = 0;
+              b.maxHp = getBuildingMaxHp(b.type);
+            }
+          }
+          autoAssignJobs();
+        }
         if (conqueredRebels.size > 0) {
-          state.buildings = state.buildings.filter(b => !conqueredRebels.has(b.owner));
+          for (const b of state.buildings) {
+            if (conqueredRebels.has(b.owner)) {
+              b.status = b.type === 'castle' ? 'ruined' : (Math.random() < 0.55 ? 'ruined' : 'abandoned');
+              b.owner = 'neutral';
+              b.hp = b.status === 'ruined' ? 0 : Math.round(getBuildingMaxHp(b.type) * 0.5);
+            }
+          }
           state.armies = state.armies.filter(a => !conqueredRebels.has(a.owner));
           state.rebels = state.rebels.filter(r => !conqueredRebels.has(r.id));
+          if (state.selectedRebelId && conqueredRebels.has(state.selectedRebelId)) closeRebelModal();
         }
-        if (deadBuildings.size > 0) state.buildings = state.buildings.filter(b => !deadBuildings.has(b.id));
-        if (deadArmies.size > 0) {
+        if (deadArmies.size > 0 || ruinedBuildings.size > 0 || conqueredRebels.size > 0) {
           state.armies = state.armies.filter(a => !deadArmies.has(a.id) && armyTotalUnits(a) > 0);
           if (state.selectedArmyId && !state.armies.some(a => a.id === state.selectedArmyId)) selectArmy(null);
           updateHud(); renderArmyBar(); if (state.activePanel) renderSideDrawer();
+          if (state.selectedBuildingId) renderBuildingModal();
         }
 
         // 3) Animar proyectiles en vuelo
@@ -3789,10 +4122,10 @@
       }
 
       function assignJobDelta(job, delta) {
-        const cap = state.buildings.filter(b => b.owner === 'player' && b.type === job).length * BUILDINGS_CATALOG[job].slots;
+        const cap = state.buildings.filter(b => b.owner === 'player' && isBuildingActive(b) && b.type === job).length * BUILDINGS_CATALOG[job].slots;
         const assigned = state.citizens.filter(c => c.job === job);
         if (delta > 0) {
-          if (assigned.length >= cap) { logEvent(`Construye más ${BUILDINGS_CATALOG[job].name}s para abrir cupos.`, 'alert'); return; }
+          if (assigned.length >= cap) { logEvent(`Construye más ${BUILDINGS_CATALOG[job].name}s activos para abrir cupos.`, 'alert'); return; }
           const idle = state.citizens.find(c => c.job === 'idle');
           if (!idle) { logEvent('No hay habitantes libres. Libera un puesto o mejora casas y comida para que crezca tu pueblo.', 'alert'); return; }
           idle.job = job;
@@ -3801,6 +4134,7 @@
         }
         updateHud();
         renderSideDrawer();
+        if (state.selectedBuildingId) renderBuildingModal();
       }
 
       function renderArmyBar() {
@@ -3808,8 +4142,11 @@
         if (!a) { armyBar.classList.remove('show'); armyBar.innerHTML = ''; return; }
         armyBar.classList.add('show');
         const tot = armyTotalUnits(a);
-        const canMerge = state.armies.some(o => o.owner === 'player' && o.id !== a.id && Math.hypot(o.gx - a.gx, o.gy - a.gy) < 7.5);
-        const canFastSplit = (a.units.cavalry > 0 || a.units.archers > 0) && (a.units.infantry + a.units.siege > 0);
+        const canMerge = !a.inCampId && state.armies.some(o => o.owner === 'player' && !o.inCampId && o.id !== a.id && Math.hypot(o.gx - a.gx, o.gy - a.gy) < 7.5);
+        const canFastSplit = !a.inCampId && (a.units.cavalry > 0 || a.units.archers > 0) && (a.units.infantry + a.units.siege > 0);
+        const nearCamp = !a.inCampId ? state.buildings.find(b =>
+          b.owner === 'player' && b.type === 'war_camp' && isBuildingActive(b) && Math.hypot(b.gx - a.gx, b.gy - a.gy) <= 8.5
+        ) : null;
         armyBar.innerHTML = `
           <span class="ab-title">⚔️ ${tot}</span>
           <span class="ab-stats">
@@ -3817,14 +4154,15 @@
             <span title="Arqueros">🏹${a.units.archers}</span>
             <span title="Caballería">🐎${a.units.cavalry}</span>
             <span title="Asedio">${svgIco('catapult')}${a.units.siege}</span>
-            ${a.hidden ? '<span class="tag ally">🌿</span>' : ''}
+            ${a.inCampId ? '<span class="tag ally">⛺ En Carpa</span>' : a.hidden ? '<span class="tag ally">🌿</span>' : ''}
           </span>
           <span class="sep"></span>
           ${Object.values(FORMATIONS).map(f => `<button class="mini-btn ${a.formation===f.id?'active':''}" data-aform="${f.id}" title="${f.name}: ${f.desc}">${f.icon}</button>`).join('')}
           <span class="sep"></span>
           <button class="mini-btn ${state.routingArmy?'active':''}" id="ab-route" title="Trazar ruta punto por punto">🗺️${a.waypoints.length ? ' ' + a.waypoints.length : ''}</button>
           ${a.waypoints.length ? `<button class="mini-btn" id="ab-undo" title="Quitar último punto">↩️</button><button class="mini-btn" id="ab-stop" title="Detener">⏸️</button>` : ''}
-          ${tot >= 2 ? `<button class="mini-btn" id="ab-split" title="Dividir ejército (50/50)">✂️</button>` : ''}
+          ${a.inCampId ? `<button class="mini-btn active" id="ab-exit-camp" title="Salir de la Carpa">⚔️ Salir</button>` : (nearCamp ? `<button class="mini-btn" id="ab-enter-camp" title="Esconder legión en Carpa (${getCampGarrisonCount(nearCamp.id)}/${CAMP_CAPACITY})">⛺ Esconder</button>` : '')}
+          ${tot >= 2 && !a.inCampId ? `<button class="mini-btn" id="ab-split" title="Dividir ejército (50/50)">✂️</button>` : ''}
           ${canFastSplit ? `<button class="mini-btn" id="ab-split-fast" title="Separar Caballería y Arqueros">🐎</button>` : ''}
           ${canMerge ? `<button class="mini-btn" id="ab-merge" title="Fusionar con legión cercana">🤝</button>` : ''}
           <button class="mini-btn" id="ab-focus" title="Centrar cámara">📍</button>
@@ -3836,6 +4174,10 @@
         if (undoBtn) undoBtn.onclick = () => { a.waypoints.pop(); renderArmyBar(); };
         const stopBtn = armyBar.querySelector('#ab-stop');
         if (stopBtn) stopBtn.onclick = () => { a.waypoints = []; state.routingArmy = false; renderArmyBar(); };
+        const enterBtn = armyBar.querySelector('#ab-enter-camp');
+        if (enterBtn && nearCamp) enterBtn.onclick = () => enterWarCamp(a.id, nearCamp.id);
+        const exitBtn = armyBar.querySelector('#ab-exit-camp');
+        if (exitBtn) exitBtn.onclick = () => exitWarCamp(a.id);
         const splitBtn = armyBar.querySelector('#ab-split');
         if (splitBtn) splitBtn.onclick = () => splitArmy(a.id, 'half');
         const fastBtn = armyBar.querySelector('#ab-split-fast');
@@ -3981,7 +4323,7 @@
         } else if (state.activePanel === 'pop') {
           const counts = { idle: 0, farm: 0, sawmill: 0, market: 0 };
           for (const c of state.citizens) counts[c.job] = (counts[c.job] || 0) + 1;
-          const capOf = (t) => state.buildings.filter(b => b.owner === 'player' && b.type === t).length * BUILDINGS_CATALOG[t].slots;
+          const capOf = (t) => state.buildings.filter(b => b.owner === 'player' && isBuildingActive(b) && b.type === t).length * BUILDINGS_CATALOG[t].slots;
           const lowest = state.citizens.length ? Math.min(...state.citizens.map(c => c.happiness)) : 100;
           const popCond = getPopulationConditions();
           const rateTxt = popCond.growthRate > 0 ? `+${popCond.growthRate}%/año` : popCond.status;
@@ -4262,6 +4604,280 @@
       }
 
       // =========================================================================
+      // 8B. INTERFAZ INTERACTIVA AL CLIQUEAR CUALQUIER CONSTRUCCIÓN DEL MAPA
+      // =========================================================================
+      function openBuildingModal(buildingId) {
+        const b = state.buildings.find(x => x.id === buildingId);
+        if (!b) return;
+        state.selectedBuildingId = buildingId;
+        state.newsOpen = false; renderNewsLog();
+        setBuildMenuOpen(false);
+        if (state.activePanel) openPanel(null);
+        closeRebelModal();
+        renderBuildingModal();
+      }
+
+      function closeBuildingModal() {
+        state.selectedBuildingId = null;
+        const modal = document.getElementById('building-modal');
+        if (modal) { modal.classList.add('hidden'); modal.innerHTML = ''; }
+      }
+
+      function renderBuildingModal() {
+        const modal = document.getElementById('building-modal');
+        if (!modal) return;
+        if (!state.selectedBuildingId) { modal.classList.add('hidden'); return; }
+        const b = state.buildings.find(x => x.id === state.selectedBuildingId);
+        if (!b) { closeBuildingModal(); return; }
+
+        const bStatus = b.status || 'active';
+        const cfg = BUILDINGS_CATALOG[b.type] || { name: 'Castillo Real', wood: 0, gold: 0, dirs: 1 };
+        const titleName = b.type === 'castle' ? 'Castillo Real'
+          : b.type === 'house' ? (HOUSE_STYLES[(b.dir || 0) % HOUSE_STYLES.length]?.name || 'Casa')
+          : cfg.name;
+        const maxHp = b.maxHp || getBuildingMaxHp(b.type);
+        const curHp = b.hp !== undefined ? Math.max(0, Math.round(b.hp)) : maxHp;
+        const hpPct = Math.round((curHp / Math.max(1, maxHp)) * 100);
+        const bi = BIOMES[sampleTerrain(b.gx + 0.5, b.gy + 0.5).biome] || BIOMES[0];
+        const statusBadge = bStatus === 'ruined' ? '<span class="tag martyr">🔥 En Ruinas</span>'
+          : bStatus === 'abandoned' ? '<span class="tag counter">🏚️ Abandonada</span>'
+          : '<span class="tag ally">✅ Activa</span>';
+
+        let bodyHtml = '';
+
+        if (bStatus !== 'active') {
+          const rCost = getRestoreCost(b);
+          const canAfford = state.wood >= rCost.wood && state.gold >= rCost.gold;
+          bodyHtml = `
+            <div class="rm-panel full">
+              <div class="rm-panel-title"><span>${bStatus === 'ruined' ? '🔥 Estructura destruida en combate' : '🏚️ Estructura abandonada por baja población'}</span></div>
+              <div class="sub">${bStatus === 'ruined'
+                ? 'Esta construcción cayó en batalla. Puedes tomarla y restaurarla bajo tu estandarte para aprovechar su ubicación.'
+                : 'Al bajar los habitantes, esta construcción quedó desierta y dejó de funcionar. Restáurala para reactivarla.'}</div>
+              <div class="rm-actions" style="grid-template-columns:1fr">
+                <button class="rm-act-btn ${canAfford ? 'good' : 'danger'}" id="bm-restore">
+                  <span class="ra-main">🔧 Tomar y Restaurar</span>
+                  <span class="ra-sub">${rCost.wood} madera${rCost.gold ? ` · ${rCost.gold} oro` : ''}</span>
+                </button>
+              </div>
+            </div>
+          `;
+        } else if (b.type === 'barracks') {
+          // Cuartel: muestra las tropas / legiones a su cargo + reclutamiento rápido directo!
+          const myArmies = state.armies.filter(a =>
+            a.owner === 'player' && (a.homeBarracksId === b.id || Math.hypot(a.gx - b.gx, a.gy - b.gy) <= 18)
+          );
+          const totalUnderCmd = myArmies.reduce((s, a) => s + armyTotalUnits(a), 0);
+          bodyHtml = `
+            <div class="rm-panel full">
+              <div class="rm-panel-title"><span>⚔️ Tropas a su cargo (${myArmies.length} legiones · ${totalUnderCmd} soldados)</span></div>
+              ${myArmies.length === 0 ? `<div class="sub">Sin legiones asignadas aún. Recluta abajo para formar tropas desde este cuartel.</div>` : myArmies.map(a => {
+                const f = FORMATIONS[a.formation] || FORMATIONS.line;
+                return `
+                  <div class="row" style="padding:5px 7px;border-radius:7px;background:rgba(255,255,255,0.04)">
+                    <div>
+                      <strong>${a.name}</strong> <span class="tag">${f.icon} ${f.name}${a.inCampId ? ' · ⛺' : ''}</span>
+                      <div class="sub" style="font-family:var(--mono)">🛡️${a.units.infantry} 🏹${a.units.archers} 🐎${a.units.cavalry} ${svgIco('catapult')}${a.units.siege} · ❤️${Math.round(a.morale)}%</div>
+                    </div>
+                    <button class="mini-btn" data-bm-sel-army="${a.id}">📍 Dirigir</button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+            <div class="rm-panel full">
+              <div class="rm-panel-title"><span>➕ Reclutar desde este Cuartel</span></div>
+              <div class="rm-actions" style="grid-template-columns:repeat(2,1fr)">
+                ${Object.values(UNIT_TYPES).map(u => `
+                  <button class="rm-act-btn" data-bm-rec="${u.id}">
+                    <span class="ra-main">${u.id === 'siege' ? svgIco('catapult') : u.icon} ${u.name}</span>
+                    <span class="ra-sub">${u.gold} oro${u.food ? ` · ${u.food} com` : ''}${u.wood ? ` · ${u.wood} mad` : ''}</span>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          `;
+        } else if (b.type === 'war_camp') {
+          const gCnt = getCampGarrisonCount(b.id);
+          const pct = Math.round((gCnt / CAMP_CAPACITY) * 100);
+          const inside = state.armies.filter(a => a.inCampId === b.id);
+          const nearby = state.armies.filter(a => a.owner === 'player' && !a.inCampId && Math.hypot(a.gx - b.gx, a.gy - b.gy) <= 8.5);
+          bodyHtml = `
+            <div class="rm-panel full">
+              <div class="rm-panel-title"><span>⛺ Capacidad de Emboscada</span><strong style="font-family:var(--mono)">${gCnt}/${CAMP_CAPACITY} soldados</strong></div>
+              <div class="bar-track"><div class="bar-fill ${gCnt >= CAMP_CAPACITY ? 'red' : 'green'}" style="width:${pct}%"></div></div>
+              <div class="sub">Las tropas dentro de la carpa son invisibles a enemigos (salvo espionaje) y recuperan moral y suministros rápido.</div>
+              ${inside.length ? inside.map(a => `
+                <div class="row" style="padding:5px 7px;border-radius:7px;background:rgba(152,181,105,0.12)">
+                  <span><strong>${a.name}</strong> (${armyTotalUnits(a)} trop.)</span>
+                  <button class="mini-btn active" data-bm-exit="${a.id}">⚔️ Desplegar</button>
+                </div>
+              `).join('') : '<div class="sub">No hay tropas escondidas dentro ahora mismo.</div>'}
+              ${nearby.length ? `<div class="rm-panel-title" style="margin-top:4px"><span>Legiones cercanas (&lt; 8 casillas)</span></div>` + nearby.map(a => {
+                const fits = gCnt + armyTotalUnits(a) <= CAMP_CAPACITY;
+                return `
+                  <div class="row" style="padding:5px 7px;border-radius:7px;background:rgba(255,255,255,0.04)">
+                    <span><strong>${a.name}</strong> (${armyTotalUnits(a)} trop.)</span>
+                    <button class="mini-btn ${fits ? '' : 'danger'}" data-bm-enter="${a.id}">${fits ? '⛺ Esconder' : 'Llena'}</button>
+                  </div>
+                `;
+              }).join('') : ''}
+            </div>
+          `;
+        } else if (b.type === 'farm' || b.type === 'sawmill' || b.type === 'market') {
+          const workers = state.citizens.filter(c => c.job === b.type).length;
+          const cap = state.buildings.filter(x => x.owner === 'player' && isBuildingActive(x) && x.type === b.type).length * cfg.slots;
+          const idle = state.citizens.filter(c => c.job === 'idle').length;
+          const desc = b.type === 'farm' ? '+2.6 comida/año por agricultor' : b.type === 'sawmill' ? '+2.4 madera/año por leñador' : '+3.2 oro/año por mercader';
+          bodyHtml = `
+            <div class="rm-panel full">
+              <div class="rm-panel-title"><span>👷 Personal del Gremio (${cfg.name}s)</span><strong style="font-family:var(--mono)">${workers}/${cap}</strong></div>
+              <div class="sub">${desc} · Habitantes libres: <strong>${idle}</strong></div>
+              <div class="row" style="margin-top:4px">
+                <button class="mini-btn" id="bm-jdec">− Liberar trabajador</button>
+                <button class="mini-btn active" id="bm-jinc">+ Asignar trabajador</button>
+              </div>
+            </div>
+          `;
+        } else if (b.type === 'house') {
+          const taxInc = (b.dir === 3 ? 0.8 : 0.25);
+          bodyHtml = `
+            <div class="rm-panel full">
+              <div class="rm-panel-title"><span>🏘️ Vivienda Urbana</span><span class="tag ally">+2 Capacidad</span></div>
+              <div class="rm-stats-strip">
+                <span class="rm-stat-chip">🎨 Estilo: ${titleName}</span>
+                <span class="rm-stat-chip">🪙 Aporte: +${taxInc} oro/año</span>
+                <span class="rm-stat-chip">${b.organic ? '🌱 Orgánica' : '🔨 Construida'}</span>
+              </div>
+              <div style="margin-top:4px">
+                <button class="mini-btn" id="bm-cycle-style">🎨 Cambiar estilo arquitectónico</button>
+              </div>
+            </div>
+          `;
+        } else if (b.type === 'castle') {
+          const popCond = getPopulationConditions();
+          const eco = getEconomyBreakdown();
+          bodyHtml = `
+            <div class="rm-panel full">
+              <div class="rm-panel-title"><span>👑 Sede del Reino</span><span class="tag">${CASTLE_STYLES.find(s => s.id === (b.styleId || state.castleStyle))?.name || 'Bastión'}</span></div>
+              <div class="rm-stats-strip">
+                <span class="rm-stat-chip">👥 Población: ${popCond.pop}/${popCond.popCap}</span>
+                <span class="rm-stat-chip">🪙 Oro neto: ${eco.netGold >= 0 ? '+' : ''}${eco.netGold}/año</span>
+                <span class="rm-stat-chip">⚔️ Legiones: ${state.armies.filter(a => a.owner === 'player').length}</span>
+              </div>
+              <div class="rm-actions" style="grid-template-columns:repeat(3,1fr)">
+                <button class="rm-act-btn" id="bm-go-pop"><span class="ra-main">👥 Pueblo</span><span class="ra-sub">Trabajos</span></button>
+                <button class="rm-act-btn" id="bm-go-eco"><span class="ra-main">🪙 Tesoro</span><span class="ra-sub">Impuestos</span></button>
+                <button class="rm-act-btn" id="bm-go-army"><span class="ra-main">⚔️ Ejército</span><span class="ra-sub">Tropas</span></button>
+              </div>
+            </div>
+          `;
+        } else {
+          const infoTxt = b.type === 'catapult' ? 'Batería de asedio: dispara rocas defensivas contra invasores cercanos.'
+            : b.type === 'watchtower' ? 'Torre vigía: ataca con flechas a ejércitos enemigos en el perímetro.'
+            : b.type === 'wall' ? 'Muralla fortificada: frena y desgasta asaltos enemigos.'
+            : 'Puente de piedra: permite a aldeanos y ejércitos cruzar ríos y estrechos.';
+          bodyHtml = `
+            <div class="rm-panel full">
+              <div class="rm-panel-title"><span>🛡️ Estructura Táctica</span>${cfg.dirs > 1 ? `<span class="tag">${getDirLabel(b.type, b.dir || 0)}</span>` : ''}</div>
+              <div class="sub">${infoTxt}</div>
+              ${cfg.dirs > 1 ? `<div style="margin-top:4px"><button class="mini-btn" id="bm-rot">🔄 Rotar orientación</button></div>` : ''}
+            </div>
+          `;
+        }
+
+        const canRepair = bStatus === 'active' && curHp < maxHp;
+        const canDemolish = b.type !== 'castle' && (b.owner === 'player' || bStatus !== 'active');
+
+        modal.classList.remove('hidden');
+        modal.innerHTML = `
+          <div class="rm-card ${bStatus === 'ruined' ? 'martyr' : ''}">
+            <div class="rm-hero">
+              <canvas class="rm-portrait" id="bm-spr-cv" width="112" height="84"></canvas>
+              <div class="rm-title-col">
+                <div class="row" style="align-items:flex-start">
+                  <div class="rm-name">${titleName}</div>
+                  <button class="close-x" id="bm-close" title="Cerrar (Esc)">×</button>
+                </div>
+                <div class="rm-meta">
+                  ${statusBadge}
+                  <span>${bi.icon} ${bi.name} · (${b.gx}, ${b.gy})</span>
+                </div>
+                <div class="mini-bar-row" style="grid-template-columns:28px 1fr 48px">
+                  <span>❤️</span>
+                  <div class="bar-track thin"><div class="bar-fill ${hpPct < 40 ? 'red' : 'green'}" style="width:${hpPct}%"></div></div>
+                  <strong>${curHp}/${maxHp}</strong>
+                </div>
+              </div>
+            </div>
+
+            <div class="rm-grid">${bodyHtml}</div>
+
+            <div class="rm-footer">
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                ${canRepair ? `<button class="mini-btn active" id="bm-repair">🔨 Reparar (10 mad)</button>` : ''}
+                ${canDemolish ? `<button class="mini-btn danger" id="bm-demolish">🗑️ Demoler</button>` : ''}
+              </div>
+              <button class="mini-btn" id="bm-close-btn">Cerrar</button>
+            </div>
+          </div>
+        `;
+
+        const cv = modal.querySelector('#bm-spr-cv');
+        if (cv) {
+          const cctx = cv.getContext('2d');
+          cctx.fillStyle = '#263640'; cctx.fillRect(0, 0, 112, 84);
+          const spr = getBuildingSprite(b.type, b.facId || 'royal', b.styleId || state.castleStyle || 'bastion', b.dir || 0, bStatus);
+          cctx.imageSmoothingEnabled = false;
+          cctx.drawImage(spr.canvas, Math.round(56 - spr.anchorX), Math.round(58 - spr.anchorY));
+        }
+
+        modal.onclick = (e) => { if (e.target === modal) closeBuildingModal(); };
+        modal.querySelector('#bm-close').onclick = closeBuildingModal;
+        modal.querySelector('#bm-close-btn').onclick = closeBuildingModal;
+
+        const restBtn = modal.querySelector('#bm-restore');
+        if (restBtn) restBtn.onclick = () => restoreBuilding(b.id);
+        const repBtn = modal.querySelector('#bm-repair');
+        if (repBtn) repBtn.onclick = () => {
+          if (state.wood < 10) { logEvent('Necesitas 10 madera para reparar.', 'alert'); return; }
+          state.wood -= 10; b.hp = maxHp; b.maxHp = maxHp;
+          logEvent(`🔨 ${titleName} reparado completamente.`, 'good');
+          updateHud(); renderBuildingModal();
+        };
+        const demBtn = modal.querySelector('#bm-demolish');
+        if (demBtn) demBtn.onclick = () => {
+          if (b.type === 'war_camp') for (const ga of state.armies) if (ga.inCampId === b.id) ga.inCampId = null;
+          const refund = Math.floor((cfg.wood || 8) * 0.5);
+          state.wood += refund;
+          state.buildings = state.buildings.filter(x => x.id !== b.id);
+          autoAssignJobs();
+          logEvent(`🗑️ ${titleName} demolido (+${refund} madera).`, '');
+          closeBuildingModal(); updateHud(); renderSideDrawer();
+        };
+        modal.querySelectorAll('[data-bm-rec]').forEach(btn => btn.onclick = () => recruitUnitToArmy(btn.dataset.bmRec, false, b.id));
+        modal.querySelectorAll('[data-bm-sel-army]').forEach(btn => btn.onclick = () => {
+          const arm = state.armies.find(x => x.id === btn.dataset.bmSelArmy);
+          closeBuildingModal();
+          if (arm) {
+            selectArmy(arm.id);
+            const p = isoToWorld(arm.gx, arm.gy, sampleTerrain(arm.gx, arm.gy).h);
+            cam.targetX = p.x; cam.targetY = p.y;
+          }
+        });
+        modal.querySelectorAll('[data-bm-enter]').forEach(btn => btn.onclick = () => enterWarCamp(btn.dataset.bmEnter, b.id));
+        modal.querySelectorAll('[data-bm-exit]').forEach(btn => btn.onclick = () => exitWarCamp(btn.dataset.bmExit));
+        const jInc = modal.querySelector('#bm-jinc'); if (jInc) jInc.onclick = () => assignJobDelta(b.type, 1);
+        const jDec = modal.querySelector('#bm-jdec'); if (jDec) jDec.onclick = () => assignJobDelta(b.type, -1);
+        const cyc = modal.querySelector('#bm-cycle-style');
+        if (cyc) cyc.onclick = () => { b.dir = ((b.dir || 0) + 1) % HOUSE_STYLES.length; renderBuildingModal(); };
+        const rotB = modal.querySelector('#bm-rot');
+        if (rotB) rotB.onclick = () => { b.dir = ((b.dir || 0) + 1) % cfg.dirs; renderBuildingModal(); };
+        const gp = modal.querySelector('#bm-go-pop'); if (gp) gp.onclick = () => { closeBuildingModal(); openPanel('pop'); };
+        const ge = modal.querySelector('#bm-go-eco'); if (ge) ge.onclick = () => { closeBuildingModal(); openPanel('eco'); };
+        const ga = modal.querySelector('#bm-go-army'); if (ga) ga.onclick = () => { closeBuildingModal(); openPanel('army'); };
+      }
+
+      // =========================================================================
       // 9. MODAL INICIAL: SELECTOR VISUAL DE LOS 6 CASTILLOS
       // =========================================================================
       function initCastlePicker() {
@@ -4500,21 +5116,34 @@
           addArmyWaypoint(selArmy.id, tile.gx + 0.5, tile.gy + 0.5, true);
           return;
         }
-        // Seleccionar un ejército propio haciendo clic cerca de él en el mapa
+        // Seleccionar un ejército propio en campo abierto haciendo clic cerca de él (ignora los escondidos dentro de carpas!)
         for (const a of state.armies) {
-          if (a.owner === 'player' && Math.hypot(a.gx - (tile.gx + 0.5), a.gy - (tile.gy + 0.5)) < 3.2) {
+          if (a.owner === 'player' && !a.inCampId && Math.hypot(a.gx - (tile.gx + 0.5), a.gy - (tile.gy + 0.5)) < 2.8) {
             selectArmy(a.id);
             return;
           }
         }
-        // Si hace clic en el castillo o cualquier edificio de un Reino Rebelde, abre la pantalla grande de SOLO ese reino!
+        // Si hace clic en cualquier construcción propia, abandonada o en ruinas -> abre su interfaz interactiva!
+        let clickedBldg = null, bestBD = 2.4;
+        for (const b of state.buildings) {
+          const isOwnOrRuined = b.owner === 'player' || b.owner === 'neutral' || !isBuildingActive(b);
+          if (!isOwnOrRuined) continue;
+          const rad = b.type === 'castle' ? 3.4 : 2.1;
+          const d = Math.hypot(b.gx - tile.gx, b.gy - tile.gy);
+          if (d < rad && d < bestBD) { bestBD = d; clickedBldg = b; }
+        }
+        if (clickedBldg) {
+          openBuildingModal(clickedBldg.id);
+          return;
+        }
+        // Si hace clic en el castillo o cualquier edificio de un Reino Rebelde activo -> abre la pantalla grande de SOLO ese reino!
         let clickedRebelId = null;
         for (const r of state.rebels) {
           if (Math.hypot(r.gx - tile.gx, r.gy - tile.gy) < 5.0) { clickedRebelId = r.id; break; }
         }
         if (!clickedRebelId) {
           for (const b of state.buildings) {
-            if (b.owner !== 'player' && Math.hypot(b.gx - tile.gx, b.gy - tile.gy) < 2.6) {
+            if (b.owner !== 'player' && b.owner !== 'neutral' && isBuildingActive(b) && Math.hypot(b.gx - tile.gx, b.gy - tile.gy) < 2.6) {
               clickedRebelId = b.owner; break;
             }
           }
@@ -4569,7 +5198,8 @@
       window.addEventListener('keydown', (e) => {
         const k = e.key.toLowerCase();
         if (k === 'escape') {
-          if (state.selectedRebelId) closeRebelModal();
+          if (state.selectedBuildingId) closeBuildingModal();
+          else if (state.selectedRebelId) closeRebelModal();
           else if (state.buildMenuOpen) setBuildMenuOpen(false);
           else if (state.activeBuild) setBuildMode(null);
           else if (state.routingArmy) { state.routingArmy = false; renderArmyBar(); }
@@ -4682,22 +5312,56 @@
         if (!state.started || state.speed === 0) return;
         const sdt = dt * state.speed;
 
-        // Movimiento suave de ciudadanos alrededor del castillo y sus puestos de trabajo
+        // Movimiento realista de aldeanos: siguen la red de caminos/puentes y caminan a paso humano acorde a la escala!
         for (const c of state.citizens) {
-          const dx = c.targetGx - c.gx, dy = c.targetGy - c.gy, dist = Math.hypot(dx, dy);
-          if (dist < 0.25) {
-            const workList = state.buildings.filter(b => b.owner === 'player' && b.type === c.job);
-            if (workList.length && Math.random() < 0.65) {
+          if (!c.path) c.path = [];
+          if (c.waitTimer > 0) {
+            c.waitTimer -= sdt;
+            c.moving = false;
+            continue;
+          }
+          if (c.path.length === 0) {
+            // Elegir destino orgánico: su puesto de trabajo activo, una casa cercana o una casilla de avenida/plaza
+            const workList = state.buildings.filter(b => b.owner === 'player' && isBuildingActive(b) && b.type === c.job);
+            const houses = state.buildings.filter(b => b.owner === 'player' && isBuildingActive(b) && b.type === 'house');
+            let dest = null;
+            if (workList.length && Math.random() < 0.62) {
               const wb = workList[c.id % workList.length];
-              c.targetGx = wb.gx + (Math.random() - 0.5) * 2.2;
-              c.targetGy = wb.gy + (Math.random() - 0.5) * 2.2;
-            } else if (state.playerCastle) {
-              c.targetGx = state.playerCastle.gx + (Math.random() - 0.5) * 4.5;
-              c.targetGy = state.playerCastle.gy + (Math.random() - 0.5) * 4.5;
+              dest = { gx: wb.gx + 0.5, gy: wb.gy + 0.5 };
+            } else if (houses.length && Math.random() < 0.55) {
+              const hb = houses[Math.floor(Math.random() * houses.length)];
+              dest = { gx: hb.gx + 0.5, gy: hb.gy + 0.5 };
+            } else if (state.roads.size > 0 && Math.random() < 0.65) {
+              const pRoads = [...state.roads.values()].filter(r => r.owner === 'player');
+              if (pRoads.length) {
+                const rr = pRoads[Math.floor(Math.random() * pRoads.length)];
+                dest = { gx: rr.gx + 0.5, gy: rr.gy + 0.5 };
+              }
             }
-          } else {
-            const step = Math.min(dist, 1.9 * sdt);
-            c.gx += (dx / dist) * step; c.gy += (dy / dist) * step;
+            if (!dest && state.playerCastle) dest = { gx: state.playerCastle.gx + 0.5, gy: state.playerCastle.gy + 2.5 };
+            if (dest) {
+              c.targetGx = dest.gx; c.targetGy = dest.gy;
+              c.path = findRoadPathForCitizen(c.gx, c.gy, dest.gx, dest.gy, 180);
+            }
+          }
+
+          if (c.path.length > 0) {
+            const nxt = c.path[0];
+            const dx = nxt.gx - c.gx, dy = nxt.gy - c.gy, dist = Math.hypot(dx, dy);
+            if (dist < 0.16) {
+              c.path.shift();
+              if (c.path.length === 0) {
+                c.waitTimer = 1.6 + Math.random() * 2.8; // pausa breve en trabajo/casa
+                c.moving = false;
+              }
+            } else {
+              const onRoad = state.roads.has(roadKey(Math.floor(c.gx), Math.floor(c.gy)));
+              // Velocidad humana a escala realista: ~0.52 casillas/seg en camino, ~0.32 fuera de camino
+              const spd = onRoad ? 0.52 : 0.32;
+              const step = Math.min(dist, spd * sdt);
+              c.gx += (dx / dist) * step; c.gy += (dy / dist) * step;
+              c.moving = true;
+            }
           }
         }
 
@@ -4772,8 +5436,11 @@
         }
       }
 
-      // Dibuja un ejército con sus tropas ordenadas geométricamente según la formación activa!
+      // Dibuja un ejército con sus tropas ordenadas geométricamente: crece visualmente cuanto más grande sea la legión!
       function drawArmyOnMap(a, activeLod, t) {
+        // Si está escondido dentro de una Carpa de Guerra, no se dibuja en campo abierto (se muestra insignia sobre la carpa!)
+        if (a.inCampId) return;
+
         const s = sampleTerrain(a.gx, a.gy);
         const p = isoToWorld(a.gx, a.gy, s.isWater ? 0.2 : s.h);
         const fac = FACTIONS[a.facId] || FACTIONS.royal;
@@ -4781,18 +5448,20 @@
         const tot = armyTotalUnits(a);
         const px = Math.round(p.x), py = Math.round(p.y);
 
-        // Ejércitos rebeldes ocultos (Emboscada/Carpa) son invisibles salvo que estés cerca o hayas espiado!
+        // Ejércitos rebeldes ocultos (Emboscada) son invisibles salvo que estés cerca o hayas espiado!
         if (a.owner !== 'player' && a.hidden) {
           const reb = state.rebels.find(r => r.id === a.owner);
           const nearPlayer = state.armies.some(pa => pa.owner === 'player' && Math.hypot(pa.gx - a.gx, pa.gy - a.gy) < 14);
           if (!(reb && reb.spied) && !nearPlayer) return;
         }
 
-        // En vista macro lejana: ficha táctica limpia con tamaño del ejército
+        // En vista macro lejana: ficha táctica cuyo tamaño escala con el tamaño del ejército
         if (activeLod === 0) {
+          const sz = clamp(10 + Math.floor(Math.sqrt(tot) * 1.8), 11, 20);
+          const hs = sz >> 1;
           ctx.fillStyle = isSel ? '#f7dc7e' : fac.banner1;
-          ctx.fillRect(px - 6, py - 6, 12, 12);
-          ctx.strokeStyle = '#141c21'; ctx.lineWidth = 1.5; ctx.strokeRect(px - 6, py - 6, 12, 12);
+          ctx.fillRect(px - hs, py - hs, sz, sz);
+          ctx.strokeStyle = '#141c21'; ctx.lineWidth = 1.5; ctx.strokeRect(px - hs, py - hs, sz, sz);
           ctx.fillStyle = '#fff'; ctx.font = 'bold 8px ui-monospace, monospace'; ctx.textAlign = 'center';
           ctx.fillText(String(tot), px, py + 3);
           return;
@@ -4801,9 +5470,19 @@
         ctx.save();
         if (a.hidden) ctx.globalAlpha = 0.58;
 
-        // Aro de selección dorado pulsante
+        // Expandir lista visual de soldados proporcional al tamaño real de la legión (hasta 28 figuras en formación!)
+        const figs = [];
+        const pushFigs = (kind, count, cap) => { for (let i = 0; i < Math.min(count, cap); i++) figs.push(kind); };
+        pushFigs('infantry', a.units.infantry, 12);
+        pushFigs('cavalry',  a.units.cavalry,  7);
+        pushFigs('archers',  a.units.archers,  7);
+        pushFigs('siege',    a.units.siege,    4);
+        if (figs.length === 0) figs.push('infantry');
+        const n = figs.length;
+
+        // Aro de selección dorado pulsante proporcional al ancho real de la formación
         if (isSel) {
-          const rPulse = 14 + Math.sin(t * 6) * 1.6;
+          const rPulse = (11 + Math.sqrt(n) * 3.8) + Math.sin(t * 6) * 1.5;
           ctx.beginPath();
           ctx.ellipse(px, py + 2, rPulse, rPulse * 0.52, 0, 0, Math.PI * 2);
           ctx.strokeStyle = '#f7dc7e';
@@ -4811,46 +5490,37 @@
           ctx.stroke();
         }
 
-        // Expandir lista visual de soldados (máx 12 mini-figuras representativas)
-        const figs = [];
-        const pushFigs = (kind, count, cap) => { for (let i = 0; i < Math.min(count, cap); i++) figs.push(kind); };
-        pushFigs('infantry', a.units.infantry, 5);
-        pushFigs('cavalry',  a.units.cavalry,  3);
-        pushFigs('archers',  a.units.archers,  3);
-        pushFigs('siege',    a.units.siege,    2);
-        if (figs.length === 0) figs.push('infantry');
-
-        // Calcular posiciones locales según la FORMACIÓN (orientadas por a.angle)
+        // Calcular posiciones locales según la FORMACIÓN (más filas/columnas a medida que crece la legión!)
         const cosA = Math.cos(a.angle), sinA = Math.sin(a.angle);
         const rot = (fx, fy) => {
           const gxOff = fx * cosA - fy * sinA, gyOff = fx * sinA + fy * cosA;
           return { ox: Math.round((gxOff - gyOff) * 3.8), oy: Math.round((gxOff + gyOff) * 2.1) };
         };
 
-        const n = figs.length;
+        const lineCols = clamp(Math.ceil(Math.sqrt(n * 1.8)), 3, 7);
         for (let i = 0; i < n; i++) {
           let fx = 0, fy = 0;
           if (a.formation === 'line') {
-            const row = Math.floor(i / 5), col = i % 5, rowLen = Math.min(5, n - row * 5);
-            fx = -row * 1.1; fy = (col - (rowLen - 1) * 0.5) * 1.15;
+            const row = Math.floor(i / lineCols), col = i % lineCols, rowLen = Math.min(lineCols, n - row * lineCols);
+            const totalRows = Math.ceil(n / lineCols);
+            fx = (totalRows * 0.45 - row) * 1.1;
+            fy = (col - (rowLen - 1) * 0.5) * 1.15;
           } else if (a.formation === 'wedge') {
-            // Punta de flecha ▲ apuntando al frente
             const rank = Math.floor((Math.sqrt(8 * i + 1) - 1) * 0.5);
             const idxInRank = i - (rank * (rank + 1)) / 2;
-            fx = 1.6 - rank * 1.05; fy = (idxInRank - rank * 0.5) * 1.15;
+            fx = 1.8 - rank * 1.05; fy = (idxInRank - rank * 0.5) * 1.15;
           } else if (a.formation === 'shield') {
-            // Bloque defensivo compacto 🛡️
             const cols = Math.ceil(Math.sqrt(n));
+            const rows = Math.ceil(n / cols);
             const row = Math.floor(i / cols), col = i % cols;
-            fx = (row - 1) * 0.72; fy = (col - (cols - 1) * 0.5) * 0.78;
+            fx = (row - (rows - 1) * 0.5) * 0.78; fy = (col - (cols - 1) * 0.5) * 0.82;
           } else {
-            // Emboscada dispersa 🌿
             const ang = i * 2.399;
-            const rad = 1.1 + (i % 3) * 0.65;
+            const rad = 1.0 + Math.sqrt(i) * 0.78;
             fx = Math.cos(ang) * rad; fy = Math.sin(ang) * rad;
           }
           const off = rot(fx, fy);
-          const marchBob = a.waypoints.length ? Math.round(Math.abs(Math.sin(t * 9 + i * 1.3)) * -1.4) : 0;
+          const marchBob = a.waypoints.length ? Math.round(Math.abs(Math.sin(t * 5.2 + i * 1.3)) * -1.2) : 0;
           const sx = px + off.ox, sy = py + off.oy + marchBob;
           const kind = figs[i];
 
@@ -5360,19 +6030,33 @@
               ctx.fillStyle = fac.banner1; ctx.fillRect(Math.round(p.x) - 3, Math.round(p.y) - 3, 6, 6);
               continue;
             }
-            const spr = getBuildingSprite(b.type, b.facId, b.styleId || 'bastion', b.dir || 0);
+            const bStatus = b.status || 'active';
+            const spr = getBuildingSprite(b.type, b.facId, b.styleId || 'bastion', b.dir || 0, bStatus);
             const pop = b.anim > 0 ? 1 + Math.sin(b.anim * Math.PI) * 0.18 : 1;
             ctx.save();
             ctx.translate(Math.round(p.x), Math.round(p.y));
             if (pop !== 1) ctx.scale(pop, pop);
             ctx.drawImage(spr.canvas, -spr.anchorX, -spr.anchorY);
-            if (b.type === 'castle' || b.type === 'barracks' || b.type === 'watchtower' || b.type === 'war_camp') {
+            if (bStatus === 'active' && (b.type === 'castle' || b.type === 'barracks' || b.type === 'watchtower' || b.type === 'war_camp')) {
               const bh = b.type === 'castle' ? -44 : b.type === 'watchtower' ? -24 : b.type === 'war_camp' ? -13 : -22;
               const bx = b.type === 'castle' ? -2 : b.type === 'war_camp' ? 0 : 6;
               drawLiveBanner(ctx, bx, bh, fac, t, b.id);
             }
+            // Insignia de ocupación sobre Carpas de Guerra con tropas escondidas (visible al jugador o si espió al rebelde)
+            if (bStatus === 'active' && b.type === 'war_camp') {
+              const gCnt = getCampGarrisonCount(b.id);
+              const rebOwner = b.owner !== 'player' ? state.rebels.find(r => r.id === b.owner) : null;
+              if (gCnt > 0 && (b.owner === 'player' || (rebOwner && rebOwner.spied))) {
+                const glbl = `⛺${gCnt}/${CAMP_CAPACITY}`;
+                ctx.font = 'bold 8px ui-monospace, monospace';
+                ctx.textAlign = 'center';
+                ctx.fillStyle = 'rgba(18, 28, 24, 0.88)'; ctx.fillRect(-16, -24, 32, 10);
+                ctx.strokeStyle = '#98b569'; ctx.lineWidth = 0.8; ctx.strokeRect(-16, -24, 32, 10);
+                ctx.fillStyle = '#e6f5cc'; ctx.fillText(glbl, 0, -16);
+              }
+            }
             // Barra de vida durante asedios sobre edificios dañados
-            if (b.hp !== undefined && b.maxHp && b.hp < b.maxHp) {
+            if (bStatus === 'active' && b.hp !== undefined && b.maxHp && b.hp < b.maxHp) {
               const bw = b.type === 'castle' ? 32 : 20, by = b.type === 'castle' ? -48 : -26;
               ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(-bw / 2, by, bw, 3);
               ctx.fillStyle = '#e0584c'; ctx.fillRect(-bw / 2, by, Math.max(1, Math.round(bw * (b.hp / b.maxHp))), 3);
@@ -5382,7 +6066,7 @@
             drawArmyOnMap(d.arm, activeLod, t);
           } else if (d.kind === 'citizen') {
             const c = d.c, s = sampleTerrain(c.gx, c.gy), p = isoToWorld(c.gx, c.gy, s.h);
-            const bob = Math.round(Math.abs(Math.sin(t * 7 + c.id)) * -1.4);
+            const bob = c.moving ? Math.round(Math.abs(Math.sin(t * 4.2 + c.id)) * -1.1) : 0;
             const x = Math.round(p.x), y = Math.round(p.y) + bob;
             ctx.fillStyle = 'rgba(18,24,22,0.34)'; ctx.fillRect(x - 2, y + 1, 5, 2);
             ctx.fillStyle = c.job === 'farm' ? '#5c6b4b' : c.job === 'sawmill' ? '#7a593a' : c.job === 'market' ? '#d4ae4f' : '#e0d9ca';
