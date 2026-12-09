@@ -2066,25 +2066,34 @@
                 if (d[idx + 3] < 40) continue;
                 let r = d[idx], g = d[idx + 1], b = d[idx + 2];
                 const n = hash2D(px + dir * 13, py + w, isRuined ? 9011 : 7019);
-                // En ruinas: derrumbar irregularmente la parte superior del tejado/torre
-                if (isRuined && py < anchorY - 9 && (n > 0.42 || py < anchorY - 17)) {
-                  d[idx + 3] = 0;
-                  continue;
+                // En ruinas: derrumbar con perfil dentado continuo (sin píxeles sueltos flotando!)
+                if (isRuined) {
+                  const jag = Math.round((Math.sin(px * 0.55 + dir * 2.1) * 3.2 + Math.cos(px * 1.15) * 2.1));
+                  const cutY = anchorY - 10 + jag;
+                  if (py < cutY) {
+                    d[idx + 3] = 0;
+                    continue;
+                  }
                 }
                 // Apagar luces cálidas de ventanas
                 if (r > 205 && g > 140 && b < 110) {
-                  r = 26; g = 29; b = 32;
+                  r = 24; g = 27; b = 30;
                 } else {
                   const lum = r * 0.30 + g * 0.59 + b * 0.11;
-                  const desat = isRuined ? 0.68 : 0.46;
-                  const darken = isRuined ? 0.62 : 0.80;
+                  const desat = isRuined ? 0.68 : 0.42;
+                  const darken = isRuined ? 0.60 : 0.82;
                   r = Math.round((r * (1 - desat) + lum * desat) * darken);
                   g = Math.round((g * (1 - desat) + lum * desat) * darken);
                   b = Math.round((b * (1 - desat) + lum * desat) * darken);
-                  // Musgo/enredaderas en abandonados; hollín/grietas en ruinas
-                  if (!isRuined && py > anchorY - 12 && n > 0.78) {
-                    r = Math.round(r * 0.55 + 34); g = Math.round(g * 0.65 + 48); b = Math.round(b * 0.50 + 22);
-                  } else if (isRuined && n > 0.72) {
+                  // Enredaderas trepadoras y musgo devorando edificios abandonados; hollín/grietas en ruinas
+                  if (!isRuined) {
+                    const vineWave = Math.sin(py * 0.35 + px * 0.22 + dir * 1.7) * Math.cos(px * 0.42 - py * 0.12);
+                    const isVine = (vineWave > 0.52 && py > anchorY - 22) || (py > anchorY - 7 && n > 0.48);
+                    if (isVine) {
+                      const hi = n > 0.55;
+                      r = hi ? 56 : 38; g = hi ? 104 : 76; b = hi ? 42 : 30;
+                    }
+                  } else if (n > 0.70) {
                     r = Math.round(r * 0.48); g = Math.round(g * 0.46); b = Math.round(b * 0.44);
                   }
                 }
@@ -7452,10 +7461,9 @@
       let r = c[0], g = c[1], b = c[2];
       if (this.status !== 'active') {
         const ruined = this.status === 'ruined';
-        if (ruined && y > 0) y *= 0.55;
-        const lum = r * 0.3 + g * 0.59 + b * 0.11, d = ruined ? 0.65 : 0.45, k = ruined ? 0.6 : 0.78;
-        r = lerp(r, lum, d) * k; g = lerp(g, lum, d) * k + (ruined ? 0 : 6); b = lerp(b, lum, d) * k;
-        if (fx < 0) { fx = 0; r = 24; g = 26; b = 30; }
+        const lum = r * 0.3 + g * 0.59 + b * 0.11, d = ruined ? 0.66 : 0.42, k = ruined ? 0.62 : 0.80;
+        r = lerp(r, lum, d) * k; g = lerp(g, lum, d) * k + (ruined ? 0 : 7); b = lerp(b, lum, d) * k;
+        if (fx < 0) { fx = 0; r = 20; g = 23; b = 26; }
       }
       const o = this.n * 8, bo = this.n * STRIDE;
       this.f[o] = ox + p[0] * cs + p[2] * sn; this.f[o + 1] = oy + y; this.f[o + 2] = oz - p[0] * sn + p[2] * cs;
@@ -9191,9 +9199,208 @@
     b.box(x, y + 0.26, z + 0.14, 0.28, 0.07, 0.28, '#2f2c2a', T.PLAIN);
   }
 
+  // Enredaderas 3D trepadoras, hiedra colgante, musgo en tejados y maleza en la base para edificios ABANDONADOS!
+  const IVY_COLS = ['#2f5425', '#3e6b2d', '#4f7f38', '#25421d'];
+  function addOvergrowthVines(b, w, d, h, roofH, isJetty, seed = 11) {
+    // Restaurar color vivo de vegetación (no desaturar las enredaderas nuevas que se comen la casa!)
+    const prevSt = b.status;
+    b.status = 'active';
+    const wTop = isJetty ? w + 0.56 : w, dTop = isJetty ? d + 0.56 : d;
+    const h1 = isJetty ? h * 0.48 : h;
+    const wallAtY = (yy, halfLo, halfHi) => (isJetty && yy >= h1 - 0.1 ? halfHi : halfLo) + 0.08;
+
+    // 1) Trepadoras orgánicas subiendo por las 4 fachadas hasta los aleros
+    const sides = [
+      { axis: 'z', s: 1, span: w, lo: d / 2, hi: dTop / 2, count: 3 },
+      { axis: 'z', s: -1, span: w, lo: d / 2, hi: dTop / 2, count: 2 },
+      { axis: 'x', s: 1, span: d, lo: w / 2, hi: wTop / 2, count: 2 },
+      { axis: 'x', s: -1, span: d, lo: w / 2, hi: wTop / 2, count: 2 },
+    ];
+    let vi = 0;
+    for (const side of sides) {
+      for (let k = 0; k < side.count; k++) {
+        vi++;
+        const u0 = ((k + 0.5) / side.count - 0.5) * side.span * 0.78 + (hash2D(seed + vi, k, 51) - 0.5) * 0.6;
+        const maxH = h * (0.68 + hash2D(seed + vi, k, 52) * 0.34);
+        const steps = 6;
+        let prev = null;
+        for (let st = 0; st <= steps; st++) {
+          const frac = st / steps;
+          const yy = 0.08 + frac * maxH;
+          const swayU = Math.sin(frac * 5.2 + vi * 1.9) * 0.38;
+          const u = clamp(u0 + swayU, -side.span * 0.48, side.span * 0.48);
+          const off = side.s * wallAtY(yy, side.lo, side.hi);
+          const pt = side.axis === 'z' ? [u, yy, off] : [off, yy, u];
+          if (prev) addTube(b, prev, pt, 0.055 * (1 - frac * 0.35), 0.045 * (1 - frac * 0.35), 4, '#2f4521', T.BARK);
+          // Racimos densos de hojas de hiedra abrazando el tallo
+          if (st > 0) {
+            const colI = IVY_COLS[(vi + st) % IVY_COLS.length];
+            const rLeaf = 0.22 + hash2D(vi, st, 53) * 0.16;
+            const outN = side.s * 0.06;
+            const lx = side.axis === 'z' ? pt[0] : pt[0] + outN;
+            const lz = side.axis === 'z' ? pt[2] + outN : pt[2];
+            b.blob(lx, yy, lz, side.axis === 'z' ? rLeaf * 1.25 : rLeaf * 0.55, rLeaf * 0.95, side.axis === 'z' ? rLeaf * 0.55 : rLeaf * 1.25, colI, T.LEAF, seed + vi * 7 + st, 0.34, 0);
+            // Brote lateral secundario
+            if (st % 2 === 1) {
+              const sideOff = (st % 4 === 1 ? 1 : -1) * 0.34;
+              const bx = side.axis === 'z' ? lx + sideOff : lx;
+              const bz = side.axis === 'z' ? lz : lz + sideOff;
+              b.blob(bx, yy - 0.12, bz, rLeaf * 0.85, rLeaf * 0.72, rLeaf * 0.65, IVY_COLS[(vi + st + 1) % IVY_COLS.length], T.LEAF, seed + vi * 11 + st, 0.35, 0);
+            }
+          }
+          prev = pt;
+        }
+      }
+    }
+
+    // 2) Guirnaldas de hiedra colgando desde los aleros frontales y traseros + musgo en el tejado!
+    for (const sz of [-1, 1]) {
+      for (let k = -2; k <= 2; k++) {
+        if (hash2D(seed + k, sz + 5, 61) < 0.28) continue;
+        const xx = (k / 2.4) * (wTop * 0.45);
+        const zz = sz * (dTop * 0.5 + 0.22);
+        const drop = 0.55 + hash2D(seed + k, sz + 9, 62) * 0.85;
+        addTube(b, [xx, h + 0.04, zz], [xx + (hash2D(k, 2, 63) - 0.5) * 0.2, h - drop, zz + sz * 0.08], 0.04, 0.025, 4, '#2c421e', T.BARK);
+        for (let m = 0; m < 3; m++) {
+          b.blob(xx, h - (m + 0.4) * (drop / 3), zz + sz * 0.06, 0.20, 0.18, 0.14, IVY_COLS[(m + Math.abs(k)) % IVY_COLS.length], T.LEAF, seed + k * 5 + m, 0.35, 0, 0.18);
+        }
+      }
+    }
+    // Parches de musgo y hierba trepando por los faldones y cumbrera del tejado
+    if (roofH > 0.6) {
+      for (let k = 0; k < 6; k++) {
+        const rx = (hash2D(seed, k, 71) - 0.5) * wTop * 0.82;
+        const frac = 0.15 + hash2D(seed, k, 72) * 0.68;
+        const sgn = k % 2 ? 1 : -1;
+        const ry = h + roofH * frac + 0.05;
+        const rz = sgn * (dTop * 0.5 + 0.15) * (1 - frac);
+        b.blob(rx, ry, rz, 0.48, 0.16, 0.36, IVY_COLS[k % IVY_COLS.length], T.LEAF, seed + k * 13, 0.32, 0);
+      }
+    }
+
+    // 3) Maleza, arbustos y zarzas creciendo pegados al zócalo y tapando parcialmente la puerta abandonada
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2 + hash2D(seed, k, 81) * 0.35;
+      const bx = Math.cos(a) * (w * 0.5 + 0.22);
+      const bz = Math.sin(a) * (d * 0.5 + 0.22);
+      const r = 0.28 + hash2D(seed, k, 82) * 0.26;
+      b.blob(bx, r * 0.55, bz, r * 1.15, r * 0.85, r * 1.15, IVY_COLS[k % IVY_COLS.length], T.LEAF, seed + k * 19, 0.38, 0, 0.12);
+    }
+    b.status = prevSt;
+  }
+
+  function addTowerVines(b, x, z, r, h, seed = 21) {
+    const prevSt = b.status;
+    b.status = 'active';
+    for (let v = 0; v < 3; v++) {
+      const a0 = (v / 3) * Math.PI * 2 + hash2D(seed, v, 91) * 0.8;
+      const maxH = h * (0.65 + hash2D(seed, v, 92) * 0.33);
+      let prev = null;
+      for (let st = 0; st <= 7; st++) {
+        const f = st / 7;
+        const a = a0 + f * 1.7 * (v % 2 ? 1 : -1);
+        const yy = 0.1 + f * maxH;
+        const rr = r * 1.05 + 0.08;
+        const pt = [x + Math.cos(a) * rr, yy, z + Math.sin(a) * rr];
+        if (prev) addTube(b, prev, pt, 0.055, 0.04, 4, '#2e4520', T.BARK);
+        if (st > 0) b.blob(pt[0], yy, pt[2], 0.28, 0.24, 0.28, IVY_COLS[(v + st) % IVY_COLS.length], T.LEAF, seed + v * 9 + st, 0.35, 0);
+        prev = pt;
+      }
+    }
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      const rr = r * 1.18 + 0.16;
+      b.blob(x + Math.cos(a) * rr, 0.24, z + Math.sin(a) * rr, 0.38, 0.28, 0.38, IVY_COLS[k % IVY_COLS.length], T.LEAF, seed + k * 7, 0.38, 0);
+    }
+    b.status = prevSt;
+  }
+
+  // Casa DESTRUIDA / EN RUINAS 3D real: muros dentados y derrumbados, interior quemado abierto,
+  // vigas caídas apoyadas en el suelo y pilas de tejas/escombros — ¡CERO piezas flotantes!
+  function addRuinedHouse(b, w, d, h, o) {
+    const { fac } = o;
+    const stoneC = o.baseWall || fac.stoneMid;
+    const wallC = o.wall || fac.stoneHi;
+    const wallL = o.wallLayer ?? T.STONE;
+    const roofC = o.roof || fac.roofMid;
+    const charWood = '#2c2017';
+    const maxWall = Math.min(2.55, Math.max(1.55, h * 0.56));
+    const th = 0.38;
+
+    // 1) Cimiento de piedra + suelo interior carbonizado (tapa el interior con ceniza y restos quemados)
+    b.box(0, -3, 0, w + 0.38, 3.38, d + 0.38, fac.stoneShade, T.STONE);
+    b.box(0, 0.32, 0, w - 0.18, 0.10, d - 0.18, '#2b241f', T.DIRT);
+
+    // 2) 4 muros perimetrales hechos de tramos irregulares/dentados con brechas derrumbadas!
+    const buildJaggedWall = (side, len, fixedCoord, heights) => {
+      const segs = heights.length;
+      const segLen = len / segs;
+      for (let i = 0; i < segs; i++) {
+        const sh = heights[i];
+        if (sh < 0.28) continue; // brecha abierta por derrumbe!
+        const u = -len / 2 + (i + 0.5) * segLen;
+        const lowerH = Math.min(sh, 1.25);
+        const upperH = Math.max(0, sh - lowerH);
+        const sx = side === 'z' ? u : fixedCoord;
+        const sz = side === 'z' ? fixedCoord : u;
+        const bw = side === 'z' ? segLen + 0.04 : th;
+        const bd = side === 'z' ? th : segLen + 0.04;
+        b.box(sx, 0.35, sz, bw, lowerH, bd, stoneC, T.STONE, { all: true });
+        if (upperH > 0.15) {
+          b.box(sx, 0.35 + lowerH, sz, bw * 0.94, upperH, bd * 0.94, wallC, wallL, { all: true });
+          // Poste de madera quemado sobresaliendo levemente (anclado dentro del muro!)
+          if (i % 2 === 0) {
+            b.box(sx, 0.35, sz, 0.16, lowerH + upperH + 0.22, 0.16, charWood, T.PLANK, { all: true });
+          }
+        }
+      }
+    };
+    const hFront = [maxWall * 0.85, maxWall * 0.52, 0.0, maxWall * 0.38, maxWall * 0.78]; // hueco de puerta/derrumbe al centro!
+    const hBack  = [maxWall * 0.96, maxWall * 0.88, maxWall * 0.62, maxWall * 0.26, maxWall * 0.72];
+    const hLeft  = [maxWall * 0.92, maxWall * 0.70, maxWall * 0.32, maxWall * 0.80];
+    const hRight = [maxWall * 0.74, 0.22, maxWall * 0.44, maxWall * 0.84];
+    buildJaggedWall('z', w,  d / 2 - th * 0.5, hFront);
+    buildJaggedWall('z', w, -d / 2 + th * 0.5, hBack);
+    buildJaggedWall('x', d - th * 2, -w / 2 + th * 0.5, hLeft);
+    buildJaggedWall('x', d - th * 2,  w / 2 - th * 0.5, hRight);
+
+    // 3) Vigas y cabrios carbonizados caídos en diagonal desde los muros en pie hasta el suelo interior (0% flotando!)
+    addTube(b, [-w * 0.44, 0.35 + maxWall * 0.88, -d * 0.40], [w * 0.12, 0.42, d * 0.10], 0.11, 0.10, 5, charWood, T.PLANK);
+    addTube(b, [-w * 0.38, 0.35 + maxWall * 0.76,  d * 0.36], [w * 0.24, 0.42, -d * 0.08], 0.10, 0.09, 5, '#3b291c', T.PLANK);
+    addTube(b, [ w * 0.40, 0.35 + maxWall * 0.72, -d * 0.36], [-w * 0.05, 0.44, d * 0.28], 0.10, 0.09, 5, charWood, T.PLANK);
+    // Trozo de faldón derrumbado apoyado contra el muro trasero y el suelo
+    b.face([
+      [-w * 0.44, 0.35 + maxWall * 0.82, -d * 0.42],
+      [-w * 0.06, 0.35 + maxWall * 0.62, -d * 0.42],
+      [-w * 0.04, 0.42, -d * 0.02],
+      [-w * 0.36, 0.46,  d * 0.04],
+    ], roofC, o.roofLayer ?? T.ROOF);
+
+    // 4) Chimenea de piedra medio derrumbada anclada al suelo (nunca flotando!)
+    if (o.chimney !== false) {
+      b.box(w * 0.28, 0.30, -d * 0.26, 0.62, maxWall + 0.55, 0.62, fac.stoneShade, T.STONE, { all: true });
+      b.box(w * 0.22, 0.30 + maxWall + 0.48, -d * 0.24, 0.34, 0.32, 0.34, fac.stoneDark, T.STONE, { all: true });
+    }
+
+    // 5) Puerta de madera caída / rota en el umbral + escombros de piedra y tejas partidas en el suelo!
+    b.box(0.05, 0.38, d * 0.5 + 0.35, 1.05, 0.10, 1.55, '#4c321e', T.PLANK, { all: true });
+    for (let k = 0; k < 16; k++) {
+      const rx = (hash2D(k, 17, 409) - 0.5) * (w + 1.4);
+      const rz = (hash2D(k, 23, 409) - 0.5) * (d + 1.4);
+      const rr = 0.20 + hash2D(k, 31, 409) * 0.32;
+      const isTile = k % 4 === 0;
+      b.blob(rx, 0.28 + rr * 0.38, rz, rr * 1.2, rr * 0.62, rr, isTile ? roofC : (k % 3 ? stoneC : charWood), isTile ? (o.roofLayer ?? T.ROOF) : T.STONE, k + 31, 0.42, 0);
+    }
+  }
+
   function house(b, x, z, w, d, h, o) {
     const { fac } = o;
     b.push(x, 0, z, o.yaw || 0);
+    if (b.status === 'ruined') {
+      addRuinedHouse(b, w, d, h, o);
+      b.pop();
+      return;
+    }
     b.box(0, -3, 0, w + 0.35, 3.35, d + 0.35, fac.stoneShade, T.STONE);
     const roofH = o.roofH ?? d * 0.48;
     const isJetty = !!o.jetty && h > 4.0;
@@ -9231,7 +9438,7 @@
         b.window(s * w2 / 2, h1 + 0.65, 0, 0.65, 0.85, s * Math.PI / 2);
       }
       b.window(0, h1 + 0.65, d2 / 2, 0.72, 0.92);
-      if (o.dormer && b.status !== 'ruined') {
+      if (o.dormer) {
         // Buhardilla bien orientada (hastial triangular mirando hacia la calle +Z!) y encastrada sin huecos en el tejado principal
         const dyD = h + roofH * 0.22, dzD = d2 * 0.26;
         b.box(0, dyD, dzD - 0.22, 1.24, 1.18, 1.75, o.wall, o.wallLayer ?? T.PLASTER);
@@ -9264,62 +9471,112 @@
     if (o.door !== false) {
       const dx = o.doorX || 0;
       b.door(dx, 0.12, d / 2, 1.1, 2.05);
-      if (b.status !== 'ruined') {
-        b.box(dx, 2.25, d / 2 + 0.32, 1.50, 0.14, 0.72, o.roof, o.roofLayer ?? T.ROOF);
-        wallLantern(b, dx + 0.82, 1.75, d / 2 + 0.08);
-      }
+      b.box(dx, 2.25, d / 2 + 0.32, 1.50, 0.14, 0.72, o.roof, o.roofLayer ?? T.ROOF);
+      wallLantern(b, dx + 0.82, 1.75, d / 2 + 0.08);
     }
-    // Jardineras con flores
+    // Jardineras con flores (o maleza crecida si está abandonada)
     for (const s of [-1, 1]) if (Math.abs(s * w * 0.31 - (o.doorX || 0)) > 1) {
       b.box(s * w * 0.31, 0.88, d / 2 + 0.18, 0.85, 0.2, 0.26, '#6a4529', T.PLANK);
       for (let k = -2; k <= 2; k++) b.blob(s * w * 0.31 + k * 0.17, 1.14, d / 2 + 0.2, 0.1, 0.09, 0.1, k % 2 ? fac.banner1 : '#5d7a3c', T.LEAF, k + 5, 0.3, 0);
     }
-    if (o.chimney !== false && b.status !== 'ruined') {
+    if (o.chimney !== false) {
       b.box(w * 0.28, h, -d * 0.2, 0.58, roofH + 0.55, 0.58, fac.stoneShade, T.STONE);
       b.box(w * 0.28, h + roofH + 0.55, -d * 0.2, 0.76, 0.18, 0.76, fac.stoneDark, T.STONE);
+    }
+    if (b.status === 'abandoned') {
+      addOvergrowthVines(b, w, d, h, roofH, isJetty, Math.round(w * 13 + d * 7 + h * 5));
     }
     b.pop();
   }
 
   function tower(b, x, z, r, h, fac, o = {}) {
     const seg = o.seg || 12;
-    // Torre con zócalo profundo (-3) y matacán curvo acampanado superior!
-    addLathe(b, x, 0, z, [
+    const isRuined = b.status === 'ruined';
+    const th = isRuined ? Math.max(2.6, h * 0.52) : h;
+    // Torre con zócalo profundo (-3) y matacán curvo acampanado (o tambor quebrado en ruinas!)
+    addLathe(b, x, 0, z, isRuined ? [
+      [r * 1.18, r * 1.18, -3.0], [r * 1.16, r * 1.16, 0.0], [r * 1.0, r * 1.0, 0.9], [r * 0.96, r * 0.96, th],
+    ] : [
       [r * 1.18, r * 1.18, -3.0], [r * 1.16, r * 1.16, 0.0], [r * 1.0, r * 1.0, 0.9],
-      [r * 0.95, r * 0.95, h - 0.85], [r * 1.14, r * 1.14, h - 0.25], [r * 1.16, r * 1.16, h],
+      [r * 0.95, r * 0.95, th - 0.85], [r * 1.14, r * 1.14, th - 0.25], [r * 1.16, r * 1.16, th],
     ], seg, fac.stoneMid, T.STONE);
     for (let k = 0; k < (o.slits ?? 3); k++) for (let f = 0; f < 2; f++) {
+      const wy = 1.8 + k * (h - 3) / 3;
+      if (isRuined && wy > th - 1.25) continue; // cero ventanas flotantes sobre la torre derrumbada!
       const a = f * Math.PI + k * 1.1 + (o.turn || 0);
-      b.window(x + Math.sin(a) * r * 0.97, 1.8 + k * (h - 3) / 3, z + Math.cos(a) * r * 0.97, 0.36, 0.88, a);
+      b.window(x + Math.sin(a) * r * 0.97, wy, z + Math.cos(a) * r * 0.97, 0.36, 0.88, a);
     }
-    if (o.spire && b.status !== 'ruined') {
-      addLathe(b, x, h, z, [
+    if (isRuined) {
+      // Borde superior dentado irregular (algunas piedras quebradas en pie, otras derrumbadas!)
+      for (let k = 0; k < 10; k++) {
+        if (hash2D(k, Math.round(x * 3 + z * 5), 601) < 0.42) continue;
+        const a = k / 10 * Math.PI * 2;
+        const toothH = 0.28 + hash2D(k, 19, 602) * 0.88;
+        b.push(x + Math.sin(a) * r * 0.92, 0, z + Math.cos(a) * r * 0.92, a);
+        b.box(0, th - 0.1, 0, r * 0.46, toothH, 0.38, fac.stoneShade, T.STONE, { all: true });
+        b.pop();
+      }
+      // Escombros de piedra caídos al pie de la torre
+      for (let k = 0; k < 7; k++) {
+        const a = k / 7 * Math.PI * 2 + 0.4, rr = r * 1.28 + hash2D(k, 3, 603) * 0.5;
+        b.blob(x + Math.cos(a) * rr, 0.24, z + Math.sin(a) * rr, 0.34, 0.22, 0.30, fac.stoneShade, T.STONE, k + 71, 0.4, 0);
+      }
+    } else if (o.spire) {
+      addLathe(b, x, th, z, [
         [r * 1.38, r * 1.38, -0.10], [r * 0.95, r * 0.95, o.spire * 0.30], [r * 0.50, r * 0.50, o.spire * 0.68], [0.02, 0.02, o.spire],
       ], seg, o.roof || fac.spireMid, T.ROOF);
-      addLathe(b, x, h + o.spire - 0.05, z, [[0.06, 0.06, 0], [0.02, 0.02, 0.72]], 6, fac.trim, T.PLAIN);
-      if (o.flag) b.flag(x, h + o.spire + 0.25, z, fac);
+      addLathe(b, x, th + o.spire - 0.05, z, [[0.06, 0.06, 0], [0.02, 0.02, 0.72]], 6, fac.trim, T.PLAIN);
+      if (o.flag) b.flag(x, th + o.spire + 0.25, z, fac);
     } else {
       for (let k = 0; k < 10; k++) {
         const a = k / 10 * Math.PI * 2;
         b.push(x + Math.sin(a) * r * 1.05, 0, z + Math.cos(a) * r * 1.05, a);
-        b.box(0, h, 0, r * 0.40, 0.68, 0.36, fac.stoneHi, T.STONE);
+        b.box(0, th, 0, r * 0.40, 0.68, 0.36, fac.stoneHi, T.STONE);
         b.pop();
       }
     }
+    if (b.status === 'abandoned') addTowerVines(b, x, z, r, th, Math.round(x * 7 + z * 11 + r * 5));
   }
 
   function wallRun(b, x0, z0, x1, z1, h, fac, thick = 0.9) {
     const len = Math.hypot(x1 - x0, z1 - z0), a = Math.atan2(-(z1 - z0), x1 - x0);
     b.push((x0 + x1) / 2, 0, (z0 + z1) / 2, a);
+    if (b.status === 'ruined') {
+      // Muralla derrumbada con brecha central abierta y bloques quebrados!
+      const segs = 5, segLen = len / segs;
+      const hs = [h * 0.72, h * 0.48, h * 0.16, h * 0.38, h * 0.66];
+      for (let i = 0; i < segs; i++) {
+        const u = -len / 2 + (i + 0.5) * segLen;
+        b.box(u, -3, 0, segLen + 0.04, 3 + hs[i], thick, fac.stoneMid, T.STONE);
+      }
+      for (let k = 0; k < 6; k++) {
+        b.blob((hash2D(k, 2, 650) - 0.5) * len * 0.7, 0.25, (hash2D(k, 5, 650) - 0.5) * 2.2, 0.36, 0.22, 0.32, fac.stoneShade, T.STONE, k, 0.4, 0);
+      }
+      b.pop();
+      return;
+    }
     b.box(0, -3, 0, len, 3 + h, thick, fac.stoneMid, T.STONE);
     b.box(0, h, 0, len, 0.22, thick + 0.25, fac.stoneHi, T.STONE);
     const n = Math.max(2, Math.floor(len / 1.1));
     for (let i = 0; i < n; i++) for (const s of [-1, 1]) b.box(-len / 2 + (i + 0.5) * len / n, h + 0.22, s * thick * 0.4, len / n * 0.55, 0.6, 0.24, fac.stoneMid, T.STONE);
     for (const s of [-1, 1]) b.box(0, h * 0.72, s * (thick / 2 + 0.02), len, 0.2, 0.04, fac.banner1, T.CLOTH);
+    if (b.status === 'abandoned') {
+      const prevSt = b.status; b.status = 'active';
+      for (let k = 0; k < Math.max(3, Math.floor(len * 0.8)); k++) {
+        const u = ((k + 0.5) / Math.max(3, Math.floor(len * 0.8)) - 0.5) * len * 0.86;
+        const sgn = k % 2 ? 1 : -1;
+        addTube(b, [u, 0.05, sgn * (thick * 0.5 + 0.08)], [u + 0.3 * sgn, h * 0.95, sgn * (thick * 0.5 + 0.08)], 0.05, 0.035, 4, '#2d4520', T.BARK);
+        for (let m = 0; m < 4; m++) {
+          b.blob(u + m * 0.08 * sgn, 0.4 + m * (h * 0.24), sgn * (thick * 0.5 + 0.14), 0.32, 0.24, 0.18, IVY_COLS[(k + m) % IVY_COLS.length], T.LEAF, k * 7 + m, 0.35, 0);
+        }
+      }
+      b.status = prevSt;
+    }
     b.pop();
   }
 
   function hanging(b, x, y, z, fac, face = 0) {
+    if (b.status === 'ruined') return;
     b.push(x, y, z, face);
     b.box(0, 0, 0.1, 1.2, 0.1, 0.1, '#4a3120', T.PLANK);
     b.face([[-0.5, -2, 0.12], [0, -2.35, 0.12], [0.5, -2, 0.12], [0.5, 0, 0.12], [-0.5, 0, 0.12]], fac.banner1, T.CLOTH, { sway: [0.12, 0.15, 0.12, 0, 0] });
@@ -9382,38 +9639,52 @@
     // Torre esculpida con zócalo profundo (-3), matacanes curvos acampanados y cubierta propia
     const addCorbelTower = (x, z, r, h, o = {}) => {
       const seg = o.seg || 10, stC = o.stone || fac.stoneMid;
-      addLathe(b, x, 0, z, [
+      const th = isRuined ? Math.max(3.2, h * 0.56) : h;
+      addLathe(b, x, 0, z, isRuined ? [
+        [r * 1.24, r * 1.24, -3.0], [r * 1.22, r * 1.22, 0.0], [r * 1.04, r * 1.04, 1.1], [r * 0.98, r * 0.98, th],
+      ] : [
         [r * 1.24, r * 1.24, -3.0], [r * 1.22, r * 1.22, 0.0], [r * 1.04, r * 1.04, 1.1],
-        [r * 0.98, r * 0.98, h - 1.05], [r * 1.16, r * 1.16, h - 0.35], [r * 1.18, r * 1.18, h],
+        [r * 0.98, r * 0.98, th - 1.05], [r * 1.16, r * 1.16, th - 0.35], [r * 1.18, r * 1.18, th],
       ], seg, stC, T.STONE);
-      addLathe(b, x, h - 0.55, z, [[r * 1.10, r * 1.10, 0], [r * 1.16, r * 1.16, 0.22]], seg, fac.stoneShade, T.STONE, {}, false, false);
+      if (!isRuined) addLathe(b, x, th - 0.55, z, [[r * 1.10, r * 1.10, 0], [r * 1.16, r * 1.16, 0.22]], seg, fac.stoneShade, T.STONE, {}, false, false);
+      let topH = th;
       if (o.timberTop && !isRuined) {
-        addLathe(b, x, h, z, [[r * 1.24, r * 1.24, 0], [r * 1.24, r * 1.24, 1.55]], seg, '#e8ddc4', T.PLASTER);
-        addLathe(b, x, h + 0.05, z, [[r * 1.27, r * 1.27, 0], [r * 1.27, r * 1.27, 0.16]], seg, '#5a3d26', T.PLANK, {}, false, false);
-        addLathe(b, x, h + 1.38, z, [[r * 1.27, r * 1.27, 0], [r * 1.27, r * 1.27, 0.16]], seg, '#5a3d26', T.PLANK, {}, false, false);
-        h += 1.55;
+        addLathe(b, x, topH, z, [[r * 1.24, r * 1.24, 0], [r * 1.24, r * 1.24, 1.55]], seg, '#e8ddc4', T.PLASTER);
+        addLathe(b, x, topH + 0.05, z, [[r * 1.27, r * 1.27, 0], [r * 1.27, r * 1.27, 0.16]], seg, '#5a3d26', T.PLANK, {}, false, false);
+        addLathe(b, x, topH + 1.38, z, [[r * 1.27, r * 1.27, 0], [r * 1.27, r * 1.27, 0.16]], seg, '#5a3d26', T.PLANK, {}, false, false);
+        topH += 1.55;
       }
       const floors = o.floors || 2;
       for (let f = 0; f < floors; f++) {
+        const wy = 2.2 + f * Math.max(1.8, (h - 3.6) / floors);
+        if (isRuined && wy > topH - 1.35) continue;
         for (let k = 0; k < 2; k++) {
           const a = k * Math.PI + f * 0.9;
-          b.window(x + Math.sin(a) * r * 0.99, 2.2 + f * Math.max(1.8, (h - 3.6) / floors), z + Math.cos(a) * r * 0.99, 0.42, 0.95, a);
+          b.window(x + Math.sin(a) * r * 0.99, wy, z + Math.cos(a) * r * 0.99, 0.42, 0.95, a);
         }
       }
-      if (o.spire > 0 && !isRuined) {
-        addCurvedRoof(x, h, z, r * 1.04, o.spire, seg, o.roofType || 'conical', o.roof || fac.spireMid);
-        if (o.flag) b.flag(x, h + o.spire + 0.15, z, fac);
+      if (isRuined) {
+        for (let k = 0; k < 8; k++) {
+          if (hash2D(k, Math.round(x * 3 + z * 5), 615) < 0.44) continue;
+          const a = (k / 8) * Math.PI * 2;
+          b.box(x + Math.cos(a) * r * 0.94, topH - 0.1, z + Math.sin(a) * r * 0.94, r * 0.46, 0.35 + hash2D(k, 7, 616) * 0.85, r * 0.46, fac.stoneShade, T.STONE, { all: true });
+        }
+      } else if (o.spire > 0) {
+        addCurvedRoof(x, topH, z, r * 1.04, o.spire, seg, o.roofType || 'conical', o.roof || fac.spireMid);
+        if (o.flag) b.flag(x, topH + o.spire + 0.15, z, fac);
       } else {
         for (let k = 0; k < 8; k++) {
           const a = (k / 8) * Math.PI * 2;
-          b.box(x + Math.cos(a) * r * 1.05, h, z + Math.sin(a) * r * 1.05, r * 0.46, 0.78, r * 0.46, fac.stoneHi, T.STONE);
+          b.box(x + Math.cos(a) * r * 1.05, topH, z + Math.sin(a) * r * 1.05, r * 0.46, 0.78, r * 0.46, fac.stoneHi, T.STONE);
         }
-        if (o.flag) b.flag(x, h + 0.25, z, fac);
+        if (o.flag) b.flag(x, topH + 0.25, z, fac);
       }
+      if (b.status === 'abandoned') addTowerVines(b, x, z, r, topH, Math.round(x * 5 + z * 9));
     };
 
     // Torrecilla colgante (bartizan) volada con ménsula cónica invertida
     const addBartizan = (x, y, z, r, h, roofH, roofType = 'witch') => {
+      if (isRuined) return;
       addLathe(b, x, y - 1.3, z, [
         [0.06, 0.06, 0], [r * 0.75, r * 0.75, 0.7], [r * 1.04, r * 1.04, 1.3],
         [r * 1.0, r * 1.0, 1.3 + h], [r * 1.12, r * 1.12, 1.3 + h + 0.2],
@@ -9668,24 +9939,32 @@
       else if (style === 'merchant') { house(b, 0, 0, 5.4, 4.2, 5.2, { ...base, wall: '#ece3cd', roof: fac.spireMid, jetty: true, dormer: true }); house(b, -2.2, 1.2, 2.1, 2.6, 4.2, { ...base, door: false, chimney: false, yaw: Math.PI / 2 }); box(-0.4, 0, 6.2, 4.6); smoke(1.5, 8.6, -0.85); hanging(b, 1.8, 4.9, 2.4, fac); }
       else if (style === 'tavern') {
         house(b, 0, 0, 5.8, 4.0, 5.1, { ...base, wall: '#e2d4b3', baseWall: fac.stoneShade, jetty: true, dormer: true }); box(0, 0, 6.2, 4.4); smoke(1.6, 7.8, -0.8);
-        b.box(2.3, 2.7, 2.6, 0.08, 0.08, 1.0, '#2c2c30', T.PLAIN); b.box(2.3, 1.95, 2.95, 0.10, 0.68, 0.78, '#d4a348', T.PLANK);
+        if (status !== 'ruined') {
+          b.box(2.3, 2.7, 2.6, 0.08, 0.08, 1.0, '#2c2c30', T.PLAIN); b.box(2.3, 1.95, 2.95, 0.10, 0.68, 0.78, '#d4a348', T.PLANK);
+        }
         barrel(b, -3.4, 1.2); barrel(b, -3.4, 0.4);
         b.box(-1.7, 0.55, 3.0, 1.65, 0.12, 0.75, '#8a6238', T.PLANK); for (const s of [-0.65, 0.65]) b.box(-1.7 + s, 0, 3.0, 0.14, 0.55, 0.55, '#5a3d26', T.PLANK);
         b.box(-1.7, 0.35, 3.62, 1.55, 0.10, 0.32, '#7a5430', T.PLANK);
         emit.push({ kind: 'lamp', x: -0.9, y: 2.2, z: 2.35, s: 0.35 });
       } else if (style === 'blacksmith') {
         house(b, -0.9, 0, 3.9, 3.8, 3.3, { ...base, wall: fac.stoneShade, wallLayer: T.STONE, roof: fac.roofDark }); box(-0.9, 0, 4.2, 4.1); smoke(0.3, 5.8, -0.75);
-        for (const z of [-1.5, 1.5]) b.box(2.9, 0, z, 0.20, 2.45, 0.20, '#5a3d26', T.PLANK);
-        // Tejadillo de forja con grosor 3D sólido y vigas de borde (cero hoja de papel!)
-        b.face([[1.0, 3.22, -1.85], [3.28, 2.42, -1.85], [3.28, 2.42, 1.85], [1.0, 3.22, 1.85]], fac.roofDark, T.ROOF);
-        b.face([[1.0, 3.00, 1.85], [3.28, 2.20, 1.85], [3.28, 2.20, -1.85], [1.0, 3.00, -1.85]], '#4a3220', T.PLANK);
-        b.face([[3.28, 2.42, -1.85], [3.28, 2.20, -1.85], [3.28, 2.20, 1.85], [3.28, 2.42, 1.85]], '#4a3220', T.PLANK);
-        b.face([[1.0, 3.22, 1.85], [3.28, 2.42, 1.85], [3.28, 2.20, 1.85], [1.0, 3.00, 1.85]], '#4a3220', T.PLANK);
-        b.face([[3.28, 2.42, -1.85], [1.0, 3.22, -1.85], [1.0, 3.00, -1.85], [3.28, 2.20, -1.85]], '#4a3220', T.PLANK);
-        // Fragua abovedada con campana + brasas luminosas + yunque esculpido con cuerno + tonel de templado!
+        if (status !== 'ruined') {
+          for (const z of [-1.5, 1.5]) b.box(2.9, 0, z, 0.20, 2.45, 0.20, '#5a3d26', T.PLANK);
+          // Tejadillo de forja con grosor 3D sólido y vigas de borde (cero hoja de papel!)
+          b.face([[1.0, 3.22, -1.85], [3.28, 2.42, -1.85], [3.28, 2.42, 1.85], [1.0, 3.22, 1.85]], fac.roofDark, T.ROOF);
+          b.face([[1.0, 3.00, 1.85], [3.28, 2.20, 1.85], [3.28, 2.20, -1.85], [1.0, 3.00, -1.85]], '#4a3220', T.PLANK);
+          b.face([[3.28, 2.42, -1.85], [3.28, 2.20, -1.85], [3.28, 2.20, 1.85], [3.28, 2.42, 1.85]], '#4a3220', T.PLANK);
+          b.face([[1.0, 3.22, 1.85], [3.28, 2.42, 1.85], [3.28, 2.20, 1.85], [1.0, 3.00, 1.85]], '#4a3220', T.PLANK);
+          b.face([[3.28, 2.42, -1.85], [1.0, 3.22, -1.85], [1.0, 3.00, -1.85], [3.28, 2.20, -1.85]], '#4a3220', T.PLANK);
+          addLathe(b, 2.1, 1.05, -1.0, [[0.56, 0.56, 0], [0.36, 0.36, 0.95], [0.26, 0.26, 2.1]], 6, '#544e49', T.STONE);
+          b.box(2.1, 1.02, -0.75, 0.65, 0.22, 0.50, '#ff8e2b', T.PLAIN, { fx: -1 }); emit.push({ kind: 'fire', x: 2.1, y: 1.32, z: -0.8, s: 0.55 });
+        } else {
+          // Tejadillo de forja derrumbado en vigas quemadas sobre el suelo
+          addTube(b, [1.2, 1.4, -1.3], [3.1, 0.12, -0.4], 0.11, 0.10, 5, '#2c2017', T.PLANK);
+          addTube(b, [1.2, 1.2,  1.2], [2.9, 0.12,  1.5], 0.11, 0.10, 5, '#3b291c', T.PLANK);
+        }
+        // Fragua base + yunque esculpido + tonel de templado
         b.box(2.1, 0, -1.0, 1.2, 1.05, 1.1, '#68615b', T.STONE);
-        addLathe(b, 2.1, 1.05, -1.0, [[0.56, 0.56, 0], [0.36, 0.36, 0.95], [0.26, 0.26, 2.1]], 6, '#544e49', T.STONE);
-        b.box(2.1, 1.02, -0.75, 0.65, 0.22, 0.50, '#ff8e2b', T.PLAIN, { fx: -1 }); emit.push({ kind: 'fire', x: 2.1, y: 1.32, z: -0.8, s: 0.55 });
         addLathe(b, 2.2, 0, 0.65, [[0.28, 0.28, 0], [0.24, 0.24, 0.55]], 7, '#5c3c22', T.BARK);
         b.box(2.2, 0.55, 0.65, 0.82, 0.24, 0.32, '#43464f', T.PLAIN);
         addTube(b, [2.55, 0.68, 0.65], [2.92, 0.72, 0.65], 0.13, 0.03, 6, '#545863', T.PLAIN);
@@ -9695,7 +9974,7 @@
       } else {
         tower(b, -0.8, 0, 1.75, 6.6, fac, { spire: 3.3, roof: fac.roofMid });
         house(b, 2.0, 0.5, 2.7, 3.0, 2.8, { ...base, wall: '#ebe0c7', timber: true, chimney: false }); box(0.4, 0.2, 5.9, 4.0);
-        b.window(-0.8, 4.4, 1.72, 0.62, 0.90);
+        if (status !== 'ruined') b.window(-0.8, 4.4, 1.72, 0.62, 0.90);
       }
     } else if (type === 'farm') {
       // Surcos de trigo con cerca, casa de campo entramada, almiar curvo abombado y espantapájaros!
@@ -9737,22 +10016,39 @@
       const goods = [['#c8402f', '#d88a2c', '#8aa83c'], ['#d9b45a', '#b8864a', '#e8d7a0'], ['#7a4ea0', '#3f6fa0', '#c0c6cc']];
       [[-2.5, -1.8, 0.45, fac.stall1], [2.5, -1.8, -0.45, fac.stall2], [0, 2.5, Math.PI, fac.stall3]].forEach(([x, z, a, c], n) => {
         b.push(x, 0, z, a);
-        for (const sx of [-1.15, 1.15]) for (const sz of [-0.7, 0.7]) b.box(sx, 0, sz, 0.12, sz > 0 ? 2.1 : 2.55, 0.12, '#5a3d26', T.PLANK);
-        b.box(0, 0.75, 0.25, 2.35, 0.14, 1.0, '#8a6238', T.PLANK); b.box(0, 0, 0.7, 2.25, 0.75, 0.08, '#6e4c2e', T.PLANK);
-        for (let k = 0; k < 6; k++) {
-          const x0 = -1.35 + k * 0.45, c2 = k % 2 ? '#ede3cc' : c;
-          b.face([[x0, 2.12, 1.05], [x0 + 0.45, 2.12, 1.05], [x0 + 0.45, 2.65, -0.8], [x0, 2.65, -0.8]], c2, T.CLOTH);
-          b.face([[x0, 1.88, 1.06], [x0 + 0.45, 1.88, 1.06], [x0 + 0.45, 2.12, 1.05], [x0, 2.12, 1.05]], c2, T.CLOTH, { sway: [0.1, 0.1, 0, 0] });
+        if (status === 'ruined') {
+          // Puesto derrumbado en tablas rotas sobre el empedrado (cero toldos flotantes!)
+          b.box(0, 0.08, 0.15, 2.2, 0.14, 0.95, '#4c3522', T.PLANK);
+          addTube(b, [-1.1, 0.08, -0.5], [0.9, 0.65, 0.4], 0.08, 0.07, 4, '#3a281a', T.PLANK);
+          addTube(b, [1.1, 0.08, 0.5], [-0.8, 0.55, -0.4], 0.08, 0.07, 4, '#2c1e14', T.PLANK);
+        } else {
+          for (const sx of [-1.15, 1.15]) for (const sz of [-0.7, 0.7]) b.box(sx, 0, sz, 0.12, sz > 0 ? 2.1 : 2.55, 0.12, '#5a3d26', T.PLANK);
+          b.box(0, 0.75, 0.25, 2.35, 0.14, 1.0, '#8a6238', T.PLANK); b.box(0, 0, 0.7, 2.25, 0.75, 0.08, '#6e4c2e', T.PLANK);
+          for (let k = 0; k < 6; k++) {
+            const x0 = -1.35 + k * 0.45, c2 = k % 2 ? '#ede3cc' : c;
+            b.face([[x0, 2.12, 1.05], [x0 + 0.45, 2.12, 1.05], [x0 + 0.45, 2.65, -0.8], [x0, 2.65, -0.8]], c2, T.CLOTH);
+            b.face([[x0, 1.88, 1.06], [x0 + 0.45, 1.88, 1.06], [x0 + 0.45, 2.12, 1.05], [x0, 2.12, 1.05]], c2, T.CLOTH, { sway: [0.1, 0.1, 0, 0] });
+          }
+          for (let k = 0; k < 18; k++) b.blob(-0.95 + (k % 9) * 0.24, 0.98 + (k > 8 ? 0.02 : 0), k > 8 ? 0.45 : 0.1, 0.11, 0.1, 0.11, goods[n][k % 3], T.PLAIN, k, 0.1, 0);
         }
-        for (let k = 0; k < 18; k++) b.blob(-0.95 + (k % 9) * 0.24, 0.98 + (k > 8 ? 0.02 : 0), k > 8 ? 0.45 : 0.1, 0.11, 0.1, 0.11, goods[n][k % 3], T.PLAIN, k, 0.1, 0);
         b.pop();
         box(x, z, 2.4, 1.6);
       });
-      for (const sx of [-3.6, 3.6]) {
-        b.box(sx, 0, 3.6, 0.14, 2.8, 0.14, '#363432', T.PLAIN);
-        b.box(sx, 2.8, 3.6, 0.30, 0.36, 0.30, '#ffde6b', T.GLASS, { fx: -1 });
-        b.box(sx, 3.16, 3.6, 0.38, 0.08, 0.38, '#363432', T.PLAIN);
-        emit.push({ kind: 'lamp', x: sx, y: 2.95, z: 3.6, s: 0.4 });
+      if (status !== 'ruined') {
+        for (const sx of [-3.6, 3.6]) {
+          b.box(sx, 0, 3.6, 0.14, 2.8, 0.14, '#363432', T.PLAIN);
+          b.box(sx, 2.8, 3.6, 0.30, 0.36, 0.30, '#ffde6b', T.GLASS, { fx: -1 });
+          b.box(sx, 3.16, 3.6, 0.38, 0.08, 0.38, '#363432', T.PLAIN);
+          emit.push({ kind: 'lamp', x: sx, y: 2.95, z: 3.6, s: 0.4 });
+        }
+      }
+      if (status === 'abandoned') {
+        const prevSt = b.status; b.status = 'active';
+        for (let k = 0; k < 14; k++) {
+          const rx = (hash2D(k, 3, 771) - 0.5) * 7.6, rz = (hash2D(k, 8, 771) - 0.5) * 7.6;
+          b.blob(rx, 0.22, rz, 0.36, 0.24, 0.36, IVY_COLS[k % IVY_COLS.length], T.LEAF, k + 70, 0.38, 0);
+        }
+        b.status = prevSt;
       }
       crate(b, -3.4, 1.8); crate(b, -3.1, 2.55, 0.55); barrel(b, 3.2, 1.9); barrel(b, 3.5, 1.1);
     } else if (type === 'barracks') {
@@ -9766,19 +10062,28 @@
       addTube(b, [-3.55, 1.32, 3.0], [-2.45, 1.32, 3.0], 0.055, 0.055, 5, '#6b492c', T.PLANK);
       addOval(b, -3.0, 1.82, 3.0, 0.20, 0.22, 0.20, 7, 4, '#d4b260', T.STRAW);
     } else if (type === 'watchtower') {
-      // Base ataludada + matacán curvo + galería de madera volada (hourding) + cubierta piramidal + brasero!
-      addLathe(b, 0, 0, 0, [
-        [2.08, 2.08, -3.0], [2.05, 2.05, 0.0], [1.68, 1.68, 1.3],
-        [1.56, 1.56, 7.0], [1.84, 1.84, 7.8], [1.88, 1.88, 8.2],
-      ], 10, fac.stoneMid, T.STONE);
-      b.door(0, 0.3, 1.68, 0.95, 1.95);
-      for (let k = 0; k < 2; k++) b.window(0, 3.6 + k * 2.2, 1.58, 0.45, 0.95);
-      b.box(0, 8.2, 0, 3.65, 1.15, 3.65, '#825d38', T.PLANK);
-      for (const sx of [-1.45, 1.45]) for (const sz of [-1.45, 1.45]) b.box(sx, 9.35, sz, 0.20, 1.65, 0.20, '#543822', T.PLANK);
-      if (status !== 'ruined') addLathe(b, 0, 11.0, 0, [[2.85, 2.85, -0.15], [1.95, 1.95, 0.75], [0.95, 0.95, 1.65], [0.03, 0.03, 2.45]], 4, fac.roofMid, T.ROOF);
-      addLathe(b, 0, 9.35, 0, [[0.35, 0.35, 0], [0.52, 0.52, 0.70]], 8, '#38383c', T.PLAIN);
-      emit.push({ kind: 'fire', x: 0, y: 10.2, z: 0, s: 1.0 });
-      b.flag(0, 13.3, 0, fac); box(0, 0, 3.6, 3.6);
+      if (status === 'ruined') {
+        // Torre vigía derrumbada a media altura con borde dentado y vigas caídas (cero galería flotante!)
+        tower(b, 0, 0, 1.72, 7.6, fac, { seg: 10, slits: 2 });
+        addTube(b, [-1.4, 3.6, 0.2], [2.2, 0.12, 1.8], 0.11, 0.09, 5, '#2c2017', T.PLANK);
+        addTube(b, [1.3, 3.5, -0.4], [-2.0, 0.12, -1.9], 0.11, 0.09, 5, '#3b291c', T.PLANK);
+        box(0, 0, 3.6, 3.6);
+      } else {
+        // Base ataludada + matacán curvo + galería de madera volada (hourding) + cubierta piramidal + brasero!
+        addLathe(b, 0, 0, 0, [
+          [2.08, 2.08, -3.0], [2.05, 2.05, 0.0], [1.68, 1.68, 1.3],
+          [1.56, 1.56, 7.0], [1.84, 1.84, 7.8], [1.88, 1.88, 8.2],
+        ], 10, fac.stoneMid, T.STONE);
+        b.door(0, 0.3, 1.68, 0.95, 1.95);
+        for (let k = 0; k < 2; k++) b.window(0, 3.6 + k * 2.2, 1.58, 0.45, 0.95);
+        b.box(0, 8.2, 0, 3.65, 1.15, 3.65, '#825d38', T.PLANK);
+        for (const sx of [-1.45, 1.45]) for (const sz of [-1.45, 1.45]) b.box(sx, 9.35, sz, 0.20, 1.65, 0.20, '#543822', T.PLANK);
+        addLathe(b, 0, 11.0, 0, [[2.85, 2.85, -0.15], [1.95, 1.95, 0.75], [0.95, 0.95, 1.65], [0.03, 0.03, 2.45]], 4, fac.roofMid, T.ROOF);
+        addLathe(b, 0, 9.35, 0, [[0.35, 0.35, 0], [0.52, 0.52, 0.70]], 8, '#38383c', T.PLAIN);
+        emit.push({ kind: 'fire', x: 0, y: 10.2, z: 0, s: 1.0 });
+        b.flag(0, 13.3, 0, fac); box(0, 0, 3.6, 3.6);
+        if (status === 'abandoned') addTowerVines(b, 0, 0, 1.68, 8.2, 41);
+      }
     } else if (type === 'wall') {
       if (dir === 2) {
         tower(b, 0, 0, 1.85, 6.8, fac, { seg: 8, slits: 2 });
@@ -9812,26 +10117,41 @@
       box(0, 0, 3.8, 2.4);
       b.pop();
     } else if (type === 'war_camp') {
-      const n = 12;
-      for (let k = 0; k < n; k++) {
-        if (k === 3) continue; // entrada abierta hacia +Z
-        const a0 = (k - 0.5) / n * 6.283 + 0.01, a1 = (k + 0.5) / n * 6.283;
-        const p = (t, r, y) => [Math.cos(t) * r, y, Math.sin(t) * r];
-        const c = k % 2 ? fac.banner1 : '#e6dcc4';
-        b.face([p(a0, 2.55, 0), p(a1, 2.55, 0), p(a1, 2.38, 1.55), p(a0, 2.38, 1.55)], c, T.CLOTH);
-        b.face([p(a0, 2.68, 1.48), p(a1, 2.68, 1.48), p(a1, 1.38, 2.55), p(a0, 1.38, 2.55)], mul(rgb(c), 0.94), T.CLOTH);
-        b.face([p(a0, 1.38, 2.55), p(a1, 1.38, 2.55), [0, 3.85, 0]], mul(rgb(c), 1.04), T.CLOTH);
+      if (status === 'ruined') {
+        // Carpa colapsada y rasgada sobre el suelo + palos partidos + hoguera apagada!
+        const n = 10;
+        for (let k = 0; k < n; k++) {
+          const a0 = (k / n) * 6.283, a1 = ((k + 1) / n) * 6.283;
+          const c = k % 2 ? fac.banner1 : '#d6ccb4';
+          b.face([[Math.cos(a0) * 2.4, 0.06, Math.sin(a0) * 2.4], [Math.cos(a1) * 2.4, 0.06, Math.sin(a1) * 2.4], [0.35, 0.85, -0.25]], c, T.CLOTH);
+        }
+        addTube(b, [-1.4, 0.08, 1.2], [1.1, 0.95, -0.4], 0.07, 0.06, 5, '#3b291c', T.PLANK);
+        addTube(b, [1.8, 0.08, 1.4], [-0.8, 0.42, 0.6], 0.06, 0.05, 5, '#2c2017', T.PLANK);
+        for (let k = 0; k < 7; k++) { const a = k / 7 * 6.283; b.blob(3.3 + Math.cos(a) * 0.58, 0.10, 2.0 + Math.sin(a) * 0.58, 0.22, 0.16, 0.22, '#5a5650', T.STONE, k, 0.3, 0); }
+        boxes = [];
+      } else {
+        const n = 12;
+        for (let k = 0; k < n; k++) {
+          if (k === 3) continue; // entrada abierta hacia +Z
+          const a0 = (k - 0.5) / n * 6.283 + 0.01, a1 = (k + 0.5) / n * 6.283;
+          const p = (t, r, y) => [Math.cos(t) * r, y, Math.sin(t) * r];
+          const c = k % 2 ? fac.banner1 : '#e6dcc4';
+          b.face([p(a0, 2.55, 0), p(a1, 2.55, 0), p(a1, 2.38, 1.55), p(a0, 2.38, 1.55)], c, T.CLOTH);
+          b.face([p(a0, 2.68, 1.48), p(a1, 2.68, 1.48), p(a1, 1.38, 2.55), p(a0, 1.38, 2.55)], mul(rgb(c), 0.94), T.CLOTH);
+          b.face([p(a0, 1.38, 2.55), p(a1, 1.38, 2.55), [0, 3.85, 0]], mul(rgb(c), 1.04), T.CLOTH);
+        }
+        addLathe(b, 0, 3.75, 0, [[0.14, 0.14, 0], [0.03, 0.03, 0.45]], 6, fac.trim, T.PLAIN);
+        b.flag(0, 3.85, 0, fac, 1.25, 0.62);
+        // Fogata en círculo de piedras + trípode con caldero de hierro!
+        for (let k = 0; k < 7; k++) { const a = k / 7 * 6.283; b.blob(3.3 + Math.cos(a) * 0.58, 0.10, 2.0 + Math.sin(a) * 0.58, 0.22, 0.16, 0.22, '#7d776d', T.STONE, k, 0.3, 0); }
+        for (const a of [0, 1.05, 2.1]) { b.push(3.3, 0.12, 2.0, a); b.box(0, 0, 0, 0.9, 0.14, 0.14, '#4a3423', T.BARK); b.pop(); }
+        for (let k = 0; k < 3; k++) { const a = k * 2.094; addTube(b, [3.3 + Math.cos(a) * 0.85, 0, 2.0 + Math.sin(a) * 0.85], [3.3, 1.75, 2.0], 0.05, 0.04, 4, '#5a3d26', T.PLANK); }
+        addLathe(b, 3.3, 0.72, 2.0, [[0.28, 0.28, 0], [0.36, 0.36, 0.24], [0.30, 0.30, 0.48]], 7, '#2d2e33', T.PLAIN);
+        emit.push({ kind: 'fire', x: 3.3, y: 0.55, z: 2.0, s: 0.95 });
+        crate(b, -3.1, 1.2); barrel(b, -3.2, 0.2);
+        if (status === 'abandoned') addTowerVines(b, 0, 0, 2.45, 2.2, 67);
+        boxes = [{ x0: -2.4, z0: -2.4, x1: 2.4, z1: 0.2 }];
       }
-      addLathe(b, 0, 3.75, 0, [[0.14, 0.14, 0], [0.03, 0.03, 0.45]], 6, fac.trim, T.PLAIN);
-      b.flag(0, 3.85, 0, fac, 1.25, 0.62);
-      // Fogata en círculo de piedras + trípode con caldero de hierro!
-      for (let k = 0; k < 7; k++) { const a = k / 7 * 6.283; b.blob(3.3 + Math.cos(a) * 0.58, 0.10, 2.0 + Math.sin(a) * 0.58, 0.22, 0.16, 0.22, '#7d776d', T.STONE, k, 0.3, 0); }
-      for (const a of [0, 1.05, 2.1]) { b.push(3.3, 0.12, 2.0, a); b.box(0, 0, 0, 0.9, 0.14, 0.14, '#4a3423', T.BARK); b.pop(); }
-      for (let k = 0; k < 3; k++) { const a = k * 2.094; addTube(b, [3.3 + Math.cos(a) * 0.85, 0, 2.0 + Math.sin(a) * 0.85], [3.3, 1.75, 2.0], 0.05, 0.04, 4, '#5a3d26', T.PLANK); }
-      addLathe(b, 3.3, 0.72, 2.0, [[0.28, 0.28, 0], [0.36, 0.36, 0.24], [0.30, 0.30, 0.48]], 7, '#2d2e33', T.PLAIN);
-      emit.push({ kind: 'fire', x: 3.3, y: 0.55, z: 2.0, s: 0.95 });
-      crate(b, -3.1, 1.2); barrel(b, -3.2, 0.2);
-      boxes = [{ x0: -2.4, z0: -2.4, x1: 2.4, z1: 0.2 }];
     } else if (type === 'bridge') {
       // Malla plana de respaldo si no se pasa deck inclinado
       const stone = mul(rgb(fac.stoneShade), 0.82);
