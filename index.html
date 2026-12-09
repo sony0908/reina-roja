@@ -5223,9 +5223,11 @@
       }
 
       function closeRebelModal() {
+        const wasOpen = !!state.selectedRebelId;
         state.selectedRebelId = null;
         const modal = document.getElementById('rebel-modal');
         if (modal) { modal.classList.add('hidden'); modal.innerHTML = ''; }
+        if (wasOpen && window.PrimeraPersona?.active) window.PrimeraPersona.relockPointer();
       }
 
       function renderRebelModal() {
@@ -5420,9 +5422,11 @@
       }
 
       function closeBuildingModal() {
+        const wasOpen = !!state.selectedBuildingId;
         state.selectedBuildingId = null;
         const modal = document.getElementById('building-modal');
         if (modal) { modal.classList.add('hidden'); modal.innerHTML = ''; }
+        if (wasOpen && window.PrimeraPersona?.active) window.PrimeraPersona.relockPointer();
       }
 
       function renderBuildingModal() {
@@ -10885,13 +10889,14 @@
     });
   }
 
-  function toggleTroopsModal(force) {
+  function toggleTroopsModal(force, skipRelock = false) {
     const next = force !== undefined ? force : !troopsModalOpen;
     if (next === troopsModalOpen) return;
     troopsModalOpen = next;
     if (troopsModalOpen) {
-      if (inv.open) toggleInventory(false);
-      if (fpBuild.open) toggleBuildModal(false);
+      if (inv.open) toggleInventory(false, true);
+      if (fpBuild.open) toggleBuildModal(false, true);
+      if (fpNav.mapOpen) toggleMapModal(false, true);
       document.exitPointerLock?.();
       keys.clear();
       player.blocking = false;
@@ -10899,6 +10904,7 @@
       elTroops.style.display = 'flex';
     } else {
       elTroops.style.display = 'none';
+      if (!skipRelock) relockPointer();
     }
   }
 
@@ -10950,7 +10956,7 @@
   }
 
   function movePlayer(dt) {
-    if (inv.open || troopsModalOpen || fpBuild.open) {
+    if (inv.open || troopsModalOpen || fpBuild.open || fpNav.mapOpen) {
       player.bobAmp = lerp(player.bobAmp, 0, Math.min(1, dt * 10));
       player.runFactor = lerp(player.runFactor, 0, Math.min(1, dt * 8));
       player.strafeTilt = lerp(player.strafeTilt, 0, Math.min(1, dt * 10));
@@ -11079,7 +11085,7 @@
   }
 
   function useRightHand() {
-    if (inv.open || troopsModalOpen || fpBuild.open) return;
+    if (inv.open || troopsModalOpen || fpBuild.open || fpNav.mapOpen) return;
     if (fpBuild.active) { confirmFpBuild(); return; }
     const id = inv.right;
     if (!id) { if (target?.open) interact(); return; }
@@ -11140,12 +11146,14 @@
     if (inv.open) renderInventory();
   }
 
-  function toggleInventory(force) {
+  function toggleInventory(force, skipRelock = false) {
     const next = force !== undefined ? force : !inv.open;
     if (next === inv.open) return;
     inv.open = next;
     if (inv.open) {
-      if (fpBuild.open) toggleBuildModal(false);
+      if (fpBuild.open) toggleBuildModal(false, true);
+      if (troopsModalOpen) toggleTroopsModal(false, true);
+      if (fpNav.mapOpen) toggleMapModal(false, true);
       document.exitPointerLock?.();
       keys.clear();
       player.blocking = false;
@@ -11153,6 +11161,7 @@
       elInv.style.display = 'flex';
     } else {
       elInv.style.display = 'none';
+      if (!skipRelock) relockPointer();
     }
   }
 
@@ -11331,7 +11340,7 @@
   }
 
   function drawBuildGhost(cam, t) {
-    if (!fpBuild.active || !fpBuild.type || fpBuild.open || inv.open || troopsModalOpen) {
+    if (!fpBuild.active || !fpBuild.type || fpBuild.open || inv.open || troopsModalOpen || fpNav.mapOpen) {
       fpBuild.aim = null;
       return;
     }
@@ -11369,7 +11378,7 @@
 
   function updateBuildBar() {
     if (!elBuildBar) return;
-    if (!fpBuild.active || !fpBuild.type || fpBuild.open || inv.open || troopsModalOpen) {
+    if (!fpBuild.active || !fpBuild.type || fpBuild.open || inv.open || troopsModalOpen || fpNav.mapOpen) {
       elBuildBar.style.display = 'none';
       return;
     }
@@ -11437,13 +11446,14 @@
     return true;
   }
 
-  function toggleBuildModal(force) {
+  function toggleBuildModal(force, skipRelock = false) {
     const next = force !== undefined ? force : !fpBuild.open;
     if (next === fpBuild.open) return;
     fpBuild.open = next;
     if (fpBuild.open) {
-      if (inv.open) toggleInventory(false);
-      if (troopsModalOpen) toggleTroopsModal(false);
+      if (inv.open) toggleInventory(false, true);
+      if (troopsModalOpen) toggleTroopsModal(false, true);
+      if (fpNav.mapOpen) toggleMapModal(false, true);
       document.exitPointerLock?.();
       keys.clear();
       player.blocking = false;
@@ -11451,6 +11461,7 @@
       elBuildModal.style.display = 'flex';
     } else {
       elBuildModal.style.display = 'none';
+      if (!skipRelock) relockPointer();
     }
     updateBuildBar();
   }
@@ -11488,6 +11499,360 @@
     body.querySelectorAll('button[data-btype]').forEach(btn => {
       btn.onclick = () => selectFpBuild(btn.dataset.btype);
     });
+  }
+
+  // ===========================================================================
+  // ORIENTACIÓN EN PRIMERA PERSONA: BRÚJULA SUPERIOR + MAPA TÁCTICO [TAB] + BALIZA 3D + AUTO-CAPTURA DE RATÓN
+  // ===========================================================================
+  let wantPointerLock = false;
+  function relockPointer() {
+    if (!api.active || touch || inv.open || troopsModalOpen || fpBuild.open || fpNav.mapOpen) return;
+    if (state.selectedBuildingId || state.selectedRebelId) return;
+    if (document.pointerLockElement === canvas) { wantPointerLock = false; return; }
+    wantPointerLock = true;
+    try {
+      const p = canvas?.requestPointerLock?.();
+      if (p && typeof p.then === 'function') {
+        p.then(() => { wantPointerLock = false; }).catch(() => {});
+      }
+    } catch {}
+  }
+
+  const fpNav = {
+    mapOpen: false,
+    pin: null,      // { gx, gy, label }
+    mapZoom: 90,    // radio en casillas en el mapa táctico (40..220)
+  };
+
+  function headingLabel(yaw) {
+    const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
+    const a = ((yaw % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    return dirs[Math.round(a / (Math.PI / 4)) % 8];
+  }
+
+  function bearingDiff(targetWx, targetWz) {
+    const ang = Math.atan2(targetWx - player.x, -(targetWz - player.z));
+    return ((ang - player.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+  }
+
+  function setWaypoint(gx, gy, label = 'Marcador') {
+    fpNav.pin = { gx: Math.round(gx), gy: Math.round(gy), label };
+    const dist = Math.round(Math.hypot((fpNav.pin.gx + 0.5) * TILE - player.x, (fpNav.pin.gy + 0.5) * TILE - player.z));
+    showToast(`📍 Destino fijado: ${label} (${dist} m) — sigue la brújula y el rayo celeste`);
+    if (fpNav.mapOpen) renderBigMap();
+  }
+
+  function clearWaypoint(silent = false) {
+    fpNav.pin = null;
+    if (!silent) showToast('Marcador de destino eliminado.');
+    if (fpNav.mapOpen) renderBigMap();
+  }
+
+  function toggleMapModal(force, skipRelock = false) {
+    const next = force !== undefined ? force : !fpNav.mapOpen;
+    if (next === fpNav.mapOpen) return;
+    fpNav.mapOpen = next;
+    if (fpNav.mapOpen) {
+      if (inv.open) toggleInventory(false, true);
+      if (troopsModalOpen) toggleTroopsModal(false, true);
+      if (fpBuild.open) toggleBuildModal(false, true);
+      document.exitPointerLock?.();
+      keys.clear();
+      player.blocking = false;
+      elBigMap.style.display = 'flex';
+      renderBigMap();
+    } else {
+      elBigMap.style.display = 'none';
+      if (!skipRelock) relockPointer();
+    }
+  }
+
+  function getNavBeaconMesh() {
+    return mesh('fp:nav-beacon:v1', b => {
+      // Columna de luz vertical (95m) visible desde todo el horizonte + diamante en el suelo!
+      b.box(0, 0.2, 0, 0.85, 95.0, 0.85, '#7ef7ff', T.PLAIN, { all: true });
+      b.box(0, 0.2, 0, 2.6, 0.25, 2.6, '#ffe47a', T.PLAIN, { all: true });
+      b.box(0, 0.2, 0, 0.30, 12.0, 2.1, '#ffffff', T.PLAIN, { all: true });
+      b.box(0, 0.2, 0, 2.1, 12.0, 0.30, '#ffffff', T.PLAIN, { all: true });
+    });
+  }
+
+  function drawNavBeacon(cam, t) {
+    if (!fpNav.pin) return;
+    const wx = (fpNav.pin.gx + 0.5) * TILE, wz = (fpNav.pin.gy + 0.5) * TILE;
+    const dist = Math.hypot(wx - player.x, wz - player.z);
+    if (dist < 10) {
+      const lbl = fpNav.pin.label;
+      fpNav.pin = null;
+      showToast(`🎯 ¡Has llegado a ${lbl}!`);
+      return;
+    }
+    const wy = floorY(fpNav.pin.gx + 0.5, fpNav.pin.gy + 0.5);
+    const P = progs.main;
+    const pulse = 0.08 * Math.sin(t * 5.0);
+    gl.uniform4f(P.u.uGhost, 0.28, 0.94, 1.00, 0.68 + pulse);
+    draw(getNavBeaconMesh(), modelMatrix(wx, wy, wz, t * 0.9));
+    gl.uniform4f(P.u.uGhost, 0, 0, 0, 0);
+  }
+
+  function drawCompass() {
+    if (!elComp || !compCtx) return;
+    const w = elComp.width, h = elComp.height;
+    const c = compCtx;
+    c.clearRect(0, 0, w, h);
+
+    const halfFov = Math.PI * 0.58; // ~104° visibles en la cinta de la brújula
+    const toX = (diff) => w * 0.5 + (diff / halfFov) * (w * 0.46);
+
+    // 1) Marcas cardinales e intercardinales (N, NE, E, SE, S, SO, O, NO) + grados
+    const marks = [
+      { a: 0, lbl: 'N', major: true, col: '#ff7e70' },
+      { a: Math.PI * 0.25, lbl: 'NE' },
+      { a: Math.PI * 0.5, lbl: 'E', major: true },
+      { a: Math.PI * 0.75, lbl: 'SE' },
+      { a: Math.PI, lbl: 'S', major: true },
+      { a: -Math.PI * 0.75, lbl: 'SO' },
+      { a: -Math.PI * 0.5, lbl: 'O', major: true },
+      { a: -Math.PI * 0.25, lbl: 'NO' },
+    ];
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    for (let i = 0; i < 32; i++) {
+      const ang = (i / 32) * Math.PI * 2;
+      const diff = ((ang - player.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      if (Math.abs(diff) > halfFov) continue;
+      const x = toX(diff);
+      const isCard = i % 4 === 0;
+      c.fillStyle = isCard ? 'rgba(240,212,124,0.65)' : 'rgba(255,255,255,0.22)';
+      c.fillRect(Math.round(x), isCard ? 2 : 5, 1, isCard ? 6 : 4);
+    }
+    for (const m of marks) {
+      const diff = ((m.a - player.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      if (Math.abs(diff) > halfFov) continue;
+      const x = toX(diff);
+      c.font = m.major ? 'bold 12px system-ui, sans-serif' : '600 10px system-ui, sans-serif';
+      c.fillStyle = m.col || (m.major ? '#f7dc7e' : 'rgba(235,228,210,0.72)');
+      c.fillText(m.lbl, x, 19);
+    }
+
+    // 2) Puntos de interés (castillos, reinos rebeldes, ejércitos, caballo y marcador activo!)
+    const pois = [];
+    for (const b of state.buildings) {
+      if (b.type !== 'castle' || !RR.isBuildingActive(b)) continue;
+      const wx = (b.gx + 0.5) * TILE, wz = (b.gy + 0.5) * TILE;
+      const mine = b.owner === 'player';
+      const reb = !mine ? state.rebels.find(r => r.id === b.owner) : null;
+      pois.push({
+        wx, wz,
+        icon: mine ? '👑' : '🏴',
+        label: mine ? (b.cityName || 'Capital Real') : (reb?.name || 'Reino Rival'),
+        col: mine ? '#f7dc7e' : '#ff7b70',
+        pri: mine ? 2 : 1,
+      });
+    }
+    if (fpHorse.spawned && !fpHorse.mounted) {
+      pois.push({ wx: fpHorse.x, wz: fpHorse.z, icon: '🐎', label: fpHorse.tied ? 'Caballo (amarrado)' : 'Tu Caballo', col: '#ffd38a', pri: 2 });
+    }
+    for (const a of state.armies) {
+      if (a.owner !== 'player' || !armyVisible(a)) continue;
+      pois.push({ wx: a.gx * TILE, wz: a.gy * TILE, icon: '⚔️', label: a.name, col: '#8ee6ff', pri: 1 });
+    }
+
+    let focusedPoi = null, focusedAbs = 0.20;
+    for (const p of pois) {
+      const diff = bearingDiff(p.wx, p.wz);
+      const dist = Math.round(Math.hypot(p.wx - player.x, p.wz - player.z));
+      if (Math.abs(diff) < focusedAbs) { focusedAbs = Math.abs(diff); focusedPoi = { ...p, dist }; }
+      if (Math.abs(diff) > halfFov) continue;
+      const x = toX(diff);
+      c.font = '12px system-ui, sans-serif';
+      c.fillText(p.icon, x, 20);
+    }
+
+    // 3) Marcador personalizado (siempre visible, fijado a los bordes si queda atrás!)
+    if (fpNav.pin) {
+      const wx = (fpNav.pin.gx + 0.5) * TILE, wz = (fpNav.pin.gy + 0.5) * TILE;
+      const diff = bearingDiff(wx, wz);
+      const clamped = clamp(diff, -halfFov, halfFov);
+      const x = toX(clamped);
+      const behind = Math.abs(diff) > halfFov;
+      c.fillStyle = '#5ff2ff';
+      c.beginPath();
+      if (behind) {
+        const dir = Math.sign(diff);
+        c.moveTo(x + dir * 7, 17); c.lineTo(x - dir * 3, 11); c.lineTo(x - dir * 3, 23);
+      } else {
+        c.moveTo(x, 8); c.lineTo(x + 6, 17); c.lineTo(x, 26); c.lineTo(x - 6, 17);
+      }
+      c.closePath();
+      c.fill();
+      c.strokeStyle = '#07222b'; c.lineWidth = 1.5; c.stroke();
+    }
+
+    // Puntero central fijo
+    c.fillStyle = '#fff';
+    c.beginPath(); c.moveTo(w * 0.5, 0); c.lineTo(w * 0.5 - 4, 6); c.lineTo(w * 0.5 + 4, 6); c.closePath(); c.fill();
+
+    // Texto de orientación debajo de la brújula
+    if (elNavRead) {
+      const bObj = RR.BIOMES[sampleTerrain(player.x / TILE, player.z / TILE).biome] || RR.BIOMES[0];
+      if (fpNav.pin) {
+        const wx = (fpNav.pin.gx + 0.5) * TILE, wz = (fpNav.pin.gy + 0.5) * TILE;
+        const dist = Math.round(Math.hypot(wx - player.x, wz - player.z));
+        const ang = Math.atan2(wx - player.x, -(wz - player.z));
+        elNavRead.innerHTML = `<span style="color:#6bf4ff;font-weight:700">📍 ${fpNav.pin.label}</span> · <strong>${dist} m</strong> (${headingLabel(ang)})`;
+      } else if (focusedPoi) {
+        elNavRead.innerHTML = `${focusedPoi.icon} <strong>${focusedPoi.label}</strong> · ${focusedPoi.dist} m`;
+      } else {
+        elNavRead.textContent = `🧭 ${headingLabel(player.yaw)} · ${bObj.icon} ${bObj.name}`;
+      }
+    }
+  }
+
+  function renderBigMap() {
+    if (!elBigMap || !bigMapCtx) return;
+    const cv = elBigMapCanvas;
+    const W = cv.width, H = cv.height;
+    const ctx = bigMapCtx;
+    const R = fpNav.mapZoom;
+    const pgx = player.x / TILE, pgy = player.z / TILE;
+    const step = Math.max(1, Math.round(R / 58)); // muestreo rápido y nítido
+    const pxPerTile = Math.min(W, H) / (R * 2);
+    const toSx = (gx) => W * 0.5 + (gx - pgx) * pxPerTile;
+    const toSy = (gy) => H * 0.5 + (gy - pgy) * pxPerTile;
+
+    ctx.fillStyle = '#1d2d37';
+    ctx.fillRect(0, 0, W, H);
+
+    // 1) Terreno muestreado
+    const gxMin = Math.floor(pgx - (W * 0.5) / pxPerTile);
+    const gxMax = Math.ceil(pgx + (W * 0.5) / pxPerTile);
+    const gyMin = Math.floor(pgy - (H * 0.5) / pxPerTile);
+    const gyMax = Math.ceil(pgy + (H * 0.5) / pxPerTile);
+    const cellW = step * pxPerTile + 1;
+    for (let gy = gyMin; gy <= gyMax; gy += step) {
+      for (let gx = gxMin; gx <= gxMax; gx += step) {
+        const s = sampleTerrain(gx + 0.5, gy + 0.5);
+        const v = s.isWater
+          ? rampAt(RAMPS.ocean, 0.45)
+          : rampAt(RR.groundRamp(s.biome, 0, s.h, s.h, s.shoreDist, s.meadowNoise, s.moisture, gx, gy, 0), clamp(0.35 + s.h * 0.035, 0, 1));
+        ctx.fillStyle = `rgb(${v[0] | 0},${v[1] | 0},${v[2] | 0})`;
+        ctx.fillRect(toSx(gx), toSy(gy), cellW, cellW);
+      }
+    }
+
+    // 2) Caminos
+    ctx.fillStyle = '#e6d6a8';
+    const rSz = Math.max(2, pxPerTile * 0.95);
+    for (const r of state.roads.values()) {
+      const sx = toSx(r.gx), sy = toSy(r.gy);
+      if (sx < -4 || sx > W + 4 || sy < -4 || sy > H + 4) continue;
+      ctx.fillRect(sx - rSz * 0.5, sy - rSz * 0.5, rSz, rSz);
+    }
+
+    // 3) Edificios y etiquetas de Castillos/Reinos
+    ctx.font = 'bold 11px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    for (const b of state.buildings) {
+      if (b.type === 'bridge') continue;
+      const sx = toSx(b.gx + 0.5), sy = toSy(b.gy + 0.5);
+      if (sx < -40 || sx > W + 40 || sy < -20 || sy > H + 20) continue;
+      const fac = FACTIONS[b.facId] || FACTIONS.royal;
+      if (b.type === 'castle') {
+        ctx.fillStyle = b.owner === 'player' ? '#f7dc7e' : '#ff6f61';
+        ctx.strokeStyle = '#111920'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(sx, sy, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        const reb = b.owner !== 'player' ? state.rebels.find(r => r.id === b.owner) : null;
+        const lbl = b.owner === 'player' ? `👑 ${b.cityName || 'Capital'}` : `🏴 ${reb?.name || 'Rival'}`;
+        const tw = ctx.measureText(lbl).width + 10;
+        ctx.fillStyle = 'rgba(14,20,26,0.84)';
+        ctx.fillRect(sx - tw * 0.5, sy - 22, tw, 14);
+        ctx.fillStyle = b.owner === 'player' ? '#ffe89c' : '#ffb2aa';
+        ctx.fillText(lbl, sx, sy - 11);
+      } else {
+        ctx.fillStyle = fac.banner1;
+        ctx.fillRect(sx - 1.5, sy - 1.5, 3, 3);
+      }
+    }
+
+    // 4) Ejércitos y Caballo
+    for (const a of state.armies) {
+      if (!armyVisible(a)) continue;
+      const sx = toSx(a.gx), sy = toSy(a.gy);
+      ctx.fillStyle = a.owner === 'player' ? '#6de8ff' : '#ff4d42';
+      ctx.beginPath(); ctx.arc(sx, sy, 4, 0, Math.PI * 2); ctx.fill();
+    }
+    if (fpHorse.spawned && !fpHorse.mounted) {
+      const sx = toSx(fpHorse.x / TILE), sy = toSy(fpHorse.z / TILE);
+      ctx.fillStyle = '#ffbe6b';
+      ctx.beginPath(); ctx.arc(sx, sy, 4.5, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // 5) Ruta hacia el marcador activo
+    if (fpNav.pin) {
+      const px = toSx(fpNav.pin.gx + 0.5), py = toSy(fpNav.pin.gy + 0.5);
+      ctx.save();
+      ctx.strokeStyle = '#5ff2ff'; ctx.lineWidth = 2; ctx.setLineDash([6, 5]);
+      ctx.beginPath(); ctx.moveTo(W * 0.5, H * 0.5); ctx.lineTo(px, py); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#5ff2ff'; ctx.strokeStyle = '#08232c'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(px, py - 9); ctx.lineTo(px + 7, py); ctx.lineTo(px, py + 9); ctx.lineTo(px - 7, py); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+
+    // 6) Jugador en el centro + cono de visión
+    ctx.save();
+    ctx.translate(W * 0.5, H * 0.5);
+    ctx.rotate(player.yaw);
+    ctx.fillStyle = 'rgba(255,255,255,0.16)';
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 38, -Math.PI * 0.5 - 0.5, -Math.PI * 0.5 + 0.5); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(6, 7); ctx.lineTo(0, 3); ctx.lineTo(-6, 7); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+
+    // 7) Rosa de los vientos en esquina
+    ctx.fillStyle = 'rgba(14,20,26,0.78)';
+    ctx.fillRect(8, 8, 48, 22);
+    ctx.fillStyle = '#ff7e70'; ctx.font = 'bold 12px system-ui, sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText('▲ N', 16, 23);
+
+    // 8) Lista de destinos rápidos
+    const qBox = elBigMap.querySelector('#fp-bm-quick');
+    const infoEl = elBigMap.querySelector('#fp-bm-info');
+    if (infoEl) {
+      const bObj = RR.BIOMES[sampleTerrain(pgx, pgy).biome] || RR.BIOMES[0];
+      infoEl.textContent = `Tu posición: (${Math.round(pgx)}, ${Math.round(pgy)}) · ${bObj.icon} ${bObj.name}${fpNav.pin ? ` · 📍 ${fpNav.pin.label} (${fpNav.pin.gx}, ${fpNav.pin.gy})` : ''}`;
+    }
+    if (qBox) {
+      const dests = [];
+      for (const b of state.buildings) {
+        if (b.type !== 'castle' || !RR.isBuildingActive(b)) continue;
+        const mine = b.owner === 'player';
+        const reb = !mine ? state.rebels.find(r => r.id === b.owner) : null;
+        const dist = Math.round(Math.hypot((b.gx + 0.5) * TILE - player.x, (b.gy + 0.5) * TILE - player.z));
+        dests.push({
+          gx: b.gx, gy: b.gy,
+          label: mine ? (b.cityName || 'Capital Real') : (reb?.name || 'Reino Rival'),
+          btn: `${mine ? '👑' : '🏴'} ${mine ? (b.cityName || 'Capital') : (reb?.name || 'Rival')} (${dist}m)`,
+          cls: mine ? 'on' : '',
+        });
+      }
+      if (fpHorse.spawned && !fpHorse.mounted) {
+        const dist = Math.round(Math.hypot(fpHorse.x - player.x, fpHorse.z - player.z));
+        dests.push({ gx: Math.floor(fpHorse.x / TILE), gy: Math.floor(fpHorse.z / TILE), label: 'Tu Caballo', btn: `🐎 Caballo (${dist}m)`, cls: 'craft' });
+      }
+      qBox.innerHTML = dests.map((d, idx) => `<button class="inv-btn ${d.cls}" data-qdest="${idx}">${d.btn}</button>`).join('')
+        + (fpNav.pin ? `<button class="inv-btn" id="fp-bm-clear">✕ Quitar marcador</button>` : '');
+      qBox.querySelectorAll('[data-qdest]').forEach(btn => {
+        btn.onclick = () => {
+          const d = dests[Number(btn.dataset.qdest)];
+          setWaypoint(d.gx, d.gy, d.label);
+          toggleMapModal(false);
+        };
+      });
+      const clrBtn = qBox.querySelector('#fp-bm-clear');
+      if (clrBtn) clrBtn.onclick = () => clearWaypoint();
+    }
   }
 
   // ===========================================================================
@@ -11720,7 +12085,7 @@
   // ===========================================================================
   // INTERFAZ (HUD + HOTBAR 1-6 + INVENTARIO PIXEL-ART CON TECLA E!)
   // ===========================================================================
-  let root, elRes, elNews, elPrompt, elHelp, elMap, elTime, elPx, elInvBtn, elTroopsBtn, elHorseBtn, elBuildBtn, elHotbar, elInv, elTroops, elBuildModal, elBuildBar, elToast, elLoading, elStick, mapCtx;
+  let root, elRes, elNews, elPrompt, elHelp, elMap, elCoords, elComp, elNavRead, elTime, elPx, elInvBtn, elTroopsBtn, elHorseBtn, elBuildBtn, elMapBtn, elHotbar, elInv, elTroops, elBuildModal, elBuildBar, elBigMap, elBigMapCanvas, elToast, elLoading, elStick, mapCtx, compCtx, bigMapCtx;
   let target = null, mapTimer = 0, scanTimer = 0, frameNo = 0;
 
   const CSS = `
@@ -11728,15 +12093,20 @@
     #fp-root canvas#fp-view{position:absolute;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
     .fp-box{position:absolute;background:rgba(18,26,32,.84);border:1px solid #d8b562;border-radius:8px;padding:6px 10px;font-size:13px;pointer-events:none}
     #fp-res{left:10px;top:10px;font-weight:600}
-    #fp-news{left:10px;top:52px;max-width:min(430px,60vw);font-size:12px;opacity:.9}
+    #fp-news{left:10px;top:52px;max-width:min(360px,34vw);font-size:12px;opacity:.9}
+    #fp-compass-wrap{position:absolute;left:50%;top:48px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:3px;pointer-events:none;z-index:32}
+    #fp-compass{width:min(340px,38vw);height:30px;background:rgba(15,22,28,.86);border:1px solid #d8b562;border-radius:9px;box-shadow:0 4px 12px rgba(0,0,0,.4)}
+    #fp-nav-read{background:rgba(15,22,28,.80);border:1px solid rgba(216,181,98,.48);border-radius:7px;padding:2px 9px;font-size:11.5px;color:#efe6ce;white-space:nowrap}
     #fp-prompt{left:50%;top:60%;transform:translateX(-50%);white-space:nowrap;display:none}
     #fp-build-bar{left:50%;bottom:112px;transform:translateX(-50%);text-align:center;max-width:94vw;display:none;background:rgba(16,24,30,.92);border:2px solid #f0d47c;padding:7px 14px;z-index:33}
     #fp-toast{left:50%;top:22%;transform:translateX(-50%);white-space:nowrap;display:none;background:rgba(24,36,42,.94);border:2px solid #f0d47c;font-weight:600;z-index:36}
     #fp-help{left:50%;bottom:8px;transform:translateX(-50%);font-size:11px;text-align:center;width:max-content;max-width:96vw;opacity:.9}
     #fp-cross{position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 3px #000;pointer-events:none}
-    #fp-map{position:absolute;right:10px;top:56px;width:150px;height:150px;border:2px solid #d8b562;border-radius:50%;pointer-events:none;background:#283a46}
-    #fp-btns{position:absolute;right:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
-    #fp-btns button,.fp-act{background:rgba(18,26,32,.88);color:#f4eedf;border:1px solid #d8b562;border-radius:8px;padding:7px 11px;font:600 13px system-ui,sans-serif;cursor:pointer}
+    #fp-map{position:absolute;right:10px;top:56px;width:150px;height:150px;border:2px solid #d8b562;border-radius:50%;pointer-events:auto;cursor:pointer;background:#283a46;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+    #fp-map:hover{border-color:#ffe48f}
+    #fp-coords{position:absolute;right:10px;top:212px;width:150px;text-align:center;font-size:11px;padding:3px 6px;color:#e6dcc2}
+    #fp-btns{position:absolute;right:10px;top:10px;display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+    #fp-btns button,.fp-act{background:rgba(18,26,32,.88);color:#f4eedf;border:1px solid #d8b562;border-radius:8px;padding:7px 10px;font:600 12.5px system-ui,sans-serif;cursor:pointer}
     #fp-btns button:hover{background:rgba(46,62,72,.95)}
     #fp-btns button.active-bld{background:#8c6322;border-color:#ffe48f;color:#fff7dc}
     .fp-act{position:absolute;right:18px;width:64px;height:64px;border-radius:50%;display:none}
@@ -11755,12 +12125,15 @@
     .fp-slot .sh{position:absolute;right:4px;top:2px;font-size:9px;font-weight:800;padding:0 3px;border-radius:3px}
     .fp-slot .sh.r{background:#d8a33a;color:#1b1307}
     .fp-slot .sh.l{background:#4a93d4;color:#0a1622}
-    #fp-inv,#fp-troops,#fp-build{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(10,15,20,.72);z-index:35;backdrop-filter:blur(2px)}
+    #fp-inv,#fp-troops,#fp-build,#fp-bigmap{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(10,15,20,.72);z-index:35;backdrop-filter:blur(2px)}
     .inv-panel{width:min(760px,94vw);max-height:86vh;overflow-y:auto;background:rgba(20,28,34,.96);border:2px solid #d8b562;border-radius:12px;padding:16px 18px;box-shadow:0 18px 48px rgba(0,0,0,.65)}
     .inv-top{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid rgba(216,181,98,.35);padding-bottom:10px;margin-bottom:12px}
     .inv-top h3{margin:0;font-size:18px;color:#f7dc7e}
-    #fp-inv-res,#fp-tr-sum,#fp-bld-res{font-size:13px;color:#dfd4b8;font-weight:600}
-    #fp-inv-close,#fp-tr-close,#fp-bld-close{background:#7d2622;color:#fff;border:1px solid #d8b562;border-radius:7px;padding:5px 11px;font-weight:700;cursor:pointer}
+    #fp-inv-res,#fp-tr-sum,#fp-bld-res,#fp-bm-info{font-size:13px;color:#dfd4b8;font-weight:600}
+    #fp-inv-close,#fp-tr-close,#fp-bld-close,#fp-bm-close{background:#7d2622;color:#fff;border:1px solid #d8b562;border-radius:7px;padding:5px 11px;font-weight:700;cursor:pointer}
+    #fp-bm-cv{width:100%;height:auto;max-height:54vh;display:block;border:2px solid #d8b562;border-radius:9px;cursor:crosshair;background:#1d2d37}
+    .bm-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:10px}
+    #fp-bm-quick{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
     .bld-grp{margin-bottom:13px}
     .bld-grp h4{margin:0 0 8px;font-size:13px;color:#f7dc7e;text-transform:uppercase;letter-spacing:.4px}
     .bld-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
@@ -11805,14 +12178,29 @@
     root = document.createElement('div'); root.id = 'fp-root';
     root.innerHTML = `<canvas id="fp-view"></canvas><div id="fp-cross"></div>
       <div class="fp-box" id="fp-res"></div><div class="fp-box" id="fp-news"></div>
+      <div id="fp-compass-wrap"><canvas id="fp-compass" width="360" height="30"></canvas><div id="fp-nav-read">🧭 N</div></div>
       <div class="fp-box" id="fp-prompt"></div>
       <div class="fp-box" id="fp-build-bar"></div>
       <div class="fp-box" id="fp-toast"></div>
       <div id="fp-hotbar"></div>
-      <div class="fp-box" id="fp-help">WASD: mover · Shift: correr · B: construir · R: rotar obra · M: caballo · T: amarrar · G: tropas · E: inventario · F: interactuar · 1-6: equipo · N: hora · V: mapa</div>
+      <div class="fp-box" id="fp-help">WASD: mover · Shift: correr · Tab: mapa y marcador · B: construir · R: rotar · M: caballo · G: tropas · E: inventario · F: interactuar · 1-6: equipo · V: vista 2D</div>
       <div class="fp-box" id="fp-loading">Construyendo el mundo…</div>
-      <canvas id="fp-map" width="150" height="150"></canvas>
-      <div id="fp-btns"><button id="fp-build-btn">🔨 [B]</button><button id="fp-horse-btn">🐎 [M]</button><button id="fp-troops-btn">🎺 [G]</button><button id="fp-inv-btn">🎒 [E]</button><button id="fp-px"></button><button id="fp-time"></button><button id="fp-exit">🗺️ Mapa</button></div>
+      <canvas id="fp-map" width="150" height="150" title="Clic o [Tab] para abrir el Mapa de Orientación y poner marcadores"></canvas>
+      <div class="fp-box" id="fp-coords">0, 0</div>
+      <div id="fp-btns"><button id="fp-map-btn">🧭 [Tab]</button><button id="fp-build-btn">🔨 [B]</button><button id="fp-horse-btn">🐎 [M]</button><button id="fp-troops-btn">🎺 [G]</button><button id="fp-inv-btn">🎒 [E]</button><button id="fp-px"></button><button id="fp-time"></button><button id="fp-exit">🗺️ 2D</button></div>
+      <div id="fp-bigmap"><div class="inv-panel">
+        <div class="inv-top"><h3>🧭 Mapa de Orientación</h3><span id="fp-bm-info"></span><button id="fp-bm-close">✕ Cerrar [Tab]</button></div>
+        <canvas id="fp-bm-cv" width="680" height="400"></canvas>
+        <div class="bm-foot">
+          <span style="font-size:12px;color:#c7d0d6">Haz clic en cualquier punto del mapa para fijar un <strong>📍 Marcador</strong> (verás un rayo celeste en el cielo y su dirección en la brújula).</span>
+          <div style="display:flex;gap:6px">
+            <button class="inv-btn" id="fp-bm-zin">🔍 + Acercar</button>
+            <button class="inv-btn" id="fp-bm-zout">🔍 − Alejar</button>
+            <button class="inv-btn craft" id="fp-bm-go">🚶 Ir ahora [Tab]</button>
+          </div>
+        </div>
+        <div id="fp-bm-quick"></div>
+      </div></div>
       <div id="fp-build"><div class="inv-panel">
         <div class="inv-top"><h3>🔨 Construir en Primera Persona</h3><span id="fp-bld-res"></span><div style="display:flex;gap:6px"><button class="inv-btn" id="fp-bld-cancel" style="display:none">Salir modo obra</button><button id="fp-bld-close">✕ Cerrar [B]</button></div></div>
         <div id="fp-bld-body"></div>
@@ -11846,18 +12234,54 @@
     document.body.appendChild(root);
     canvas = root.querySelector('#fp-view');
     elRes = root.querySelector('#fp-res'); elNews = root.querySelector('#fp-news'); elPrompt = root.querySelector('#fp-prompt');
-    elHelp = root.querySelector('#fp-help'); elMap = root.querySelector('#fp-map'); elTime = root.querySelector('#fp-time');
+    elHelp = root.querySelector('#fp-help'); elMap = root.querySelector('#fp-map'); elCoords = root.querySelector('#fp-coords');
+    elComp = root.querySelector('#fp-compass'); elNavRead = root.querySelector('#fp-nav-read');
+    elTime = root.querySelector('#fp-time');
     elPx = root.querySelector('#fp-px'); elInvBtn = root.querySelector('#fp-inv-btn');
-    elTroopsBtn = root.querySelector('#fp-troops-btn'); elHorseBtn = root.querySelector('#fp-horse-btn'); elBuildBtn = root.querySelector('#fp-build-btn');
-    elHotbar = root.querySelector('#fp-hotbar'); elInv = root.querySelector('#fp-inv'); elTroops = root.querySelector('#fp-troops'); elBuildModal = root.querySelector('#fp-build'); elBuildBar = root.querySelector('#fp-build-bar'); elToast = root.querySelector('#fp-toast');
+    elTroopsBtn = root.querySelector('#fp-troops-btn'); elHorseBtn = root.querySelector('#fp-horse-btn'); elBuildBtn = root.querySelector('#fp-build-btn'); elMapBtn = root.querySelector('#fp-map-btn');
+    elHotbar = root.querySelector('#fp-hotbar'); elInv = root.querySelector('#fp-inv'); elTroops = root.querySelector('#fp-troops'); elBuildModal = root.querySelector('#fp-build'); elBuildBar = root.querySelector('#fp-build-bar'); elBigMap = root.querySelector('#fp-bigmap'); elBigMapCanvas = root.querySelector('#fp-bm-cv'); elToast = root.querySelector('#fp-toast');
     elLoading = root.querySelector('#fp-loading'); elStick = root.querySelector('#fp-stick');
     mapCtx = elMap.getContext('2d');
+    compCtx = elComp.getContext('2d');
+    bigMapCtx = elBigMapCanvas.getContext('2d');
     elPx.textContent = PX_MODES[pxModeIdx].label;
     elPx.onclick = cyclePxMode;
     elInvBtn.onclick = () => toggleInventory();
     elTroopsBtn.onclick = () => toggleTroopsModal();
     elHorseBtn.onclick = () => toggleMountHorse();
     elBuildBtn.onclick = () => toggleBuildModal();
+    elMapBtn.onclick = () => toggleMapModal();
+    elMap.onclick = () => toggleMapModal(true);
+    elBigMap.querySelector('#fp-bm-close').onclick = () => toggleMapModal(false);
+    elBigMap.querySelector('#fp-bm-go').onclick = () => toggleMapModal(false);
+    elBigMap.addEventListener('click', (e) => { if (e.target === elBigMap) toggleMapModal(false); });
+    elBigMap.querySelector('#fp-bm-zin').onclick = () => { fpNav.mapZoom = clamp(Math.round(fpNav.mapZoom * 0.72), 35, 240); renderBigMap(); };
+    elBigMap.querySelector('#fp-bm-zout').onclick = () => { fpNav.mapZoom = clamp(Math.round(fpNav.mapZoom * 1.38), 35, 240); renderBigMap(); };
+    elBigMapCanvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      fpNav.mapZoom = clamp(Math.round(fpNav.mapZoom * (e.deltaY > 0 ? 1.22 : 0.82)), 35, 240);
+      renderBigMap();
+    }, { passive: false });
+    elBigMapCanvas.addEventListener('click', (e) => {
+      const rect = elBigMapCanvas.getBoundingClientRect();
+      const sx = (e.clientX - rect.left) * (elBigMapCanvas.width / rect.width);
+      const sy = (e.clientY - rect.top) * (elBigMapCanvas.height / rect.height);
+      const R = fpNav.mapZoom;
+      const pxPerTile = Math.min(elBigMapCanvas.width, elBigMapCanvas.height) / (R * 2);
+      const gx = player.x / TILE + (sx - elBigMapCanvas.width * 0.5) / pxPerTile;
+      const gy = player.z / TILE + (sy - elBigMapCanvas.height * 0.5) / pxPerTile;
+      // Si haces clic cerca de un castillo, ajusta automáticamente su nombre!
+      let label = `Punto (${Math.round(gx)}, ${Math.round(gy)})`, tx = gx, ty = gy;
+      for (const b of state.buildings) {
+        if (b.type !== 'castle' || !RR.isBuildingActive(b)) continue;
+        if (Math.hypot(b.gx - gx, b.gy - gy) < Math.max(4, R * 0.06)) {
+          const reb = b.owner !== 'player' ? state.rebels.find(r => r.id === b.owner) : null;
+          label = b.owner === 'player' ? (b.cityName || 'Capital Real') : (reb?.name || 'Reino Rival');
+          tx = b.gx; ty = b.gy; break;
+        }
+      }
+      setWaypoint(tx, ty, label);
+    });
     elBuildModal.querySelector('#fp-bld-close').onclick = () => toggleBuildModal(false);
     elBuildModal.querySelector('#fp-bld-cancel').onclick = () => { cancelFpBuild(); toggleBuildModal(false); };
     elBuildModal.addEventListener('click', (e) => { if (e.target === elBuildModal) toggleBuildModal(false); });
@@ -11890,7 +12314,7 @@
     const fingers = new Map();
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('pointerdown', (e) => {
-      if (inv.open || troopsModalOpen || fpBuild.open) return;
+      if (inv.open || troopsModalOpen || fpBuild.open || fpNav.mapOpen) return;
       if (e.pointerType === 'mouse') {
         if (e.button === 2) {
           if (fpBuild.active) { cancelFpBuild(); return; }
@@ -11925,7 +12349,7 @@
     canvas.addEventListener('pointercancel', up);
     window.addEventListener('mouseup', (e) => { if (e.button === 2) player.blocking = false; });
     canvas.addEventListener('wheel', (e) => {
-      if (!api.active || inv.open || troopsModalOpen || fpBuild.open) return;
+      if (!api.active || inv.open || troopsModalOpen || fpBuild.open || fpNav.mapOpen) return;
       const dir = Math.sign(e.deltaY);
       if (!dir) return;
       if (fpBuild.active) { rotateFpBuild(); return; }
@@ -11933,25 +12357,28 @@
       const next = HOTBAR_IDS[(idx + dir + HOTBAR_IDS.length) % HOTBAR_IDS.length];
       equipItem(next);
     }, { passive: true });
-    document.addEventListener('mousemove', (e) => { if (api.active && !inv.open && !troopsModalOpen && !fpBuild.open && document.pointerLockElement === canvas) look(e.movementX, e.movementY); });
+    document.addEventListener('mousemove', (e) => { if (api.active && !inv.open && !troopsModalOpen && !fpBuild.open && !fpNav.mapOpen && document.pointerLockElement === canvas) look(e.movementX, e.movementY); });
 
     window.addEventListener('keydown', (e) => {
       if (!api.active) return;
       const k = e.key.toLowerCase();
-      if (k === 'v' && !e.repeat && !e.defaultPrevented && !inv.open && !troopsModalOpen && !fpBuild.open) return exit();
+      if (k === 'tab' && !e.repeat) { toggleMapModal(); e.preventDefault(); return; }
+      if (k === 'v' && !e.repeat && !e.defaultPrevented && !inv.open && !troopsModalOpen && !fpBuild.open && !fpNav.mapOpen) return exit();
       if (k === 'escape') {
-        if (fpBuild.open) toggleBuildModal(false);
+        if (fpNav.mapOpen) toggleMapModal(false);
+        else if (fpBuild.open) toggleBuildModal(false);
         else if (inv.open) toggleInventory(false);
         else if (troopsModalOpen) toggleTroopsModal(false);
         else if (fpBuild.active) cancelFpBuild();
-        else if (state.selectedBuildingId || state.selectedRebelId) RR.closeModals();
+        else if (state.selectedBuildingId || state.selectedRebelId) { RR.closeModals(); relockPointer(); }
         else if (document.pointerLockElement !== canvas) exit();
         return;
       }
       if (k === 'b' && !e.repeat) { toggleBuildModal(); e.preventDefault(); return; }
-      if (k === 'e' && !e.repeat) { if (troopsModalOpen) toggleTroopsModal(false); if (fpBuild.open) toggleBuildModal(false); toggleInventory(); e.preventDefault(); return; }
-      if (k === 'g' && !e.repeat) { if (fpBuild.open) toggleBuildModal(false); toggleTroopsModal(); e.preventDefault(); return; }
-      if (inv.open || troopsModalOpen || fpBuild.open) return;
+      if (k === 'e' && !e.repeat) { toggleInventory(); e.preventDefault(); return; }
+      if (k === 'g' && !e.repeat) { toggleTroopsModal(); e.preventDefault(); return; }
+      if (inv.open || troopsModalOpen || fpBuild.open || fpNav.mapOpen) return;
+      if (wantPointerLock && document.pointerLockElement !== canvas) relockPointer();
       if (k === 'r' && !e.repeat && fpBuild.active) { rotateFpBuild(); e.preventDefault(); return; }
       if (k === 'enter' && !e.repeat && fpBuild.active) { confirmFpBuild(); e.preventDefault(); return; }
       if (k === 'm' && !e.repeat) toggleMountHorse();
@@ -12044,7 +12471,7 @@
       };
     });
     target = best ? best() : null;
-    elPrompt.style.display = (target && !inv.open && !troopsModalOpen && !fpBuild.open && !fpBuild.active) ? 'block' : 'none';
+    elPrompt.style.display = (target && !inv.open && !troopsModalOpen && !fpBuild.open && !fpBuild.active && !fpNav.mapOpen) ? 'block' : 'none';
     if (target) elPrompt.textContent = target.open ? `${touch ? '✋' : '[F]'} ${target.text}` : target.text;
   }
 
@@ -12073,10 +12500,43 @@
     for (const b of state.buildings) if (b.type !== 'bridge') dot(b.gx + 0.5, b.gy + 0.5, (FACTIONS[b.facId] || FACTIONS.royal).banner1, b.type === 'castle' ? 11 : 4);
     for (const a of state.armies) if (armyVisible(a)) dot(a.gx, a.gy, a.owner === 'player' ? (followingArmies.has(a.id) ? '#6de8ff' : '#f7dc7e') : '#e04f43', followingArmies.has(a.id) ? 7 : 6);
     if (fpHorse.spawned && !fpHorse.mounted) dot(fpHorse.x / TILE, fpHorse.z / TILE, fpHorse.tied ? '#ffad5c' : '#ffffff', 6);
+    // Marcador de destino en el minimapa (o flecha direccional en el borde si está lejos!)
+    if (fpNav.pin) {
+      const dxT = (fpNav.pin.gx + 0.5 - pgx) * px, dyT = (fpNav.pin.gy + 0.5 - pgy) * px;
+      const distPx = Math.hypot(dxT, dyT);
+      if (distPx <= 64) {
+        const mx = 75 + dxT, my = 75 + dyT;
+        c.fillStyle = '#5ff2ff'; c.strokeStyle = '#07222b'; c.lineWidth = 1.5;
+        c.beginPath(); c.moveTo(mx, my - 6); c.lineTo(mx + 5, my); c.lineTo(mx, my + 6); c.lineTo(mx - 5, my); c.closePath(); c.fill(); c.stroke();
+      } else {
+        const ang = Math.atan2(dyT, dxT);
+        c.save();
+        c.translate(75 + Math.cos(ang) * 63, 75 + Math.sin(ang) * 63);
+        c.rotate(ang);
+        c.fillStyle = '#5ff2ff'; c.strokeStyle = '#07222b'; c.lineWidth = 1.5;
+        c.beginPath(); c.moveTo(7, 0); c.lineTo(-4, -5); c.lineTo(-2, 0); c.lineTo(-4, 5); c.closePath(); c.fill(); c.stroke();
+        c.restore();
+      }
+    }
+    // Puntos cardinales N / E / S / O en el borde del minimapa
+    c.font = 'bold 10px system-ui, sans-serif';
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    const drawCard = (txt, x, y, col) => {
+      c.fillStyle = 'rgba(12,18,24,0.75)'; c.fillRect(x - 7, y - 6, 14, 12);
+      c.fillStyle = col; c.fillText(txt, x, y + 0.5);
+    };
+    drawCard('N', 75, 11, '#ff7e70');
+    drawCard('S', 75, 139, '#e8dfc5');
+    drawCard('E', 139, 75, '#e8dfc5');
+    drawCard('O', 11, 75, '#e8dfc5');
     c.translate(75, 75); c.rotate(player.yaw);
     c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 1.5;
     c.beginPath(); c.moveTo(0, -9); c.lineTo(6, 7); c.lineTo(0, 3); c.lineTo(-6, 7); c.closePath(); c.fill(); c.stroke();
     c.restore();
+    if (elCoords) {
+      const bObj = RR.BIOMES[sampleTerrain(pgx, pgy).biome] || RR.BIOMES[0];
+      elCoords.textContent = `${Math.round(pgx)}, ${Math.round(pgy)} · ${bObj.name}`;
+    }
   }
 
   // ===========================================================================
@@ -12213,6 +12673,7 @@
     for (const p of placed) if (visible([p.x, p.y + 5, p.z], 18)) draw(p.model.mesh, modelMatrix(p.x, p.y, p.z, p.yaw));
     drawActors(t);
     drawBuildGhost(cam, t);
+    drawNavBeacon(cam, t);
 
     const W = progs.water;
     gl.useProgram(W.p);
@@ -12258,6 +12719,7 @@
 
     findTarget();
     updateBuildBar();
+    drawCompass();
     mapTimer -= dt;
     if (mapTimer <= 0) {
       mapTimer = 0.25;
@@ -12316,9 +12778,11 @@
   function exit() {
     if (!api.active) return;
     api.active = false;
-    toggleInventory(false);
-    toggleTroopsModal(false);
-    toggleBuildModal(false);
+    wantPointerLock = false;
+    toggleInventory(false, true);
+    toggleTroopsModal(false, true);
+    toggleBuildModal(false, true);
+    toggleMapModal(false, true);
     cancelFpBuild(true);
     player.blocking = false;
     document.exitPointerLock?.();
@@ -12329,8 +12793,9 @@
   }
 
   const api = window.PrimeraPersona = {
-    active: false, enter, exit, frame, player, inv, fpHorse, followingArmies, fpBuild,
-    toggleInventory, toggleTroopsModal, toggleBuildModal, selectFpBuild, cancelFpBuild, rotateFpBuild, confirmFpBuild,
+    active: false, enter, exit, frame, player, inv, fpHorse, followingArmies, fpBuild, fpNav,
+    toggleInventory, toggleTroopsModal, toggleBuildModal, toggleMapModal, setWaypoint, clearWaypoint, relockPointer,
+    selectFpBuild, cancelFpBuild, rotateFpBuild, confirmFpBuild,
     equipItem, mountHorse, dismountHorse, tieHorseHere, whistleHorse, toggleArmyFollow,
   };
   document.getElementById('btn-fp').onclick = (e) => { e.currentTarget.blur(); enter(); };
