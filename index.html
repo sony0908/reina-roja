@@ -837,14 +837,14 @@
       const TILE_H = 12;
       const HALF_W = TILE_W / 2;
       const HALF_H = TILE_H / 2;
-      const ELEV_H = 7.4;
-      const MAX_ELEV = 22.0;
+      const ELEV_H = 5.4;
+      const MAX_ELEV = 54.0;
       const WORLD_SEED = 7391;
 
       const LOD_CONFIGS = [
-        { id: 0, label: 'LOD Macro',   chunkCells: 64, sub: 1, resScale: 0.25, trees: false, micro: false, maxCache: 44 },
-        { id: 1, label: 'LOD Medio',   chunkCells: 32, sub: 2, resScale: 0.50, trees: true,  micro: false, maxCache: 52 },
-        { id: 2, label: 'LOD Ultra',   chunkCells: 16, sub: 4, resScale: 1.00, trees: true,  micro: true,  maxCache: 60 },
+        { id: 0, label: 'LOD Macro',   chunkCells: 64, sub: 1, resScale: 0.25, trees: false, micro: false, maxCache: 140 },
+        { id: 1, label: 'LOD Medio',   chunkCells: 32, sub: 2, resScale: 0.50, trees: true,  micro: false, maxCache: 72 },
+        { id: 2, label: 'LOD Ultra',   chunkCells: 16, sub: 4, resScale: 1.00, trees: true,  micro: true,  maxCache: 64 },
         { id: 3, label: 'LOD Detalle', chunkCells: 8,  sub: 8, resScale: 2.00, trees: true,  micro: true,  maxCache: 80 },
       ];
       // Umbrales de zoom entre niveles con banda de fundido suave logarítmica
@@ -927,18 +927,18 @@
       ];
 
       const BUILDINGS_CATALOG = {
-        castle:     { name: 'Castillo',     wood: 80, gold: 120, waterOnly: false, maxH: 19.5, minDist: 2.00, dirs: 6, axis: { eco: 10, mil: 8,  def: 14, exp: 25 }, slots: 0, prod: {} },
-        house:      { name: 'Casa',         wood: 12, gold: 5,  waterOnly: false, maxH: 18.0, minDist: 1.50, dirs: 8, axis: { eco: 5,  mil: 0,  def: 2,  exp: 4 },  slots: 0, prod: {} },
-        road:       { name: 'Camino',       wood: 1,  gold: 0,  waterOnly: false, maxH: 21.0, minDist: 0.50, dirs: 1, axis: { eco: 1,  mil: 0,  def: 0,  exp: 1 },  slots: 0, prod: {} },
-        farm:       { name: 'Granja',       wood: 20, gold: 0,  waterOnly: false, maxH: 15.0, minDist: 1.35, dirs: 1, axis: { eco: 12, mil: 0,  def: 0,  exp: 6 },  slots: 2, prod: { food: 4.5 } },
-        sawmill:    { name: 'Aserradero',   wood: 15, gold: 10, waterOnly: false, maxH: 17.5, minDist: 1.35, dirs: 1, axis: { eco: 10, mil: 0,  def: 0,  exp: 6 },  slots: 2, prod: { wood: 4.0 } },
-        market:     { name: 'Mercado',      wood: 25, gold: 25, waterOnly: false, maxH: 16.0, minDist: 1.40, dirs: 1, axis: { eco: 14, mil: 0,  def: 0,  exp: 8 },  slots: 2, prod: { gold: 5.0 } },
-        barracks:   { name: 'Cuartel',      wood: 30, gold: 35, waterOnly: false, maxH: 19.5, minDist: 1.40, dirs: 1, axis: { eco: 0,  mil: 18, def: 4,  exp: 8 },  slots: 0, prod: {} },
-        watchtower: { name: 'Torre Vigía',  wood: 25, gold: 20, waterOnly: false, maxH: 21.0, minDist: 1.05, dirs: 1, axis: { eco: 0,  mil: 4,  def: 18, exp: 5 },  slots: 0, prod: {} },
-        wall:       { name: 'Muralla',      wood: 8,  gold: 0,  waterOnly: false, maxH: 21.0, minDist: 0.78, dirs: 3, axis: { eco: 0,  mil: 0,  def: 8,  exp: 2 },  slots: 0, prod: {} },
-        catapult:   { name: 'Catapulta',    wood: 25, gold: 20, waterOnly: false, maxH: 19.5, minDist: 1.10, dirs: 2, axis: { eco: 0,  mil: 15, def: 8,  exp: 5 },  slots: 0, prod: {} },
-        war_camp:   { name: 'Carpa Guerra', wood: 15, gold: 20, waterOnly: false, maxH: 19.5, minDist: 1.15, dirs: 1, axis: { eco: 0,  mil: 4,  def: 4,  exp: 4 },  slots: 0, prod: {} },
-        bridge:     { name: 'Puente',       wood: 20, gold: 15, waterOnly: true,  maxH: 3.5,  minDist: 0.78, dirs: 2, axis: { eco: 2,  mil: 0,  def: 2,  exp: 6 },  slots: 0, prod: {} },
+        castle:     { name: 'Castillo',     wood: 80, gold: 120, waterOnly: false, maxH: 26.0, minDist: 2.00, dirs: 6, axis: { eco: 10, mil: 8,  def: 14, exp: 25 }, slots: 0, prod: {} },
+        house:      { name: 'Casa',         wood: 12, gold: 5,  waterOnly: false, maxH: 24.0, minDist: 1.50, dirs: 8, axis: { eco: 5,  mil: 0,  def: 2,  exp: 4 },  slots: 0, prod: {} },
+        road:       { name: 'Camino',       wood: 1,  gold: 0,  waterOnly: false, maxH: 30.0, minDist: 0.50, dirs: 1, axis: { eco: 1,  mil: 0,  def: 0,  exp: 1 },  slots: 0, prod: {} },
+        farm:       { name: 'Granja',       wood: 20, gold: 0,  waterOnly: false, maxH: 18.0, minDist: 1.35, dirs: 1, axis: { eco: 12, mil: 0,  def: 0,  exp: 6 },  slots: 2, prod: { food: 4.5 } },
+        sawmill:    { name: 'Aserradero',   wood: 15, gold: 10, waterOnly: false, maxH: 22.0, minDist: 1.35, dirs: 1, axis: { eco: 10, mil: 0,  def: 0,  exp: 6 },  slots: 2, prod: { wood: 4.0 } },
+        market:     { name: 'Mercado',      wood: 25, gold: 25, waterOnly: false, maxH: 22.0, minDist: 1.40, dirs: 1, axis: { eco: 14, mil: 0,  def: 0,  exp: 8 },  slots: 2, prod: { gold: 5.0 } },
+        barracks:   { name: 'Cuartel',      wood: 30, gold: 35, waterOnly: false, maxH: 26.0, minDist: 1.40, dirs: 1, axis: { eco: 0,  mil: 18, def: 4,  exp: 8 },  slots: 0, prod: {} },
+        watchtower: { name: 'Torre Vigía',  wood: 25, gold: 20, waterOnly: false, maxH: 34.0, minDist: 1.05, dirs: 1, axis: { eco: 0,  mil: 4,  def: 18, exp: 5 },  slots: 0, prod: {} },
+        wall:       { name: 'Muralla',      wood: 8,  gold: 0,  waterOnly: false, maxH: 32.0, minDist: 0.78, dirs: 3, axis: { eco: 0,  mil: 0,  def: 8,  exp: 2 },  slots: 0, prod: {} },
+        catapult:   { name: 'Catapulta',    wood: 25, gold: 20, waterOnly: false, maxH: 28.0, minDist: 1.10, dirs: 2, axis: { eco: 0,  mil: 15, def: 8,  exp: 5 },  slots: 0, prod: {} },
+        war_camp:   { name: 'Carpa Guerra', wood: 15, gold: 20, waterOnly: false, maxH: 26.0, minDist: 1.15, dirs: 1, axis: { eco: 0,  mil: 4,  def: 4,  exp: 4 },  slots: 0, prod: {} },
+        bridge:     { name: 'Puente',       wood: 20, gold: 15, waterOnly: true,  maxH: 4.5,  minDist: 0.78, dirs: 2, axis: { eco: 2,  mil: 0,  def: 2,  exp: 6 },  slots: 0, prod: {} },
       };
 
       const BIOMES = [
@@ -1038,76 +1038,99 @@
       }
 
       function sampleClimate(gx, gy) {
-        const j = (smoothNoise(gx * 0.035, gy * 0.035, WORLD_SEED + 2909) - 0.5) * 0.14;
-        const rawT = fbm(gx * 0.0062 + 4.2, gy * 0.0062 - 1.7, WORLD_SEED + 2111, 2);
-        const rawH = fbm(gx * 0.0060 - 2.3, gy * 0.0060 + 3.5, WORLD_SEED + 2503, 2);
-        const temp = clamp(0.5 + (rawT - 0.5) * 2.25 + j, 0, 1);
-        const humid = clamp(0.5 + (rawH - 0.5) * 2.15 + j * 0.85, 0, 1);
+        // Biomas a escala CONTINENTAL (Epic Terrain: regiones de 300-550 casillas con fronteras orgánicas!)
+        const cwx = gx + (fbm(gx * 0.0055, gy * 0.0055, WORLD_SEED + 2801, 2) - 0.5) * 48.0;
+        const cwy = gy + (fbm(gx * 0.0055, gy * 0.0055, WORLD_SEED + 2837, 2) - 0.5) * 48.0;
+        const j = (smoothNoise(gx * 0.018, gy * 0.018, WORLD_SEED + 2909) - 0.5) * 0.10;
+        const rawT = fbm(cwx * 0.0020 + 4.2, cwy * 0.0020 - 1.7, WORLD_SEED + 2111, 3);
+        const rawH = fbm(cwx * 0.0019 - 2.3, cwy * 0.0019 + 3.5, WORLD_SEED + 2503, 3);
+        const temp = clamp(0.5 + (rawT - 0.5) * 2.35 + j, 0, 1);
+        const humid = clamp(0.5 + (rawH - 0.5) * 2.25 + j * 0.85, 0, 1);
         let biome = 0; // Valle Otoñal
-        if (temp < 0.38) biome = humid < 0.50 ? 2 : 1;       // 2: Desierto Helado, 1: Tundra Helada
-        else if (temp > 0.61) biome = humid < 0.50 ? 3 : 4;  // 3: Desierto Dorado, 4: Sabana Árida
+        if (temp < 0.37) biome = humid < 0.50 ? 2 : 1;       // 2: Desierto Helado, 1: Tundra Helada
+        else if (temp > 0.62) biome = humid < 0.50 ? 3 : 4;  // 3: Desierto Dorado, 4: Sabana Árida
         else biome = humid > 0.56 ? 5 : 0;                   // 5: Bosque Boreal, 0: Valle Otoñal
         return { biome, temp, humid };
       }
 
+      // GENERADOR EPIC TERRAIN: continentes masivos, cordilleras alpinas de >100m,
+      // ríos serpenteantes con valles fértiles, mesetas escalonadas y acantilados dramáticos!
       function sampleTerrain(gx, gy) {
-        const wx = gx + (fbm(gx * 0.016, gy * 0.016, WORLD_SEED + 31, 3) - 0.5) * 32.0;
-        const wy = gy + (fbm(gx * 0.016, gy * 0.016, WORLD_SEED + 73, 3) - 0.5) * 32.0;
-        const contMacro = fbm(wx * 0.0082, wy * 0.0082, WORLD_SEED + 101, 4);
-        const contMid = fbm(wx * 0.022, wy * 0.022, WORLD_SEED + 157, 3);
-        const contFine = smoothNoise(gx * 0.065, gy * 0.065, WORLD_SEED + 193);
-        const landRaw = contMacro * 0.68 + contMid * 0.24 + contFine * 0.08;
+        // 1) Deformación de dominio continental (escala ~3.2x más grande!)
+        const wx = gx + (fbm(gx * 0.0052, gy * 0.0052, WORLD_SEED + 31, 3) - 0.5) * 86.0;
+        const wy = gy + (fbm(gx * 0.0052, gy * 0.0052, WORLD_SEED + 73, 3) - 0.5) * 86.0;
+        const contMacro = fbm(wx * 0.0026, wy * 0.0026, WORLD_SEED + 101, 4);
+        const contMid = fbm(wx * 0.0078, wy * 0.0078, WORLD_SEED + 157, 3);
+        const contFine = smoothNoise(gx * 0.028, gy * 0.028, WORLD_SEED + 193);
+        const landRaw = contMacro * 0.66 + contMid * 0.26 + contFine * 0.08;
 
-        const rwx = gx + (fbm(gx * 0.024, gy * 0.024, WORLD_SEED + 349, 2) - 0.5) * 20.0;
-        const rwy = gy + (fbm(gx * 0.024, gy * 0.024, WORLD_SEED + 389, 2) - 0.5) * 20.0;
-        const riverField = Math.abs(fbm(rwx * 0.0125, rwy * 0.0125, WORLD_SEED + 431, 3) - 0.5);
-        const riverWidth = 0.026 + smoothstep(0.46, 0.34, landRaw) * 0.024;
-        const riverCarve = smoothstep(riverWidth * 2.4, 0.0, riverField) * smoothstep(0.68, 0.44, landRaw);
+        // 2) Grandes ríos serpenteantes y cañones fluviales cruzando continentes hacia el mar
+        const rwx = gx + (fbm(gx * 0.0085, gy * 0.0085, WORLD_SEED + 349, 2) - 0.5) * 56.0;
+        const rwy = gy + (fbm(gx * 0.0085, gy * 0.0085, WORLD_SEED + 389, 2) - 0.5) * 56.0;
+        const riverField = Math.abs(fbm(rwx * 0.0044, rwy * 0.0044, WORLD_SEED + 431, 3) - 0.5);
+        const riverWidth = 0.022 + smoothstep(0.49, 0.35, landRaw) * 0.022;
+        const riverCarve = smoothstep(riverWidth * 2.2, 0.0, riverField) * smoothstep(0.78, 0.44, landRaw);
+        const valleyBank = smoothstep(riverWidth * 6.5, riverWidth * 1.4, riverField); // valles planos fértiles a orillas del río!
 
         const clim = sampleClimate(gx, gy);
-        const landMask = (landRaw - 0.425) - riverCarve * 0.24;
+        const landMask = (landRaw - 0.435) - riverCarve * 0.26;
         if (landMask <= 0) {
           return {
-            isWater: true, h: 0, depth: clamp(-landMask * 4.2, 0.05, 1.0),
-            shoreDist: -landMask * 22, moisture: fbm(gx * 0.028, gy * 0.028, WORLD_SEED + 409, 3),
+            isWater: true, h: 0, depth: clamp(-landMask * 4.6, 0.05, 1.0),
+            shoreDist: -landMask * 34, moisture: fbm(gx * 0.014, gy * 0.014, WORLD_SEED + 409, 3),
             meadowNoise: 0.5, forestMask: 0, biome: clim.biome, temp: clim.temp, humid: clim.humid,
           };
         }
 
-        const inland = landMask * 28.0;
-        const mtnMask = smoothstep(0.44, 0.75, fbm(wx * 0.0105, wy * 0.0105, WORLD_SEED + 521, 3));
-        const r1 = Math.pow(clamp(1 - Math.abs(fbm(wx * 0.036, wy * 0.036, WORLD_SEED + 211, 3) * 2 - 1), 0, 1), 1.65);
-        const r2 = Math.pow(clamp(1 - Math.abs(fbm(gx * 0.088, gy * 0.088, WORLD_SEED + 263, 2) * 2 - 1), 0, 1), 1.55);
-        const hills = fbm(wx * 0.026, wy * 0.026, WORLD_SEED + 283, 3);
-        const canyon = Math.pow(Math.abs(fbm(wx * 0.038, wy * 0.038, WORLD_SEED + 317, 3) * 2 - 1), 0.72);
+        const inland = landMask * 44.0;
+        // 3) Tectónica y Erosión: separa amplios valles construibles de cordilleras colosales!
+        const tectonic = fbm(wx * 0.0042, wy * 0.0042, WORLD_SEED + 521, 3);
+        const mtnMask = smoothstep(0.42, 0.74, tectonic) * (1 - valleyBank * 0.72);
+        const alpineMask = smoothstep(0.56, 0.84, tectonic) * (1 - valleyBank * 0.85);
 
-        let elev = 0.55 + hills * 3.8 + smoothstep(0.0, 4.5, inland) * 1.4;
-        elev += mtnMask * (5.8 + r1 * 12.6 + r2 * 3.2 - (1 - canyon) * 3.4);
-        elev += (1 - mtnMask) * (r1 * 2.4 + r2 * 0.9);
-        // Dunas suaves en desiertos y planicies abiertas en desierto helado (transición continua sin escalones!)
+        // Crestas alpinas multifractales afiladas (ridged noise — picos escarpados estilo Minecraft Epic Terrain!)
+        const r1 = Math.pow(clamp(1 - Math.abs(fbm(wx * 0.021, wy * 0.021, WORLD_SEED + 211, 3) * 2 - 1), 0, 1), 2.15);
+        const r2 = Math.pow(clamp(1 - Math.abs(fbm(wx * 0.046, wy * 0.046, WORLD_SEED + 263, 2) * 2 - 1), 0, 1), 1.75);
+        const r3 = Math.pow(clamp(1 - Math.abs(smoothNoise(gx * 0.088, gy * 0.088, WORLD_SEED + 277) * 2 - 1), 0, 1), 1.50);
+        const hills = fbm(wx * 0.012, wy * 0.012, WORLD_SEED + 283, 3);
+        const canyon = Math.pow(Math.abs(fbm(wx * 0.022, wy * 0.022, WORLD_SEED + 317, 3) * 2 - 1), 0.72);
+
+        // Base de valle suave y construible (h ~ 1.5..6.5) + colinas + cordilleras monumentales (h hasta 54 = ~160m en 3D!)
+        let elev = 0.65 + hills * 4.2 + smoothstep(0.0, 7.5, inland) * 1.8;
+        elev += mtnMask * (7.5 + r1 * 26.0 + r2 * 8.5 + r3 * 2.6 - (1 - canyon) * 4.5);
+        elev += alpineMask * (r1 * 18.0 + r2 * 6.5);
+        elev += (1 - mtnMask) * (r1 * 2.8 + r2 * 1.0);
+
+        // Mesetas escalonadas estilo cañón en Sabana/Desierto y crestas altas
         const desertW = smoothstep(0.55, 0.72, clim.temp) * smoothstep(0.56, 0.40, clim.humid);
-        const glacierW = smoothstep(0.43, 0.27, clim.temp) * smoothstep(0.56, 0.40, clim.humid);
+        const savannaW = smoothstep(0.56, 0.72, clim.temp) * smoothstep(0.46, 0.60, clim.humid);
+        const glacierW = smoothstep(0.42, 0.26, clim.temp) * smoothstep(0.56, 0.40, clim.humid);
+        const mesaW = clamp(desertW * 0.85 + savannaW * 0.65, 0, 1);
+        if (mesaW > 0 && elev > 5.5) {
+          const stepH = 5.2;
+          const q = elev / stepH;
+          const terraced = (Math.floor(q) + smoothstep(0.18, 0.82, q - Math.floor(q))) * stepH;
+          elev = elev * (1 - mesaW * 0.68) + terraced * (mesaW * 0.68);
+        }
         if (desertW > 0) {
-          const dElev = elev * 0.74 + Math.sin(gx * 0.24 + gy * 0.14 + hills * 4) * 0.40 + 0.45;
-          elev = elev * (1 - desertW) + dElev * desertW;
+          const dElev = elev * 0.82 + Math.sin(gx * 0.16 + gy * 0.09 + hills * 4.5) * 0.55 + 0.35;
+          elev = elev * (1 - desertW * 0.55) + dElev * (desertW * 0.55);
         }
         if (glacierW > 0) {
-          const gElev = elev * 0.82 + Math.sin(gx * 0.16 - gy * 0.18) * 0.24 + 0.30;
-          elev = elev * (1 - glacierW) + gElev * glacierW;
+          const gElev = elev * 0.90 + Math.sin(gx * 0.12 - gy * 0.14) * 0.32 + 0.30;
+          elev = elev * (1 - glacierW * 0.45) + gElev * (glacierW * 0.45);
         }
 
-        const inlandFactor = smoothstep(0.6, 2.8, inland);
-        if (elev > 1.3) elev += Math.sin(elev * 1.12) * 0.34 * inlandFactor;
-
-        const cliffFactor = smoothstep(0.45, 0.66, smoothNoise(gx * 0.045, gy * 0.045, WORLD_SEED + 503));
-        const shoreRamp = smoothstep(0.0, 2.4, inland);
-        elev *= (0.28 + 0.72 * (shoreRamp * (1 - cliffFactor) + (0.48 + 0.52 * shoreRamp) * cliffFactor));
+        // Acantilados costeros dramáticos alternando con playas suaves
+        const cliffFactor = smoothstep(0.46, 0.68, smoothNoise(gx * 0.022, gy * 0.022, WORLD_SEED + 503));
+        const shoreRamp = smoothstep(0.0, 3.6, inland);
+        elev *= (0.24 + 0.76 * (shoreRamp * (1 - cliffFactor) + (0.52 + 0.48 * shoreRamp) * cliffFactor));
 
         return {
           isWater: false, h: clamp(elev, 0.25, MAX_ELEV), depth: 0, shoreDist: inland,
-          moisture: fbm(gx * 0.028, gy * 0.028, WORLD_SEED + 409, 3),
-          meadowNoise: fbm(wx * 0.042, wy * 0.042, WORLD_SEED + 601, 3),
-          forestMask: fbm(gx * 0.052, gy * 0.052, WORLD_SEED + 1511, 3),
+          moisture: fbm(gx * 0.015, gy * 0.015, WORLD_SEED + 409, 3),
+          meadowNoise: fbm(wx * 0.022, wy * 0.022, WORLD_SEED + 601, 3),
+          forestMask: fbm(gx * 0.028, gy * 0.028, WORLD_SEED + 1511, 3),
           biome: clim.biome, temp: clim.temp, humid: clim.humid,
         };
       }
@@ -1167,23 +1190,25 @@
           else if (hEff > 12.5) ramp = RAMPS.redCliff;
           else ramp = (meadow + (0.5 - moist) * 0.3 > 0.52) ? RAMPS.savannaGrass : RAMPS.savannaEarth;
         } else if (biome === 5) {
-          // Bosque Boreal: colinas verde profundo y picos nevados
-          if (inland < 0.65 && h < 1.4) ramp = RAMPS.wetCoast;
-          else if (slope > 2.1 && h > 2.4) ramp = RAMPS.cliff;
-          else if (hEff > 13.0) ramp = RAMPS.tundraSnow;
-          else if (hEff > 9.5) ramp = RAMPS.highland;
+          // Bosque Boreal: colinas verde profundo, riscos grises y altas cumbres nevadas!
+          if (inland < 0.75 && h < 1.6) ramp = RAMPS.wetCoast;
+          else if (hEff > 22.0) ramp = RAMPS.tundraSnow;
+          else if (slope > 2.05 && h > 3.0) ramp = RAMPS.cliff;
+          else if (hEff > 15.5) ramp = RAMPS.highland;
           else ramp = RAMPS.borealGround;
         } else {
-          // Valle Otoñal (bioma clásico)
-          if (inland < 0.65 && h < 1.4) ramp = RAMPS.wetCoast;
-          else if (slope > 2.15 && h > 2.4) ramp = RAMPS.cliff;
-          else if (hEff < 2.0 && inland < 2.2) ramp = RAMPS.sand;
-          else if (hEff < 5.5 && slope < 1.35) {
+          // Valle Otoñal (escala Epic Terrain: valles fértiles -> laderas -> acantilados -> picos nevados!)
+          if (inland < 0.75 && h < 1.6) ramp = RAMPS.wetCoast;
+          else if (hEff > 25.5 && slope < 2.6) ramp = RAMPS.tundraSnow;
+          else if (slope > 2.0 && h > 2.8) ramp = RAMPS.cliff;
+          else if (hEff < 2.2 && inland < 2.8) ramp = RAMPS.sand;
+          else if (hEff < 7.5 && slope < 1.45) {
             const dm = meadow + (0.5 - moist) * 0.35 + bNoise * 0.08;
             ramp = dm > 0.60 ? RAMPS.ochreField : dm > 0.50 ? RAMPS.amberField : RAMPS.olive;
-          } else if (hEff < 9.5) ramp = (moist < 0.35 && meadow > 0.56 && slope < 1.2) ? RAMPS.amberField : RAMPS.olive;
-          else if (hEff < 14.5) ramp = RAMPS.highland;
-          else ramp = RAMPS.peak;
+          } else if (hEff < 13.5) ramp = (moist < 0.35 && meadow > 0.56 && slope < 1.3) ? RAMPS.amberField : RAMPS.olive;
+          else if (hEff < 19.5) ramp = RAMPS.highland;
+          else if (hEff < 25.5) ramp = RAMPS.peak;
+          else ramp = RAMPS.tundraSnow;
         }
         return ramp;
       }
@@ -2242,19 +2267,34 @@
         renderNewsLog();
       }
 
-      // Buscar un valle otoñal bonito para iniciar la cámara / fundación automática
+      // Buscar un valle otoñal amplio y fértil con cordilleras Epic Terrain majestuosas en el horizonte!
       function findScenicSpawn() {
+        let best = null, bestScore = -Infinity;
         for (let pass = 0; pass < 2; pass++) {
-          for (let r = 0; r < 55; r++) {
+          for (let r = 0; r < 95; r++) {
             for (let a = 0; a < 16; a++) {
-              const gx = Math.round(Math.cos(a * 0.39) * r * 3);
-              const gy = Math.round(Math.sin(a * 0.39) * r * 3);
+              const gx = Math.round(Math.cos(a * 0.39) * r * 5);
+              const gy = Math.round(Math.sin(a * 0.39) * r * 5);
               const s = sampleTerrain(gx + 0.5, gy + 0.5);
-              if (!s.isWater && s.h > 2.0 && s.h < 5.5 && s.shoreDist > 2.2 && (pass === 1 || s.biome === 0)) {
-                return { gx, gy, h: s.h, biome: s.biome };
+              if (s.isWater || s.h < 2.2 || s.h > 7.2 || s.shoreDist < 3.0) continue;
+              if (pass === 0 && s.biome !== 0) continue;
+              // Verificar que el entorno inmediato sea relativamente plano para fundar la capital
+              const sE = sampleTerrain(gx + 4.5, gy + 0.5), sN = sampleTerrain(gx + 0.5, gy - 4.5);
+              const localSlope = Math.abs(sE.h - s.h) + Math.abs(sN.h - s.h);
+              if (localSlope > 3.2) continue;
+              // Buscar picos épicos en el horizonte (45..135 casillas) para una vista inolvidable!
+              let maxHorizonPeak = 0;
+              for (let k = 0; k < 8; k++) {
+                const ha = (k / 8) * Math.PI * 2;
+                const sh = sampleTerrain(gx + Math.cos(ha) * 78, gy + Math.sin(ha) * 78);
+                if (!sh.isWater && sh.h > maxHorizonPeak) maxHorizonPeak = sh.h;
               }
+              const score = maxHorizonPeak * 2.2 - localSlope * 3.0 - r * 0.08;
+              if (score > bestScore) { bestScore = score; best = { gx, gy, h: s.h, biome: s.biome }; }
+              if (pass === 0 && maxHorizonPeak > 21 && localSlope < 1.8) return { gx, gy, h: s.h, biome: s.biome };
             }
           }
+          if (best) return best;
         }
         return { gx: 0, gy: 0, h: 2.5, biome: 0 };
       }
@@ -2942,9 +2982,9 @@
           return true;
         };
 
-        // Fase 1: buscar el primer bioma objetivo disponible en anillos lejanos (85..250 casillas)
+        // Fase 1: buscar el primer bioma objetivo disponible en anillos continentales (130..400 casillas)
         for (const targetBiome of searchTargets) {
-          for (let dist = 90; dist <= 260; dist += 14) {
+          for (let dist = 130; dist <= 400; dist += 22) {
             const angleOffset = Math.random() * Math.PI * 2;
             const samples = 28;
             for (let k = 0; k < samples; k++) {
@@ -2952,21 +2992,21 @@
               const gx = Math.round(c.gx + Math.cos(ang) * dist);
               const gy = Math.round(c.gy + Math.sin(ang) * dist);
               const s = sampleTerrain(gx + 0.5, gy + 0.5);
-              if (!s.isWater && s.biome === targetBiome && s.h > 1.2 && s.h < 13.0 && isFarFromRebels(gx, gy, 44) && !isCellOccupied(gx, gy, 10)) {
+              if (!s.isWater && s.biome === targetBiome && s.h > 1.2 && s.h < 18.0 && isFarFromRebels(gx, gy, 60) && !isCellOccupied(gx, gy, 10)) {
                 return { gx, gy, h: s.h, biome: s.biome };
               }
             }
           }
         }
 
-        // Fase 2 (respaldo): cualquier tierra firme lejana (95..220 casillas)
-        for (let attempt = 0; attempt < 160; attempt++) {
+        // Fase 2 (respaldo): cualquier tierra firme lejana (125..310 casillas)
+        for (let attempt = 0; attempt < 180; attempt++) {
           const ang = Math.random() * Math.PI * 2;
-          const dist = 95 + Math.random() * 125;
+          const dist = 125 + Math.random() * 185;
           const gx = Math.round(c.gx + Math.cos(ang) * dist);
           const gy = Math.round(c.gy + Math.sin(ang) * dist);
           const s = sampleTerrain(gx + 0.5, gy + 0.5);
-          if (!s.isWater && s.h > 1.2 && s.h < 14.0 && isFarFromRebels(gx, gy, 36) && !isCellOccupied(gx, gy, 10)) {
+          if (!s.isWater && s.h > 1.2 && s.h < 19.0 && isFarFromRebels(gx, gy, 48) && !isCellOccupied(gx, gy, 10)) {
             return { gx, gy, h: s.h, biome: s.biome };
           }
         }
@@ -5805,7 +5845,7 @@
       const cam = {
         x: initW.x, y: initW.y, zoom: 1.25,
         targetX: initW.x, targetY: initW.y, targetZoom: 1.25,
-        minZoom: 0.14, maxZoom: 4.5,
+        minZoom: 0.10, maxZoom: 4.5,
       };
       let hoveredTile = null;
 
@@ -7410,7 +7450,7 @@
   const { state, sampleTerrain, hash2D, smoothNoise, fbm, WORLD_SEED, RAMPS, FACTIONS, TREE_PALETTES } = RR;
 
   const TILE = 6;          // metros por casilla
-  const HM = 2.2;          // metros por unidad de elevación
+  const HM = 3.0;          // metros por unidad de elevación (picos Epic Terrain hasta ~160 metros!)
   const CH = 16;           // casillas por trozo de mundo
   const SUB = 4;           // vértices de terreno por casilla (cerca)
   const EYE = 1.7;
@@ -7418,9 +7458,8 @@
   const WATER_Y = 0.15;
 
   const touch = matchMedia('(pointer: coarse)').matches;
-  // 4 anillos Multi-LOD: resolución ultra-alta cerca del jugador (0.75m/vértice)
-  // que cae progresivamente hacia el horizonte para mantener 60 FPS ligeros!
-  const RADII = touch ? [0, 1, 3, 5] : [1, 2, 4, 7];
+  // 5 anillos Multi-LOD Epic Terrain: ultra-detalle a tus pies + horizonte panorámico de 1.34 km (2.7 km de diámetro!)
+  const RADII = touch ? [0, 1, 3, 6, 9] : [1, 2, 4, 8, 14];
 
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   const lerp = (a, b, t) => a + (b - a) * t;
@@ -8979,15 +9018,25 @@
 
   function buildChunk(cx, cy, lod) {
     const b = new Builder(), trees = [];
-    // 4 niveles Multi-LOD progresivos:
+    // 5 niveles Multi-LOD Epic Terrain:
     // LOD 0 (cerca): 8 vértices/casilla (0.75m — ultra resolución!)
     // LOD 1 (cercano-medio): 4 vértices/casilla (1.5m)
-    // LOD 2 (medio-lejano): 2 vértices/casilla (3.0m)
-    // LOD 3 (horizonte): 0.5 vértices/casilla (solo 64 quads por trozo — súper ligero!)
-    const sub = lod === 0 ? 8 : lod === 1 ? 4 : lod === 2 ? 2 : 0.5;
+    // LOD 2 (medio): 2 vértices/casilla (3.0m)
+    // LOD 3 (lejano): 0.5 vértices/casilla (64 quads/trozo)
+    // LOD 4 (horizonte épico 1.34km): 0.25 vértices/casilla (solo 16 quads/trozo — ultraligero!)
+    const sub = lod === 0 ? 8 : lod === 1 ? 4 : lod === 2 ? 2 : lod === 3 ? 0.5 : 0.25;
     const n = CH * sub, step = SUB / sub, i0 = cx * CH * SUB, j0 = cy * CH * SUB;
     const stride = n + 3, S = new Array(stride * stride);
-    for (let j = -1; j <= n + 1; j++) for (let i = -1; i <= n + 1; i++) S[(j + 1) * stride + i + 1] = rawSample(i0 + i * step, j0 + j * step);
+    for (let j = -1; j <= n + 1; j++) for (let i = -1; i <= n + 1; i++) {
+      if (lod >= 3) {
+        const gx = (i0 + i * step) / SUB, gy = (j0 + j * step) / SUB;
+        const sv = sampleTerrain(gx, gy);
+        sv.y = sv.isWater ? -0.3 - sv.depth * 4 : sv.h * HM + 0.05;
+        S[(j + 1) * stride + i + 1] = sv;
+      } else {
+        S[(j + 1) * stride + i + 1] = rawSample(i0 + i * step, j0 + j * step);
+      }
+    }
     let minY = Infinity, maxY = -Infinity;
     const ids = new Int32Array((n + 1) * (n + 1));
     for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
@@ -9005,8 +9054,8 @@
       else {
         const ramp = RR.groundRamp(s.biome, slope, s.h, s.h + bNoise, s.shoreDist, s.meadowNoise, s.moisture, gx, gy, bNoise);
         c = rampAt(ramp, 0.6 + grain);
-        // En la lejanía, los bosques tiñen la ladera sin cargar miles de polígonos
-        if (lod >= 2 && s.forestMask > 0.5 && s.h > 2 && s.h < 13 && s.biome !== 2 && s.biome !== 3) {
+        // En la lejanía, los bosques tiñen las laderas sin cargar miles de polígonos
+        if (lod >= 2 && s.forestMask > 0.5 && s.h > 2 && s.h < 18 && s.biome !== 2 && s.biome !== 3) {
           c = mix(c, TREE_PALETTES[s.biome === 0 ? 1 : 0].mid, lod >= 3 ? 0.58 : 0.24);
         }
       }
@@ -9017,12 +9066,13 @@
       const a = ids[j * (n + 1) + i], bb = ids[j * (n + 1) + i + 1], c = ids[(j + 1) * (n + 1) + i + 1], d = ids[(j + 1) * (n + 1) + i];
       b.tri(a, bb, c); b.tri(a, c, d);
     }
-    // Faldones para tapar las rendijas entre niveles de detalle
+    // Faldones profundos para tapar rendijas entre niveles de detalle incluso en acantilados altos!
     const edge = (list) => {
+      const drop = lod >= 3 ? 14 : 7;
       for (let i = 0; i < n; i++) {
         const pts = [list(i), list(i + 1)].map(([a, c]) => { const s = S[(c + 1) * stride + a + 1]; return [(i0 + a * step) / SUB * TILE, s.y, (j0 + c * step) / SUB * TILE]; });
         const s = S[(list(i)[1] + 1) * stride + list(i)[0] + 1];
-        if (!s.isWater) b.face([pts[0], pts[1], [pts[1][0], pts[1][1] - 5, pts[1][2]], [pts[0][0], pts[0][1] - 5, pts[0][2]]], [92, 80, 62], T.GROUND);
+        if (!s.isWater) b.face([pts[0], pts[1], [pts[1][0], pts[1][1] - drop, pts[1][2]], [pts[0][0], pts[0][1] - drop, pts[0][2]]], [92, 80, 62], T.GROUND);
       }
     };
     edge(i => [i, 0]); edge(i => [i, n]); edge(i => [0, i]); edge(i => [n, i]);
@@ -9078,7 +9128,7 @@
     const wanted = [];
     for (let dy = -maxR; dy <= maxR; dy++) for (let dx = -maxR; dx <= maxR; dx++) {
       const ring = Math.max(Math.abs(dx), Math.abs(dy)), d2 = dx * dx + dy * dy;
-      const lod = d2 <= RADII[0] * RADII[0] ? 0 : ring <= RADII[1] ? 1 : ring <= RADII[2] ? 2 : 3;
+      const lod = d2 <= RADII[0] * RADII[0] ? 0 : ring <= RADII[1] ? 1 : ring <= RADII[2] ? 2 : ring <= RADII[3] ? 3 : 4;
       const cx = pcx + dx, cy = pcy + dy, key = tileKey(cx, cy), ch = chunks.get(key);
       if (!ch || ch.lod !== lod || ch.sig !== (chunkSig.get(key) || 0)) wanted.push({ cx, cy, lod, key, d: d2 + (ch ? 3 : 0) });
     }
@@ -10885,7 +10935,7 @@
   let waterMesh, partVao, partBuf;
 
   function initStaticMeshes() {
-    const N = 90, size = 1100, v = [], idx = [];
+    const N = 110, size = 3200, v = [], idx = [];
     for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
       const f = (k) => { const u = k / N * 2 - 1; return Math.sign(u) * Math.pow(Math.abs(u), 1.7) * size / 2; };
       v.push(f(i), f(j));
@@ -11841,7 +11891,7 @@
   const fpNav = {
     mapOpen: false,
     pin: null,      // { gx, gy, label }
-    mapZoom: 90,    // radio en casillas en el mapa táctico (40..220)
+    mapZoom: 140,   // radio en casillas en el mapa táctico (40..480)
   };
 
   function headingLabel(yaw) {
@@ -12575,11 +12625,11 @@
     elBigMap.querySelector('#fp-bm-close').onclick = () => toggleMapModal(false);
     elBigMap.querySelector('#fp-bm-go').onclick = () => toggleMapModal(false);
     elBigMap.addEventListener('click', (e) => { if (e.target === elBigMap) toggleMapModal(false); });
-    elBigMap.querySelector('#fp-bm-zin').onclick = () => { fpNav.mapZoom = clamp(Math.round(fpNav.mapZoom * 0.72), 35, 240); renderBigMap(); };
-    elBigMap.querySelector('#fp-bm-zout').onclick = () => { fpNav.mapZoom = clamp(Math.round(fpNav.mapZoom * 1.38), 35, 240); renderBigMap(); };
+    elBigMap.querySelector('#fp-bm-zin').onclick = () => { fpNav.mapZoom = clamp(Math.round(fpNav.mapZoom * 0.72), 35, 480); renderBigMap(); };
+    elBigMap.querySelector('#fp-bm-zout').onclick = () => { fpNav.mapZoom = clamp(Math.round(fpNav.mapZoom * 1.38), 35, 480); renderBigMap(); };
     elBigMapCanvas.addEventListener('wheel', (e) => {
       e.preventDefault();
-      fpNav.mapZoom = clamp(Math.round(fpNav.mapZoom * (e.deltaY > 0 ? 1.22 : 0.82)), 35, 240);
+      fpNav.mapZoom = clamp(Math.round(fpNav.mapZoom * (e.deltaY > 0 ? 1.22 : 0.82)), 35, 480);
       renderBigMap();
     }, { passive: false });
     elBigMapCanvas.addEventListener('click', (e) => {
@@ -12866,7 +12916,7 @@
   // BUCLE DE DIBUJO
   // ===========================================================================
   function matrices(aspect) {
-    const fov = (aspect < 1 ? 1.35 : 1.12) + player.runFactor * (fpHorse.mounted ? 0.13 : 0.085), f = 1 / Math.tan(fov / 2), near = 0.15, far = 1400;
+    const fov = (aspect < 1 ? 1.35 : 1.12) + player.runFactor * (fpHorse.mounted ? 0.13 : 0.085), f = 1 / Math.tan(fov / 2), near = 0.15, far = 3600;
     const cy = Math.cos(player.yaw), sy = Math.sin(player.yaw), cp = Math.cos(player.pitch), sp = Math.sin(player.pitch);
     const fwd = [sy * cp, sp, -cy * cp], r0 = [cy, 0, sy], u0 = [-sy * sp, cp, cy * sp];
     // Balanceo natural a pie o al trote/galope a caballo + elevación de cámara al montar!
@@ -12936,8 +12986,8 @@
     curEnv = sampleDayEnv(dayClock, cloudClock, coldFactor);
     const cam = matrices(w / h), env = curEnv;
     const sun = env.sun;
-    // Al atardecer la neblina esculpe capas de siluetas (más cálida en templado, más clara y fría en glaciar!)
-    const fogDen = (1.35 + env.sunset * (0.75 - env.cold * 0.30)) / (RADII[RADII.length - 1] * CH * TILE);
+    // Al atardecer la neblina esculpe capas de siluetas (panorámica Epic Terrain hasta 1.34 km!)
+    const fogDen = (1.12 + env.sunset * (0.62 - env.cold * 0.25)) / (RADII[RADII.length - 1] * CH * TILE);
 
     gl.disable(gl.BLEND);
     gl.enable(gl.DEPTH_TEST);
