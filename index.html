@@ -5871,7 +5871,7 @@
       let lastPinchDist = 0, lastPinchMid = null, lastPX = 0, lastPY = 0, downX = 0, downY = 0, movedDist = 0, isDragging = false, isPaintingRoad = false;
 
       viewport.addEventListener('pointerdown', (e) => {
-        viewport.setPointerCapture(e.pointerId);
+        try { viewport.setPointerCapture(e.pointerId); } catch (_) {}
         pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (pointers.size === 1) {
           downX = lastPX = e.clientX; downY = lastPY = e.clientY; movedDist = 0; isDragging = false;
@@ -12646,7 +12646,10 @@
       }
       const isStick = e.pointerType === 'touch' && e.clientX < innerWidth * 0.42 && ![...fingers.values()].some(f => f.stick);
       fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, stick: isStick });
-      canvas.setPointerCapture?.(e.pointerId);
+      // Con el ratón bloqueado (pointer lock) el navegador prohíbe setPointerCapture → solo capturar si aplica
+      if (document.pointerLockElement !== canvas) {
+        try { canvas.setPointerCapture?.(e.pointerId); } catch (_) {}
+      }
       if (isStick) { elStick.style.display = 'block'; elStick.style.left = e.clientX + 'px'; elStick.style.top = e.clientY + 'px'; }
     });
     canvas.addEventListener('pointermove', (e) => {
