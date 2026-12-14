@@ -259,12 +259,19 @@
         <button class="ctrl-btn active" data-speed="1">1×</button>
         <button class="ctrl-btn" data-speed="2">2×</button>
       </div>
+      <div class="ctrl-group">
+        <span>Anim:</span>
+        <button class="ctrl-btn active" data-anim="walk">Caminar</button>
+        <button class="ctrl-btn" data-anim="idle">Quieto</button>
+        <button class="ctrl-btn" data-anim="attack">Ataque</button>
+      </div>
     </div>
   </header>
 
   <nav class="tabs" id="tabs">
     <button class="tab-btn active" data-cat="all">Todo el Catálogo</button>
-    <button class="tab-btn" data-cat="personajes3d">🧑 Personajes 3D (1ª Persona)</button>
+    <button class="tab-btn" data-cat="kenney3d">✨ Nuevos Personajes (Kenney)</button>
+    <button class="tab-btn" data-cat="personajes3d">🧑 Personajes 3D (Actuales)</button>
     <button class="tab-btn" data-cat="naturaleza3d">🌲 Árboles y Rocas 3D</button>
     <button class="tab-btn" data-cat="castillos3d">🏰 Castillos 3D (1ª Persona)</button>
     <button class="tab-btn" data-cat="edificios3d">🏘️ Edificios 3D (1ª Persona)</button>
@@ -279,6 +286,7 @@
 
   <main class="grid" id="cards-grid"></main>
 
+  <script src="assets/kenney/kenney_models.js"></script>
   <script>
     (() => {
       'use strict';
@@ -2087,6 +2095,54 @@
           title: 'Tropas Reales vs Contramedidas Rebeldes', axis: 'Adaptación IA', axisClass: '',
           desc: 'Infantería y caballería de la facción activa frente a las contramedidas evolutivas: Lanceros Antimontados y Guerrilleros de Emboscada.',
           draw: (ctx, cx, cy, t, fac) => drawArmyAndCounters(ctx, cx, cy + 2, t, fac),
+        },
+        // =========================================================================
+        // NUEVOS PERSONAJES 3D (BASE KENNEY ANIMATED CHARACTERS + ROPA MEDIEVAL REINA ROJA!)
+        // =========================================================================
+        {
+          id: 'k3d_idle', cat: 'kenney3d', catLabel: 'Kenney 3D · Aldeano', is3d: true, kenney3d: { role: 'idle', body: 'medium' }, tall: true,
+          title: 'Aldeano Libre (Kenney)', axis: 'Población', axisClass: 'eco',
+          desc: 'Modelo Kenney Medium animado con túnica medieval de lino, chaleco de cuero con cordones, cinturón con hebilla de latón y botas campesinas.',
+        },
+        {
+          id: 'k3d_villager_f', cat: 'kenney3d', catLabel: 'Kenney 3D · Aldeana', is3d: true, kenney3d: { role: 'villager_f', body: 'feminine' }, tall: true,
+          title: 'Aldeana del Reino (Kenney)', axis: 'Población', axisClass: 'eco',
+          desc: 'Modelo Kenney Feminine con vestido medieval ocre y lino, corpiño entrelazado, delantal campesino, cabello trenzado y botas de cuero.',
+        },
+        {
+          id: 'k3d_farm', cat: 'kenney3d', catLabel: 'Kenney 3D · Granja', is3d: true, kenney3d: { role: 'farm', body: 'medium' }, tall: true,
+          title: 'Granjero / Agricultor (Kenney)', axis: '+Comida', axisClass: 'eco',
+          desc: 'Túnica verde oliva con pañuelo campesino, pantalón de faena con barro, sombrero de paja 3D sobre la cabeza y azada/horca sujeta en la mano.',
+        },
+        {
+          id: 'k3d_sawmill', cat: 'kenney3d', catLabel: 'Kenney 3D · Aserradero', is3d: true, kenney3d: { role: 'sawmill', body: 'large' }, tall: true,
+          title: 'Leñador Robusto (Kenney)', axis: '+Madera', axisClass: 'eco',
+          desc: 'Modelo Kenney Large de complexión fuerte, jubón de lana y cuero reforzado, barba frondosa, botas pesadas y hacha de leñador 3D en mano.',
+        },
+        {
+          id: 'k3d_market', cat: 'kenney3d', catLabel: 'Kenney 3D · Comercio', is3d: true, kenney3d: { role: 'market', body: 'medium' }, tall: true,
+          title: 'Mercader Real (Kenney)', axis: '+Oro', axisClass: 'eco',
+          desc: 'Jubón burdeos con ribetes dorados y banda de facción, bolsa de monedas en el cinturón, bigote cuidado y gorro medieval con pluma 3D.',
+        },
+        {
+          id: 'k3d_infantry', cat: 'kenney3d', catLabel: 'Kenney 3D · Infantería', is3d: true, kenney3d: { role: 'infantry', body: 'medium' }, tall: true,
+          title: 'Soldado de Infantería (Kenney)', axis: '⚔️ Combate', axisClass: '',
+          desc: 'Cota de malla y sobrevesta heráldica con colores de facción, guanteletes de acero, yelmo medieval 3D, espada de acero y escudo heráldico.',
+        },
+        {
+          id: 'k3d_archers', cat: 'kenney3d', catLabel: 'Kenney 3D · Arquero', is3d: true, kenney3d: { role: 'archers', body: 'medium' }, tall: true,
+          title: 'Arquero Montaraz (Kenney)', axis: '🏹 Distancia', axisClass: 'def',
+          desc: 'Gambesón verde bosque con bandolera de cuero y ribete de facción, capucha 3D, arco largo recurvo en mano izquierda y carcaj con flechas.',
+        },
+        {
+          id: 'k3d_cavalry', cat: 'kenney3d', catLabel: 'Kenney 3D · Caballería', is3d: true, kenney3d: { role: 'cavalry', body: 'large' }, tall: true,
+          title: 'Caballero Real (Kenney)', axis: '🐎 Élite', axisClass: '',
+          desc: 'Modelo Kenney Large en armadura completa de placas, tabardo heráldico con cruz dorada, gran yelmo con penacho de facción, espada y escudo.',
+        },
+        {
+          id: 'k3d_spy', cat: 'kenney3d', catLabel: 'Kenney 3D · Espía', is3d: true, kenney3d: { role: 'spy', body: 'feminine' }, tall: true,
+          title: 'Espía / Infiltrador (Kenney)', axis: '🕵️ Sigilo', axisClass: 'spy',
+          desc: 'Atuendo táctico negro obsidiana con ribete de facción, guantes oscuros, rostro embozado, capucha sombría 3D y dagas curvas de acero.',
         },
         // =========================================================================
         // PERSONAJES 3D VOXEL PIXEL-ART (MODO PRIMERA PERSONA — ARRASTRA PARA GIRAR 360°)
@@ -3912,11 +3968,459 @@
       }
 
       // =========================================================================
+      // MOTOR WEBGL2 KENNEY ANIMATED CHARACTERS + ROPA MEDIEVAL REINA ROJA
+      // =========================================================================
+      const KenneyViewer = (() => {
+        const pack = window.KENNEY_PACK;
+        if (!pack) return null;
+
+        const off = document.createElement('canvas');
+        off.width = 220; off.height = 250;
+        const gl = off.getContext('webgl2', { alpha: true, antialias: false, preserveDrawingBuffer: true });
+        if (!gl) return null;
+
+        const b64ToArr = (b64, Ctor) => {
+          const bin = atob(b64), len = bin.length, u8 = new Uint8Array(len);
+          for (let i = 0; i < len; i++) u8[i] = bin.charCodeAt(i);
+          return new Ctor(u8.buffer);
+        };
+
+        const VS = `#version 300 es
+          layout(location=0) in vec3 aPos;
+          layout(location=1) in vec3 aNrm;
+          layout(location=2) in vec2 aUv;
+          layout(location=3) in uvec4 aJnt;
+          layout(location=4) in vec4 aWgt;
+          uniform mat4 uVP, uModel, uPropMat;
+          uniform mat4 uJoints[48];
+          uniform float uSkinned;
+          out vec3 vN; out vec2 vUv;
+          void main(){
+            mat4 M = uSkinned > 0.5
+              ? (uJoints[aJnt.x]*aWgt.x + uJoints[aJnt.y]*aWgt.y + uJoints[aJnt.z]*aWgt.z + uJoints[aJnt.w]*aWgt.w)
+              : uPropMat;
+            vec4 wp = uModel * M * vec4(aPos, 1.0);
+            vN = normalize(mat3(uModel) * mat3(M) * aNrm);
+            vUv = aUv;
+            gl_Position = uVP * wp;
+          }`;
+        const FS = `#version 300 es
+          precision highp float;
+          in vec3 vN; in vec2 vUv;
+          uniform sampler2D uTex;
+          uniform vec3 uPropCol;
+          uniform float uUseTex;
+          out vec4 o;
+          void main(){
+            vec3 base = uUseTex > 0.5 ? texture(uTex, vUv).rgb : uPropCol;
+            vec3 n = normalize(vN);
+            vec3 sun = normalize(vec3(0.45, 0.78, 0.52));
+            float ndl = max(dot(n, sun), 0.0);
+            float band = floor(ndl * 3.2 + 0.25) / 3.0;
+            float hemi = n.y * 0.5 + 0.5;
+            vec3 light = mix(vec3(0.32, 0.34, 0.40), vec3(0.58, 0.62, 0.70), hemi) + vec3(0.82, 0.79, 0.70) * (0.12 + band * 0.88);
+            o = vec4(base * light, 1.0);
+          }`;
+
+        const mkSh = (type, src) => {
+          const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+          if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+          return s;
+        };
+        const prog = gl.createProgram();
+        gl.attachShader(prog, mkSh(gl.VERTEX_SHADER, VS));
+        gl.attachShader(prog, mkSh(gl.FRAGMENT_SHADER, FS));
+        gl.linkProgram(prog);
+        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+        const U = {};
+        ['uVP', 'uModel', 'uPropMat', 'uJoints', 'uSkinned', 'uTex', 'uPropCol', 'uUseTex'].forEach(k => U[k] = gl.getUniformLocation(prog, k));
+
+        // Utilidades de álgebra 4x4 (column-major)
+        const mMul = (a, b, out = new Float32Array(16)) => {
+          for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++)
+            out[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
+          return out;
+        };
+        const mTRS = (t, q, s, out = new Float32Array(16)) => {
+          const [x, y, z, w] = q;
+          const x2 = x + x, y2 = y + y, z2 = z + z;
+          const xx = x * x2, xy = x * y2, xz = x * z2, yy = y * y2, yz = y * z2, zz = z * z2, wx = w * x2, wy = w * y2, wz = w * z2;
+          out[0] = (1 - (yy + zz)) * s[0]; out[1] = (xy + wz) * s[0]; out[2] = (xz - wy) * s[0]; out[3] = 0;
+          out[4] = (xy - wz) * s[1]; out[5] = (1 - (xx + zz)) * s[1]; out[6] = (yz + wx) * s[1]; out[7] = 0;
+          out[8] = (xz + wy) * s[2]; out[9] = (yz - wx) * s[2]; out[10] = (1 - (xx + yy)) * s[2]; out[11] = 0;
+          out[12] = t[0]; out[13] = t[1]; out[14] = t[2]; out[15] = 1;
+          return out;
+        };
+        const mRotY = (a) => { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c,0,-s,0, 0,1,0,0, s,0,c,0, 0,0,0,1]); };
+        const mPersp = (fov, asp, near, far) => {
+          const f = 1 / Math.tan(fov / 2), nf = 1 / (near - far);
+          return new Float32Array([f / asp, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) * nf, -1, 0, 0, 2 * far * near * nf, 0]);
+        };
+        const mLookAt = (eye, tgt) => {
+          let zx = eye[0] - tgt[0], zy = eye[1] - tgt[1], zz = eye[2] - tgt[2];
+          let l = Math.hypot(zx, zy, zz) || 1; zx /= l; zy /= l; zz /= l;
+          let xx = zz, xy = 0, xz = -zx; l = Math.hypot(xx, xy, xz) || 1; xx /= l; xz /= l;
+          const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
+          return new Float32Array([
+            xx, yx, zx, 0, xy, yy, zy, 0, xz, yz, zz, 0,
+            -(xx * eye[0] + xy * eye[1] + xz * eye[2]),
+            -(yx * eye[0] + yy * eye[1] + yz * eye[2]),
+            -(zx * eye[0] + zy * eye[1] + zz * eye[2]), 1,
+          ]);
+        };
+
+        // Decodificar los 3 modelos Kenney y las 3 animaciones
+        const models = {};
+        for (const [key, raw] of Object.entries(pack.models)) {
+          const pos = b64ToArr(raw.pos, Float32Array);
+          const nrm = b64ToArr(raw.nrm, Float32Array);
+          const uv = b64ToArr(raw.uv, Float32Array);
+          const jnt = b64ToArr(raw.jnt, Uint8Array);
+          const wgt = b64ToArr(raw.wgt, Float32Array);
+          const idx = b64ToArr(raw.idx, Uint16Array);
+          const ibm = b64ToArr(raw.ibm, Float32Array);
+          const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+          const mkBuf = (loc, data, size, type = gl.FLOAT, isInt = false) => {
+            const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+            gl.enableVertexAttribArray(loc);
+            if (isInt) gl.vertexAttribIPointer(loc, size, type, 0, 0);
+            else gl.vertexAttribPointer(loc, size, type, false, 0, 0);
+          };
+          mkBuf(0, pos, 3); mkBuf(1, nrm, 3); mkBuf(2, uv, 2); mkBuf(3, jnt, 4, gl.UNSIGNED_BYTE, true); mkBuf(4, wgt, 4);
+          const eb = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, eb); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+          gl.bindVertexArray(null);
+          let maxY = 0; for (let i = 1; i < pos.length; i += 3) if (pos[i] > maxY) maxY = pos[i];
+          const byName = {}; raw.nodes.forEach((n, i) => { if (n.name) byName[n.name] = i; });
+          const headScale = key === 'medium' ? 1.0 : 0.56;
+          models[key] = {
+            vao, count: idx.length, nodes: raw.nodes, roots: raw.roots, joints: raw.joints, ibm, maxY, byName, headScale,
+            world: raw.nodes.map(() => new Float32Array(16)),
+            jMats: new Float32Array(48 * 16),
+          };
+        }
+
+        const anims = {};
+        for (const [key, raw] of Object.entries(pack.anims)) {
+          const tracks = {};
+          for (const [nodeName, tr] of Object.entries(raw.tracks)) {
+            tracks[nodeName] = {};
+            if (tr.t) tracks[nodeName].t = { k: b64ToArr(tr.t.k, Float32Array), v: b64ToArr(tr.t.v, Float32Array) };
+            if (tr.r) tracks[nodeName].r = { k: b64ToArr(tr.r.k, Float32Array), v: b64ToArr(tr.r.v, Float32Array) };
+          }
+          anims[key] = { dur: raw.dur || 1, tracks };
+        }
+
+        // Malla de caja unitaria para accesorios 3D medievales unidos a los huesos (yelmo, sombrero, espada, escudo, arco, hacha!)
+        const boxVao = (() => {
+          const v = [], n = [], idx = [];
+          const F = (pts, nr) => {
+            const b = v.length / 3;
+            for (const p of pts) { v.push(...p); n.push(...nr); }
+            idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+          };
+          F([[-.5,-.5,.5],[.5,-.5,.5],[.5,.5,.5],[-.5,.5,.5]], [0,0,1]);
+          F([[.5,-.5,-.5],[-.5,-.5,-.5],[-.5,.5,-.5],[.5,.5,-.5]], [0,0,-1]);
+          F([[.5,-.5,.5],[.5,-.5,-.5],[.5,.5,-.5],[.5,.5,.5]], [1,0,0]);
+          F([[-.5,-.5,-.5],[-.5,-.5,.5],[-.5,.5,.5],[-.5,.5,-.5]], [-1,0,0]);
+          F([[-.5,.5,.5],[.5,.5,.5],[.5,.5,-.5],[-.5,.5,-.5]], [0,1,0]);
+          F([[-.5,-.5,-.5],[.5,-.5,-.5],[.5,-.5,.5],[-.5,-.5,.5]], [0,-1,0]);
+          const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+          const b0 = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b0); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
+          gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+          const b1 = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b1); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(n), gl.STATIC_DRAW);
+          gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+          const eb = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, eb); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
+          gl.bindVertexArray(null);
+          return { vao, count: idx.length };
+        })();
+
+        // Pintor procedural de ROPA MEDIEVAL REINA ROJA sobre el mapa UV exacto de Kenney (512×512)
+        const skinCache = new Map();
+        const hexRgb = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
+
+        function getSkinTex(role, fac) {
+          const key = `${role}:${fac.name}`;
+          if (skinCache.has(key)) return skinCache.get(key);
+          const cv = document.createElement('canvas'); cv.width = 512; cv.height = 512;
+          const c = cv.getContext('2d');
+          const S = 512;
+          const R = (u, v, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(u * S), Math.round(v * S), Math.ceil(w * S), Math.ceil(h * S)); };
+
+          const cfg = {
+            idle:       { skin: '#f1b68e', hair: '#5a3a22', tunic: '#dfd5be', vest: '#6e4c2f', trim: '#b08b57', pants: '#4d4339', boot: '#3c281b', hand: '#f1b68e', belt: '#422a19', buckle: '#e0b84c', beard: false },
+            villager_f: { skin: '#f5c2a0', hair: '#3b2618', tunic: '#e6dbc2', vest: '#9e6c38', trim: '#d8b562', pants: '#614834', boot: '#452e1e', hand: '#f5c2a0', belt: '#54351e', buckle: '#e6c25a', fem: true },
+            farm:       { skin: '#ebb086', hair: '#754c29', tunic: '#e2d7bc', vest: '#4f6e36', trim: '#d4b358', pants: '#5e4b34', boot: '#3b2b1d', hand: '#ebb086', belt: '#472e1c', buckle: '#c9a348', mud: true },
+            sawmill:    { skin: '#e8a97e', hair: '#4a2b17', tunic: '#c9b79c', vest: '#7a4626', trim: '#4f2c18', pants: '#40362e', boot: '#2b1d14', hand: '#d99e75', belt: '#332013', buckle: '#bfa065', beard: true },
+            market:     { skin: '#f2ba94', hair: '#2e2018', tunic: '#8c2d28', vest: fac.banner1, trim: '#f2d472', pants: '#2f292b', boot: '#241a16', hand: '#f2ba94', belt: '#3a2216', buckle: '#f5d76e', stache: true },
+            infantry:   { skin: '#ecb289', hair: '#3e291b', tunic: '#949fa8', vest: fac.surcoat, trim: fac.trim, pants: '#4b555e', boot: '#2d3238', hand: '#9aa5ae', belt: '#382518', buckle: '#e6c25a', armor: true, cross: true },
+            archers:    { skin: '#eab088', hair: '#52341e', tunic: '#3e5732', vest: '#5c4028', trim: fac.banner1, pants: '#3b372c', boot: '#2c2016', hand: '#6b4a2e', belt: '#3d2819', buckle: '#d8b562', baldric: true },
+            cavalry:    { skin: '#edb58c', hair: '#362317', tunic: '#b7c2cb', vest: fac.surcoat, trim: fac.trim, pants: '#59646e', boot: '#2d333a', hand: '#b4c0ca', belt: '#3b2416', buckle: '#f2cf66', armor: true, cross: true, plate: true },
+            spy:        { skin: '#e6b08a', hair: '#191d22', tunic: '#1e262e', vest: '#28323c', trim: fac.banner1, pants: '#171d24', boot: '#101418', hand: '#222830', belt: '#12161b', buckle: fac.banner1, mask: true },
+          }[role] || {};
+
+          // 1) Fondo base de piel / manos (zona superior derecha y cuello)
+          R(0, 0, 1, 1, cfg.skin);
+          // Zona manos / guanteletes (U: 0.80..1.00, V: 0.12..0.74)
+          R(0.79, 0.12, 0.21, 0.63, cfg.hand);
+
+          // 2) Cabeza y Cabello (U: 0.00..0.62, V: 0.00..0.48)
+          R(0.00, 0.00, 0.625, 0.20, cfg.hair);
+          // Laterales de pelo cayendo hacia las orejas
+          c.fillStyle = cfg.hair;
+          c.beginPath(); c.moveTo(0, 0.20 * S); c.lineTo(0.24 * S, 0.20 * S); c.lineTo(0.21 * S, 0.26 * S); c.lineTo(0, 0.31 * S); c.closePath(); c.fill();
+          c.beginPath(); c.moveTo(0.625 * S, 0.20 * S); c.lineTo(0.39 * S, 0.20 * S); c.lineTo(0.42 * S, 0.26 * S); c.lineTo(0.625 * S, 0.31 * S); c.closePath(); c.fill();
+          // Flequillo / frente redondeada
+          R(0.23, 0.14, 0.17, 0.14, cfg.skin);
+          c.fillStyle = cfg.hair;
+          c.beginPath(); c.moveTo(0.23 * S, 0.14 * S); c.lineTo(0.40 * S, 0.14 * S); c.lineTo(0.37 * S, 0.175 * S); c.lineTo(0.31 * S, 0.16 * S); c.lineTo(0.26 * S, 0.18 * S); c.closePath(); c.fill();
+          // Cejas, ojos nítidos estilo Kenney, nariz y boca
+          R(0.262, 0.188, 0.030, 0.012, cfg.hair);
+          R(0.338, 0.188, 0.030, 0.012, cfg.hair);
+          c.fillStyle = '#181412';
+          c.beginPath(); c.arc(0.278 * S, 0.218 * S, 0.011 * S, 0, 6.283); c.arc(0.352 * S, 0.218 * S, 0.011 * S, 0, 6.283); c.fill();
+          R(0.304, 0.238, 0.022, 0.008, '#c98664');
+          if (cfg.fem) {
+            R(0.258, 0.232, 0.022, 0.012, '#e88b7d'); R(0.350, 0.232, 0.022, 0.012, '#e88b7d');
+            R(0.302, 0.256, 0.026, 0.010, '#c44d47');
+          } else {
+            R(0.305, 0.256, 0.020, 0.007, '#9e6246');
+          }
+          if (cfg.beard) {
+            R(0.245, 0.245, 0.14, 0.095, cfg.hair);
+            R(0.295, 0.248, 0.040, 0.016, cfg.skin);
+          } else if (cfg.stache) {
+            R(0.285, 0.244, 0.060, 0.013, cfg.hair);
+          } else if (cfg.mask) {
+            R(0.22, 0.232, 0.19, 0.14, '#1b222a');
+            R(0.22, 0.232, 0.19, 0.012, fac.banner1);
+          }
+
+          // 3) Torso, Túnica, Armadura y Mangas (U: 0.00..0.60, V: 0.47..1.00)
+          R(0.00, 0.47, 0.60, 0.53, cfg.tunic);
+          // Textura sutil de cota de malla / tela medieval
+          if (cfg.armor) {
+            c.fillStyle = 'rgba(30,40,50,0.22)';
+            for (let y = 245; y < 508; y += 8) for (let x = 8; x < 300; x += 8) if (((x + y) >> 3) & 1) c.fillRect(x, y, 4, 4);
+          }
+          // Sobrevesta / chaleco central (U: 0.11..0.52)
+          R(0.11, 0.49, 0.41, 0.48, cfg.vest);
+          // Escote / cuello en V o placa pectoral
+          if (cfg.plate) {
+            R(0.18, 0.66, 0.27, 0.22, '#cfd9e0');
+            R(0.21, 0.69, 0.21, 0.16, cfg.vest);
+          } else if (!cfg.armor) {
+            c.fillStyle = cfg.tunic;
+            c.beginPath(); c.moveTo(0.27 * S, 0.72 * S); c.lineTo(0.36 * S, 0.72 * S); c.lineTo(0.315 * S, 0.85 * S); c.closePath(); c.fill();
+            R(0.285, 0.70, 0.06, 0.05, cfg.skin);
+          }
+          // Cruz heráldica de facción en infantería y caballería!
+          if (cfg.cross) {
+            R(0.295, 0.66, 0.040, 0.26, cfg.trim);
+            R(0.225, 0.75, 0.180, 0.036, cfg.trim);
+          }
+          // Bandolera de cuero en arquero
+          if (cfg.baldric) {
+            c.strokeStyle = '#3b2414'; c.lineWidth = 16;
+            c.beginPath(); c.moveTo(0.14 * S, 0.50 * S); c.lineTo(0.49 * S, 0.96 * S); c.stroke();
+          }
+          // Ribetes dorados / costuras de facción
+          R(0.11, 0.49, 0.022, 0.48, cfg.trim);
+          R(0.498, 0.49, 0.022, 0.48, cfg.trim);
+          // Cinturón en borde superior/inferior del torso + hebilla dorada
+          R(0.10, 0.47, 0.43, 0.034, cfg.belt);
+          R(0.10, 0.955, 0.43, 0.045, cfg.belt);
+          R(0.285, 0.952, 0.060, 0.048, cfg.buckle);
+
+          // 4) Botas (U: 0.62..0.81, V: 0.00..0.51)
+          R(0.625, 0.00, 0.185, 0.51, '#1a1c1e');
+          R(0.65, 0.14, 0.13, 0.15, cfg.boot);
+          R(0.65, 0.32, 0.13, 0.15, cfg.boot);
+          R(0.67, 0.16, 0.09, 0.04, cfg.trim);
+          R(0.67, 0.34, 0.09, 0.04, cfg.trim);
+
+          // 5) Piernas / Pantalones / Grebas (U: 0.60..1.00, V: 0.74..1.00)
+          R(0.60, 0.74, 0.40, 0.26, cfg.pants);
+          R(0.60, 0.75, 0.40, 0.025, cfg.belt);
+          R(0.60, 0.91, 0.40, 0.09, cfg.boot);
+          if (cfg.mud) { R(0.64, 0.87, 0.09, 0.05, '#6b5539'); R(0.82, 0.86, 0.11, 0.06, '#6b5539'); }
+
+          const tex = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          skinCache.set(key, tex);
+          return tex;
+        }
+
+        function sampleTrack(tr, time, isQuat) {
+          const k = tr.k, v = tr.v, n = k.length, st = isQuat ? 4 : 3;
+          let i = 0;
+          while (i < n - 2 && k[i + 1] <= time) i++;
+          const t0 = k[i], t1 = k[i + 1], f = t1 > t0 ? Math.max(0, Math.min(1, (time - t0) / (t1 - t0))) : 0;
+          const a = i * st, b = (i + 1) * st;
+          if (!isQuat) return [v[a] + (v[b] - v[a]) * f, v[a + 1] + (v[b + 1] - v[a + 1]) * f, v[a + 2] + (v[b + 2] - v[a + 2]) * f];
+          let d = v[a] * v[b] + v[a + 1] * v[b + 1] + v[a + 2] * v[b + 2] + v[a + 3] * v[b + 3];
+          const sg = d < 0 ? -1 : 1;
+          let rx = v[a] + (v[b] * sg - v[a]) * f, ry = v[a + 1] + (v[b + 1] * sg - v[a + 1]) * f;
+          let rz = v[a + 2] + (v[b + 2] * sg - v[a + 2]) * f, rw = v[a + 3] + (v[b + 3] * sg - v[a + 3]) * f;
+          const l = Math.hypot(rx, ry, rz, rw) || 1;
+          return [rx / l, ry / l, rz / l, rw / l];
+        }
+
+        function evalPose(m, animKey, t) {
+          const an = anims[animKey] || anims.walk;
+          const tm = an.dur > 0 ? (t % an.dur) : 0;
+          const visit = (ni, parentMat) => {
+            const nd = m.nodes[ni];
+            const tr = an.tracks[nd.name];
+            const pos = tr?.t ? sampleTrack(tr.t, tm, false) : nd.t;
+            const rot = tr?.r ? sampleTrack(tr.r, tm, true) : nd.r;
+            const loc = mTRS(pos, rot, nd.s);
+            if (parentMat) mMul(parentMat, loc, m.world[ni]);
+            else m.world[ni].set(loc);
+            for (const ci of nd.ch) visit(ci, m.world[ni]);
+          };
+          for (const ri of m.roots) visit(ri, null);
+          const tmp = new Float32Array(16);
+          for (let j = 0; j < m.joints.length; j++) {
+            const ibmSub = m.ibm.subarray(j * 16, j * 16 + 16);
+            mMul(m.world[m.joints[j]], ibmSub, tmp);
+            m.jMats.set(tmp, j * 16);
+          }
+        }
+
+        function drawBoneBox(boneMat, tx, ty, tz, sx, sy, sz, hexCol) {
+          const loc = new Float32Array([sx,0,0,0, 0,sy,0,0, 0,0,sz,0, tx,ty,tz,1]);
+          const pm = mMul(boneMat, loc);
+          gl.uniformMatrix4fv(U.uPropMat, false, pm);
+          const rgb = hexRgb(hexCol);
+          gl.uniform3f(U.uPropCol, rgb[0], rgb[1], rgb[2]);
+          gl.drawElements(gl.TRIANGLES, boxVao.count, gl.UNSIGNED_SHORT, 0);
+        }
+
+        function drawProps(m, role, fac) {
+          gl.uniform1f(U.uSkinned, 0);
+          gl.uniform1f(U.uUseTex, 0);
+          gl.bindVertexArray(boxVao.vao);
+          gl.vertexAttribI4ui(3, 0, 0, 0, 0);
+          const H = m.world[m.byName.Head];
+          const RH = m.world[m.byName.RightHand];
+          const LH = m.world[m.byName.LeftHand];
+          const CH = m.world[m.byName.Chest];
+          const hs = m.headScale || 1.0;
+
+          // En los rigs Kenney, cuando el brazo cae:
+          // RightHand: -X = adelante, +Y = hacia abajo (dedos), +Z = hacia afuera (derecha)
+          // LeftHand:  -X = adelante, +Y = hacia abajo (dedos), -Z = hacia afuera (izquierda)
+          if (role === 'farm' && H && RH) {
+            // Sombrero de paja 3D ajustado a la cabeza + azada en mano derecha apuntando adelante/arriba
+            drawBoneBox(H, 0, 0.72 * hs, 0, 1.38 * hs, 0.09 * hs, 1.38 * hs, '#d9ba5b');
+            drawBoneBox(H, 0, 0.90 * hs, 0, 0.78 * hs, 0.30 * hs, 0.78 * hs, '#c7a448');
+            drawBoneBox(H, 0, 0.79 * hs, 0, 0.84 * hs, 0.07 * hs, 0.84 * hs, fac.banner1);
+            drawBoneBox(RH, -0.45, 0.14, 0.04, 1.85, 0.09, 0.09, '#6e4929');
+            drawBoneBox(RH, -1.32, 0.28, 0.04, 0.14, 0.44, 0.14, '#9aa5ae');
+          } else if (role === 'sawmill' && RH) {
+            // Hacha pesada de leñador en mano derecha apuntando al frente
+            drawBoneBox(RH, -0.42, 0.14, 0.04, 1.42, 0.10, 0.10, '#6b4728');
+            drawBoneBox(RH, -0.98, 0.28, 0.04, 0.44, 0.46, 0.08, '#c5cfd6');
+            drawBoneBox(RH, -0.98, 0.49, 0.04, 0.48, 0.08, 0.05, '#ebf2f7');
+          } else if (role === 'market' && H) {
+            // Boina medieval de terciopelo con pluma dorada ajustada a la cabeza
+            drawBoneBox(H, 0, 0.78 * hs, 0, 0.92 * hs, 0.24 * hs, 0.92 * hs, fac.banner1);
+            drawBoneBox(H, 0.34 * hs, 1.00 * hs, -0.08 * hs, 0.10 * hs, 0.42 * hs, 0.10 * hs, '#f5d76e');
+          } else if (role === 'infantry' && H && RH && LH) {
+            // Yelmo de acero ajustado + nasal + cresta de facción
+            drawBoneBox(H, 0, 0.72 * hs, 0, 0.88 * hs, 0.46 * hs, 0.90 * hs, '#9aa6b0');
+            drawBoneBox(H, 0, 0.52 * hs, 0.44 * hs, 0.12 * hs, 0.30 * hs, 0.10 * hs, '#7c8892');
+            drawBoneBox(H, 0, 1.00 * hs, -0.04 * hs, 0.14 * hs, 0.26 * hs, 0.66 * hs, fac.banner1);
+            // Espada de acero en mano derecha apuntando hacia adelante (-X)
+            drawBoneBox(RH, -0.05, 0.14, 0.02, 0.38, 0.09, 0.09, '#54351e');
+            drawBoneBox(RH, -0.28, 0.14, 0.02, 0.09, 0.44, 0.12, '#e0b84c');
+            drawBoneBox(RH, -0.92, 0.14, 0.02, 1.22, 0.13, 0.05, '#dce5ec');
+            // Escudo heráldico en brazo izquierdo (cara principal hacia afuera -Z)
+            drawBoneBox(LH, -0.06, 0.08, -0.18, 0.72, 0.98, 0.11, fac.banner1);
+            drawBoneBox(LH, -0.06, 0.08, -0.25, 0.14, 0.76, 0.03, fac.trim);
+            drawBoneBox(LH, -0.06, -0.04, -0.25, 0.52, 0.14, 0.03, fac.trim);
+          } else if (role === 'archers' && H && LH && CH) {
+            // Capucha montaraz ajustada + arco largo vertical en mano izquierda + carcaj en espalda
+            drawBoneBox(H, 0, 0.74 * hs, -0.05 * hs, 0.88 * hs, 0.42 * hs, 0.92 * hs, '#3a542f');
+            drawBoneBox(LH, -0.18, 0.08, -0.06, 0.10, 1.62, 0.09, '#855730');
+            drawBoneBox(LH, -0.02, 0.08, -0.06, 0.03, 1.54, 0.03, '#e8dfc8');
+            drawBoneBox(CH, 0.16, 0.18, -0.32, 0.24, 0.82, 0.22, '#5c3c22');
+            drawBoneBox(CH, 0.16, 0.64, -0.32, 0.18, 0.18, 0.18, fac.banner1);
+          } else if (role === 'cavalry' && H && RH && LH) {
+            // Gran yelmo de caballero ajustado con visor y penacho real (modelo large: hs=0.56)
+            drawBoneBox(H, 0, 0.46 * hs, 0, 0.98 * hs, 0.92 * hs, 1.00 * hs, '#bac6cf');
+            drawBoneBox(H, 0, 0.52 * hs, 0.51 * hs, 0.60 * hs, 0.12 * hs, 0.06 * hs, '#1a1e24');
+            drawBoneBox(H, 0, 1.04 * hs, -0.06 * hs, 0.20 * hs, 0.40 * hs, 0.86 * hs, fac.banner1);
+            // Espada larga en mano derecha apuntando al frente (-X)
+            drawBoneBox(RH, -0.06, 0.14, 0.02, 0.42, 0.10, 0.10, '#4a2e1a');
+            drawBoneBox(RH, -0.30, 0.14, 0.02, 0.10, 0.52, 0.14, '#f2cf66');
+            drawBoneBox(RH, -1.04, 0.14, 0.02, 1.40, 0.15, 0.06, '#e6eef5');
+            // Escudo real en mano izquierda con cruz dorada visible hacia afuera
+            drawBoneBox(LH, -0.06, 0.08, -0.20, 0.80, 1.08, 0.12, fac.surcoat);
+            drawBoneBox(LH, -0.06, 0.08, -0.27, 0.16, 0.84, 0.03, fac.trim);
+            drawBoneBox(LH, -0.06, -0.04, -0.27, 0.58, 0.16, 0.03, fac.trim);
+          } else if (role === 'spy' && H && RH && LH) {
+            // Capucha sombría ajustada (modelo feminine: hs=0.56) + dagas gemelas apuntando al frente
+            drawBoneBox(H, 0, 0.62 * hs, -0.05 * hs, 0.94 * hs, 0.52 * hs, 0.98 * hs, '#1a2028');
+            drawBoneBox(RH, -0.38, 0.12, 0.02, 0.72, 0.08, 0.04, '#cfd8e0');
+            drawBoneBox(LH, -0.38, 0.12, -0.02, 0.72, 0.08, 0.04, '#cfd8e0');
+          }
+        }
+
+        return {
+          render(ctx, w, h, cfg, fac, t, yaw, pitch, animKey) {
+            const m = models[cfg.body] || models.medium;
+            evalPose(m, animKey, t);
+            const ow = Math.min(260, Math.max(120, w)), oh = Math.min(280, Math.max(120, h));
+            if (off.width !== ow || off.height !== oh) { off.width = ow; off.height = oh; }
+            gl.viewport(0, 0, ow, oh);
+            gl.enable(gl.DEPTH_TEST);
+            gl.clearColor(0, 0, 0, 0);
+            gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+            const targetY = m.maxY * 0.50;
+            const dist = m.maxY * 1.92;
+            const camY = targetY + Math.sin(pitch) * dist * 0.65;
+            const camZ = Math.cos(pitch) * dist;
+            const vp = mMul(mPersp(0.68, ow / oh, 0.1, 40), mLookAt([0, camY, camZ], [0, targetY, 0]));
+            const modelMat = mRotY(yaw);
+
+            gl.useProgram(prog);
+            gl.uniformMatrix4fv(U.uVP, false, vp);
+            gl.uniformMatrix4fv(U.uModel, false, modelMat);
+            gl.uniformMatrix4fv(U.uJoints, false, m.jMats);
+            gl.uniform1f(U.uSkinned, 1);
+            gl.uniform1f(U.uUseTex, 1);
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D, getSkinTex(cfg.role, fac));
+            gl.uniform1i(U.uTex, 0);
+            gl.bindVertexArray(m.vao);
+            gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_SHORT, 0);
+
+            drawProps(m, cfg.role, fac);
+            gl.bindVertexArray(null);
+
+            // Sombra suave en el suelo + blit pixel-art nítido al canvas de la tarjeta
+            ctx.fillStyle = 'rgba(10, 16, 22, 0.36)';
+            ctx.beginPath(); ctx.ellipse(w * 0.5, h * 0.85, w * 0.22, h * 0.05, 0, 0, 6.283); ctx.fill();
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(off, 0, 0, ow, oh, 0, 0, w, h);
+          },
+        };
+      })();
+
+      // =========================================================================
       // MOTOR DE RENDERIZADO DEL CATÁLOGO
       // =========================================================================
       let pixelZoom = 3;
       let speedMult = 1;
-      let activeCat = 'all';
+      let activeAnim = 'walk';
+      let activeCat = 'kenney3d';
       let simTime = 0;
       let lastTs = performance.now();
 
@@ -3946,7 +4450,7 @@
           `;
           gridEl.appendChild(card);
           const cv = card.querySelector('canvas');
-          const rt = { item, cv, ctx: cv.getContext('2d'), yaw: 0.45, pitch: 0.18, dragging: false, lastX: 0, lastY: 0 };
+          const rt = { item, cv, ctx: cv.getContext('2d'), yaw: item.kenney3d ? -0.45 : 0.45, pitch: 0.16, dragging: false, lastX: 0, lastY: 0 };
           if (item.is3d) {
             cv.style.cursor = 'grab';
             cv.addEventListener('pointerdown', (e) => { rt.dragging = true; rt.lastX = e.clientX; rt.lastY = e.clientY; cv.style.cursor = 'grabbing'; cv.setPointerCapture(e.pointerId); });
@@ -3989,10 +4493,11 @@
             const lw = Math.max(96, Math.round(rect.width / 2));
             const lh = Math.max(96, Math.round(rect.height / 2));
             if (cv.width !== lw || cv.height !== lh) { cv.width = lw; cv.height = lh; }
-            if (!rc.dragging && speedMult > 0) rc.yaw += dt * 0.55 * speedMult;
+            if (!rc.dragging && speedMult > 0) rc.yaw += dt * (item.kenney3d ? 0.34 : 0.55) * speedMult;
             ctx.imageSmoothingEnabled = false;
             drawBg(ctx, lw, lh);
-            if (item.castle3d) drawCastle3D(ctx, lw, lh, item.castle3d, fac, simTime, rc.yaw, rc.pitch);
+            if (item.kenney3d && KenneyViewer) KenneyViewer.render(ctx, lw, lh, item.kenney3d, fac, simTime, rc.yaw, rc.pitch, activeAnim);
+            else if (item.castle3d) drawCastle3D(ctx, lw, lh, item.castle3d, fac, simTime, rc.yaw, rc.pitch);
             else if (item.building3d) drawBuilding3D(ctx, lw, lh, item.building3d, fac, simTime, rc.yaw, rc.pitch);
             else if (item.nature3d) drawNature3D(ctx, lw, lh, item.nature3d, simTime, rc.yaw, rc.pitch);
             else drawCharacter3D(ctx, lw, lh, item.role3d, fac, simTime, rc.yaw, rc.pitch);
@@ -4039,7 +4544,15 @@
           speedMult = Number(btn.dataset.speed);
         });
       });
+      document.querySelectorAll('[data-anim]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('[data-anim]').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          activeAnim = btn.dataset.anim;
+        });
+      });
       document.querySelectorAll('#tabs .tab-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.cat === activeCat);
         btn.addEventListener('click', () => {
           document.querySelectorAll('#tabs .tab-btn').forEach((b) => b.classList.remove('active'));
           btn.classList.add('active');
