@@ -7680,8 +7680,17 @@
       vec4 w = uModel * vec4(aPos,1.);
       float fx = aUvFx.z;
       if (fx > 0.) {
-        w.x += sin(uTime*2.1 + w.x*.45 + w.z*.3) * .14 * fx;
-        w.z += cos(uTime*1.7 + w.z*.5) * .11 * fx;
+        // Oleada suave de brisa en ramas + temblor rápido y orgánico en hojas exteriores (fx alto!)
+        float gust = 0.75 + 0.25 * sin(uTime * 0.42 + w.x * 0.05 - w.z * 0.04);
+        float swayX = sin(uTime * 1.55 + w.x * 0.22 + w.z * 0.17) * 0.14 * fx * gust;
+        float swayZ = cos(uTime * 1.32 + w.z * 0.24 - w.x * 0.14) * 0.11 * fx * gust;
+        float rustle = fx * fx;
+        float leafX = sin(uTime * 4.6 + w.x * 2.3 + w.y * 1.9 + w.z * 1.7) * 0.085 * rustle;
+        float leafY = sin(uTime * 3.8 + w.x * 1.7 + w.z * 2.2 + w.y * 1.1) * 0.055 * rustle;
+        float leafZ = cos(uTime * 4.2 + w.z * 2.4 + w.y * 1.6 - w.x * 1.3) * 0.075 * rustle;
+        w.x += swayX + leafX;
+        w.y += leafY;
+        w.z += swayZ + leafZ;
       }
       vW = w.xyz; vN = mat3(uModel) * aNrm; vC = aCol.rgb; vUv = aUvFx.xy;
       vLayer = floor(aCol.a*255.+.5); vEmit = max(0., -fx);
@@ -7777,68 +7786,98 @@
   const SKY_FS = `#version 300 es
     precision highp float; in vec2 vP;
     uniform vec3 uF, uR, uU, uSunDir, uZen, uFog, uSunCol;
-    uniform float uTime, uNight, uSunset, uCloud, uCold;
+    uniform float uTime, uNight, uSunset, uCloud, uCold, uDaySeed, uCloudRegime;
     out vec4 o;
     ${NOISE_GLSL}
     float puff(vec2 q, vec2 c, float r, vec2 stretch){ return r - length((q - c) * stretch); }
-    // Cielo variado en 360° (12 sectores asimétricos): solo 1-2 torres cúmulos gigantes raras + bancos largos + algodones altos + claros!
-    float cumulusField(float u, float el, float cover, float drift){
+    // Cielo variado en 360° (16 sectores asimétricos) con 6 arquetipos de nubes que cambian cada día!
+    // Regímenes diarios (uCloudRegime 0..3):
+    //   0 = Mañana de cirros altos y copos ligeros
+    //   1 = Cúmulos esponjosos variados + nubes lenticulares
+    //   2 = Bancos largos de estratocúmulos y claros amplios
+    //   3 = Torreones cúmulos gigantes / yunque de tormenta (1-2 por 360°)
+    float cumulusSector(float uSh, float el, float cover, float dayId, float regime){
       float best = -1.0;
-      float uSh = u + drift;
       float baseSec = floor(uSh);
-      // Solo 1 (o 2 cuando hay mucha nubosidad) sectores en todo el horizonte 360° generan una torre gigante Ghibli!
-      float towerA = 2.0;
-      float towerB = 7.0;
+      float towerA = floor(h21(vec2(dayId * 3.7 + 1.3, 11.7)) * 16.0);
+      float towerB = mod(towerA + 6.0 + floor(h21(vec2(dayId * 5.1, 29.3)) * 5.0), 16.0);
+      float giantChance = smoothstep(1.2, 2.8, regime) * 0.55 + cover * 0.45;
       for (int off = -1; off <= 1; off++) {
         float sec = baseSec + float(off);
-        float sid = mod(sec, 12.0);
-        if (sid < 0.0) sid += 12.0;
-        float h1 = h21(vec2(sid * 2.3 + 1.7, 19.3));
-        float h2 = h21(vec2(sid * 3.1 + 5.9, 37.1));
-        float h3 = h21(vec2(sid * 4.7 + 9.1, 61.7));
-        float h4 = h21(vec2(sid * 1.9 + 13.3, 83.9));
+        float sid = mod(sec, 16.0);
+        if (sid < 0.0) sid += 16.0;
+        float h1 = h21(vec2(sid * 2.3 + dayId * 7.1 + 1.7, 19.3 + dayId * 1.9));
+        float h2 = h21(vec2(sid * 3.1 + dayId * 4.3 + 5.9, 37.1 + dayId * 2.7));
+        float h3 = h21(vec2(sid * 4.7 + dayId * 2.9 + 9.1, 61.7 + dayId * 3.3));
+        float h4 = h21(vec2(sid * 1.9 + dayId * 5.7 + 13.3, 83.9 + dayId * 4.1));
         vec2 q = vec2(uSh - (sec + 0.5), el);
         float d = -1.0;
-        bool isGiant = (abs(sid - towerA) < 0.1) || (cover > 0.56 && abs(sid - towerB) < 0.1);
+        bool isGiant = (abs(sid - towerA) < 0.1 && giantChance > 0.36) || (giantChance > 0.68 && abs(sid - towerB) < 0.1);
         if (isGiant) {
-          // ARQUETIPO 1 (Raro, 1-2 por 360°): Gran torre cúmulo asimétrica estilo Ghibli con base redondeada sobre el horizonte!
-          float sc = 0.88 + cover * 0.28 + (h2 - 0.5) * 0.16;
+          // ARQUETIPO 1: Gran torre cúmulo / yunque (cumulonimbus épico con cima plana en días dramáticos!)
+          float sc = 0.86 + cover * 0.30 + (h2 - 0.5) * 0.16;
           float flip = h1 > 0.5 ? 1.0 : -1.0;
-          float baseEl = 0.13 + h3 * 0.03;
-          d = max(d, puff(q, vec2(-0.32 * flip, baseEl), 0.14 * sc, vec2(0.85, 1.55)));
-          d = max(d, puff(q, vec2( 0.28 * flip, baseEl + 0.01), 0.15 * sc, vec2(0.85, 1.55)));
-          d = max(d, puff(q, vec2(-0.04 * flip, baseEl + 0.05), 0.19 * sc, vec2(0.95, 1.48)));
-          d = max(d, puff(q, vec2(-0.19 * flip, baseEl + 0.14 * sc), 0.15 * sc, vec2(1.00, 1.45)));
-          d = max(d, puff(q, vec2( 0.16 * flip, baseEl + 0.11 * sc), 0.13 * sc, vec2(1.00, 1.45)));
-          d = max(d, puff(q, vec2(-0.05 * flip, baseEl + 0.22 * sc), 0.13 * sc, vec2(1.05, 1.42)));
-          d = max(d, puff(q, vec2( 0.06 * flip, baseEl + 0.28 * sc), 0.095 * sc, vec2(1.10, 1.42)));
-          // Copo pequeño satélite flotando a un lado
-          d = max(d, puff(q, vec2(-0.46 * flip, baseEl + 0.24 + h4 * 0.08), 0.052 * sc, vec2(1.0, 1.5)));
-        } else if (h1 > 0.54 && (cover + 0.30 > h2 * 0.85)) {
-          // ARQUETIPO 2: Nube alargada horizontal de brisa (estratos suaves bajos/medios)
-          float cy = 0.14 + h3 * 0.16;
-          float sc = 0.78 + h4 * 0.36;
-          float sx = (h2 - 0.5) * 0.24;
-          d = max(d, puff(q, vec2(sx - 0.28, cy), 0.105 * sc, vec2(0.55, 2.35)));
-          d = max(d, puff(q, vec2(sx + 0.02, cy + 0.025), 0.125 * sc, vec2(0.58, 2.15)));
-          d = max(d, puff(q, vec2(sx + 0.30, cy - 0.005), 0.095 * sc, vec2(0.55, 2.40)));
-          if (h4 > 0.45) d = max(d, puff(q, vec2(sx - 0.08, cy + 0.055), 0.078 * sc, vec2(0.85, 1.80)));
-        } else if (h1 > 0.20 && (cover + 0.45 > h3 * 0.90)) {
-          // ARQUETIPO 3: Pequeños copos algodonosos dispersos a distintas alturas (mucho cielo abierto!)
-          float cy1 = 0.20 + h2 * 0.22;
-          float cy2 = 0.16 + h4 * 0.26;
-          d = max(d, puff(q, vec2((h3 - 0.5) * 0.55, cy1), 0.072 + h4 * 0.030, vec2(0.85, 1.75)));
-          d = max(d, puff(q, vec2((h3 - 0.5) * 0.55 + 0.11, cy1 - 0.015), 0.055, vec2(0.85, 1.85)));
-          if (h2 > 0.38) {
-            d = max(d, puff(q, vec2((h1 - 0.4) * 0.72, cy2), 0.052 + h3 * 0.022, vec2(0.92, 1.65)));
+          float baseEl = 0.12 + h3 * 0.03;
+          d = max(d, puff(q, vec2(-0.34 * flip, baseEl), 0.14 * sc, vec2(0.82, 1.58)));
+          d = max(d, puff(q, vec2( 0.30 * flip, baseEl + 0.01), 0.15 * sc, vec2(0.82, 1.58)));
+          d = max(d, puff(q, vec2(-0.04 * flip, baseEl + 0.05), 0.19 * sc, vec2(0.92, 1.48)));
+          d = max(d, puff(q, vec2(-0.20 * flip, baseEl + 0.14 * sc), 0.15 * sc, vec2(0.98, 1.45)));
+          d = max(d, puff(q, vec2( 0.17 * flip, baseEl + 0.12 * sc), 0.14 * sc, vec2(0.98, 1.45)));
+          d = max(d, puff(q, vec2(-0.05 * flip, baseEl + 0.23 * sc), 0.135 * sc, vec2(1.02, 1.42)));
+          d = max(d, puff(q, vec2( 0.06 * flip, baseEl + 0.29 * sc), 0.10 * sc, vec2(1.08, 1.42)));
+          // Yunque superior alargado en días de régimen alto (tormenta / épico)
+          if (regime > 2.0) {
+            d = max(d, puff(q, vec2(0.14 * flip, baseEl + 0.31 * sc), 0.115 * sc, vec2(0.45, 2.55)));
           }
+          d = max(d, puff(q, vec2(-0.48 * flip, baseEl + 0.25 + h4 * 0.07), 0.054 * sc, vec2(1.0, 1.5)));
+        } else if (h1 > 0.72 && (regime > 1.3 || cover > 0.52)) {
+          // ARQUETIPO 2: Bancos anchos de estratocúmulos escalonados (cintas suaves en 2 niveles)
+          float cy = 0.13 + h3 * 0.14;
+          float sc = 0.80 + h4 * 0.38;
+          float sx = (h2 - 0.5) * 0.22;
+          d = max(d, puff(q, vec2(sx - 0.34, cy), 0.105 * sc, vec2(0.50, 2.45)));
+          d = max(d, puff(q, vec2(sx + 0.00, cy + 0.022), 0.13 * sc, vec2(0.52, 2.20)));
+          d = max(d, puff(q, vec2(sx + 0.34, cy - 0.006), 0.10 * sc, vec2(0.50, 2.45)));
+          d = max(d, puff(q, vec2(sx - 0.10, cy + 0.058), 0.082 * sc, vec2(0.75, 1.95)));
+        } else if (h1 > 0.54 && (cover + 0.28 > h2 * 0.80)) {
+          // ARQUETIPO 3: Nube lenticular / ola de montaña (silueta aerodinámica en capas finas!)
+          float cy = 0.20 + h3 * 0.16;
+          float sx = (h2 - 0.5) * 0.26;
+          float sc = 0.82 + h4 * 0.34;
+          d = max(d, puff(q, vec2(sx, cy), 0.115 * sc, vec2(0.42, 3.15)));
+          d = max(d, puff(q, vec2(sx + 0.04, cy + 0.032), 0.088 * sc, vec2(0.50, 3.10)));
+          if (h4 > 0.45) d = max(d, puff(q, vec2(sx - 0.02, cy + 0.060), 0.062 * sc, vec2(0.58, 3.00)));
+        } else if (h1 > 0.34 && (cover + 0.38 > h3 * 0.88)) {
+          // ARQUETIPO 4: Cúmulos esponjosos medianos en trío (nubes clásicas de buen tiempo)
+          float cy = 0.17 + h2 * 0.16;
+          float sx = (h3 - 0.5) * 0.30;
+          float sc = 0.78 + h4 * 0.32;
+          d = max(d, puff(q, vec2(sx - 0.16, cy), 0.088 * sc, vec2(0.85, 1.65)));
+          d = max(d, puff(q, vec2(sx + 0.02, cy + 0.038), 0.108 * sc, vec2(0.92, 1.55)));
+          d = max(d, puff(q, vec2(sx + 0.18, cy + 0.005), 0.082 * sc, vec2(0.85, 1.70)));
+        } else if (h1 > 0.16 && (cover + 0.48 > h4 * 0.92)) {
+          // ARQUETIPO 5: Copos algodonosos dispersos a gran altura (dejan respirar mucho cielo!)
+          float cy1 = 0.24 + h2 * 0.22;
+          float cy2 = 0.18 + h4 * 0.24;
+          d = max(d, puff(q, vec2((h3 - 0.5) * 0.58, cy1), 0.068 + h4 * 0.026, vec2(0.85, 1.75)));
+          d = max(d, puff(q, vec2((h3 - 0.5) * 0.58 + 0.11, cy1 - 0.012), 0.052, vec2(0.85, 1.85)));
+          if (h2 > 0.40) d = max(d, puff(q, vec2((h1 - 0.3) * 0.72, cy2), 0.048 + h3 * 0.020, vec2(0.92, 1.65)));
         }
-        // ARQUETIPO 4 (h1 <= 0.20): Claro abierto de cielo azul/atardecer para que respire el horizonte!
+        // ARQUETIPO 6 (h1 <= 0.16): Claro abierto de cielo despejado!
         best = max(best, d);
       }
-      // Borde festoneado pixel-art orgánico tipo coliflor (sin líneas rectas!)
-      float rimNoise = (vnoise(vec2(uSh * 13.5, el * 32.0)) - 0.46) * 0.036
-                     + (vnoise(vec2(uSh * 27.0, el * 66.0)) - 0.50) * 0.016;
+      return best;
+    }
+    float cumulusField(float u, float el, float cover, float drift){
+      float uSh = u + drift;
+      float d0 = floor(uDaySeed);
+      float df = smoothstep(0.15, 0.85, fract(uDaySeed));
+      float f0 = cumulusSector(uSh, el, cover, d0, uCloudRegime);
+      float f1 = cumulusSector(uSh + 0.35, el, cover, d0 + 1.0, uCloudRegime);
+      float best = mix(f0, f1, df);
+      // Borde festoneado pixel-art orgánico tipo coliflor
+      float rimNoise = (vnoise(vec2(uSh * 14.5 + d0 * 3.1, el * 34.0)) - 0.46) * 0.036
+                     + (vnoise(vec2(uSh * 29.0, el * 68.0)) - 0.50) * 0.016;
       return best + rimNoise;
     }
     void main(){
@@ -7895,20 +7934,25 @@
       }
 
       if (d.y > .02) {
-        // NUBES VARIADAS 360° (12 sectores sin repetición + solo 1-2 torres grandes + estratos + copos altos!)
+        // NUBES VARIADAS 360° (16 sectores dinámicos según el día + cirros fibrosos altos!)
         float az = atan(d.z, d.x);
-        float uRaw = fract(az / 6.2831853 + 0.5) * 12.0;
-        float uQ = floor(uRaw * 64.0) / 64.0;
+        float uRaw = fract(az / 6.2831853 + 0.5) * 16.0;
+        float uQ = floor(uRaw * 56.0) / 56.0;
         float elQ = floor(d.y * 220.0) / 220.0;
         float drift = uTime * 0.0055;
         float cf = cumulusField(uQ, elQ, uCloud, drift);
-        // También suaves cirros altos sobre la cabeza si miras arriba (el > 0.45)
+        // Cirros fibrosos de gran altitud (más frecuentes en mañanas despejadas / régimen 0-1)
         float highWisp = -1.0;
-        if (d.y > 0.42) {
-          vec2 hp = floor((d.xz / (d.y + 0.22) * 1.15 + vec2(uTime * 0.004, 0.0)) * 28.0) / 28.0;
-          highWisp = (vnoise(hp) * 0.65 + vnoise(hp * 2.4) * 0.35) - (0.76 - uCloud * 0.08);
+        if (d.y > 0.24) {
+          vec2 hp = d.xz / (d.y + 0.20);
+          float angC = uDaySeed * 0.75;
+          mat2 rotC = mat2(cos(angC), -sin(angC), sin(angC), cos(angC));
+          vec2 hpR = rotC * hp * vec2(0.55, 2.35) + vec2(uTime * 0.006 + uDaySeed * 1.3, 0.0);
+          vec2 hpQ = floor(hpR * 28.0) / 28.0;
+          float cirrusBoost = (1.0 - smoothstep(0.6, 2.2, uCloudRegime)) * 0.14;
+          highWisp = (vnoise(hpQ) * 0.62 + vnoise(hpQ * 2.5 + 4.1) * 0.38) - (0.76 - uCloud * 0.08 - cirrusBoost);
         }
-        float cloudVal = max(cf, highWisp * 0.5);
+        float cloudVal = max(cf, highWisp * 0.55);
         if (cloudVal > 0.0) {
           float cfSun = cumulusField(uQ + 0.045, elQ + 0.022, uCloud, drift);
           float fold = vnoise(vec2((uQ + drift) * 15.0, elQ * 38.0));
@@ -8564,10 +8608,11 @@
     b.face(rings[rings.length - 1].slice().reverse(), cT, layer);
   }
 
-  // ÁRBOLES 3D PIXEL-ART ESCULPIDOS (Abeto escalonado ref.3, Arce otoñal en racimos ref.4, Abedul blanco dorado ref.5, Roble Ghibli ref.1!)
+  // ÁRBOLES 3D GRANDES Y ORGÁNICOS (Sin puntas agudas, copas frondosas redondeadas + racimos de hojas moviéndose con el viento!)
   function treeModel(b, x, y, z, palIdx, size, seed, lod, biome = 0) {
     const pal = TREE_PALETTES[palIdx] || TREE_PALETTES[0];
-    const sc = (size === 2 ? 1.32 : size === 1 ? 1.05 : 0.78) * (0.88 + hash2D(seed, 2, 9) * 0.28);
+    // Escala mucho más imponente y majestuosa (~1.48x más grandes!)
+    const sc = (size === 2 ? 1.92 : size === 1 ? 1.52 : 1.14) * (0.90 + hash2D(seed, 2, 9) * 0.24);
     const yaw = hash2D(seed, 5, 13) * 6.283;
     const conifer = palIdx === 0 || palIdx === 4;
     const snowy = palIdx === 4;
@@ -8578,23 +8623,23 @@
 
     if (lod > 0) {
       if (conifer) {
-        b.cyl(x, y - 0.2, z, 0.24 * sc, 0.08 * sc, 2.4 * sc, '#543c2a', T.BARK, 5);
+        b.cyl(x, y - 0.35, z, 0.28 * sc, 0.11 * sc, 2.5 * sc, '#543c2a', T.BARK, 6);
         for (let t = 0; t < 5; t++) {
-          const f = t / 4, r = 1.95 * sc * (1 - f * 0.74), yy = y + (1.35 + f * 5.2) * sc;
-          b.cyl(x, yy, z, r, r * 0.08, 1.85 * sc, snowy ? (t >= 3 ? hi : leaf) : (t % 2 ? '#3a6e3f' : '#234a35'), T.LEAF, 6);
+          const f = t / 4, r = 1.90 * sc * (1 - f * 0.68), yy = y + (1.75 + f * 5.25) * sc;
+          b.blob(x, yy, z, r, (0.95 - f * 0.22) * sc, r, snowy ? (t >= 3 ? hi : leaf) : (t % 2 ? '#3a6e3f' : '#234a35'), T.LEAF, seed + t, 0.10, 0);
         }
       } else if (palIdx === 5) {
-        b.cyl(x, y - 0.2, z, 0.22 * sc, 0.12 * sc, 4.4 * sc, '#80603c', T.BARK, 5);
-        b.blob(x, y + 4.4 * sc, z, 2.2 * sc, 0.9 * sc, 2.2 * sc, leaf, T.LEAF, seed, 0.25, 0);
+        b.cyl(x, y - 0.35, z, 0.24 * sc, 0.13 * sc, 4.4 * sc, '#80603c', T.BARK, 5);
+        b.blob(x, y + 4.4 * sc, z, 2.3 * sc, 0.95 * sc, 2.3 * sc, leaf, T.LEAF, seed, 0.12, 0);
       } else if (isBirch) {
-        b.cyl(x, y - 0.2, z, 0.20 * sc, 0.12 * sc, 3.8 * sc, '#f5eee6', T.BIRCH, 5);
-        b.blob(x, y + 5.2 * sc, z, 1.85 * sc, 2.45 * sc, 1.85 * sc, '#e8a814', T.LEAF, seed, 0.24, 0);
+        b.cyl(x, y - 0.35, z, 0.22 * sc, 0.12 * sc, 4.0 * sc, '#f5eee6', T.BIRCH, 5);
+        b.blob(x, y + 5.3 * sc, z, 2.05 * sc, 2.45 * sc, 2.05 * sc, '#e8a814', T.LEAF, seed, 0.11, 0);
       } else if (isAutumn) {
-        b.cyl(x, y - 0.2, z, 0.20 * sc, 0.12 * sc, 3.6 * sc, '#efcab6', T.BIRCH, 5);
-        b.blob(x, y + 5.1 * sc, z, 2.05 * sc, 2.35 * sc, 2.05 * sc, '#d66018', T.LEAF, seed, 0.25, 0);
+        b.cyl(x, y - 0.35, z, 0.22 * sc, 0.12 * sc, 3.8 * sc, '#efcab6', T.BIRCH, 5);
+        b.blob(x, y + 5.2 * sc, z, 2.18 * sc, 2.35 * sc, 2.18 * sc, '#d66018', T.LEAF, seed, 0.11, 0);
       } else {
-        b.cyl(x, y - 0.2, z, 0.30 * sc, 0.18 * sc, 2.8 * sc, '#523a27', T.BARK, 5);
-        b.blob(x, y + 4.3 * sc, z, (isSavanna ? 2.6 : 2.2) * sc, (isSavanna ? 1.25 : 1.75) * sc, (isSavanna ? 2.5 : 2.2) * sc, isSavanna ? leaf : '#3d6b34', T.LEAF, seed, 0.22, 0);
+        b.cyl(x, y - 0.35, z, 0.34 * sc, 0.20 * sc, 3.0 * sc, '#523a27', T.BARK, 6);
+        b.blob(x, y + 4.5 * sc, z, (isSavanna ? 2.7 : 2.35) * sc, (isSavanna ? 1.32 : 1.85) * sc, (isSavanna ? 2.6 : 2.35) * sc, isSavanna ? leaf : '#3d6b34', T.LEAF, seed, 0.10, 0);
       }
       return;
     }
@@ -8603,63 +8648,64 @@
     const S = (p) => [p[0] * sc, p[1] * sc, p[2] * sc];
     const bark = palIdx === 4 ? '#4a3a30' : palIdx === 5 ? '#82623e' : '#523a28';
 
+    // Racimos de hojas exteriores ligeras que ondean y tiemblan vivamente con la brisa (fx = 0.55..0.85!)
+    const addLeafTuft = (lx, ly, lz, r, cTop, sw = 0.68, idx = 0) => {
+      const a = hash2D(seed + idx, Math.round(lx * 11), 31) * Math.PI * 2;
+      const ca = Math.cos(a), sa = Math.sin(a), rr = r * sc, hh = r * 0.62 * sc;
+      const p0 = [lx * sc - ca * rr, ly * sc - hh * 0.25, lz * sc - sa * rr];
+      const p1 = [lx * sc + ca * rr, ly * sc - hh * 0.25, lz * sc + sa * rr];
+      const p2 = [lx * sc + ca * rr * 0.65 - sa * rr * 0.45, ly * sc + hh, lz * sc + sa * rr * 0.65 + ca * rr * 0.45];
+      const p3 = [lx * sc - ca * rr * 0.65 - sa * rr * 0.45, ly * sc + hh, lz * sc - sa * rr * 0.65 + ca * rr * 0.45];
+      b.face([p0, p1, p2, p3], cTop, T.LEAF, { sway: [sw * 0.55, sw * 0.55, sw, sw] });
+      b.face([p3, p2, p1, p0], mul(col(cTop), 0.84), T.LEAF, { sway: [sw, sw, sw * 0.55, sw * 0.55] });
+    };
+
     if (conifer) {
-      // === IMAGEN 3: ABETO / PINO ALTO ESCALONADO (9 pisos de frondas colgantes + base musgosa!) ===
-      for (let k = 0; k < 4; k++) {
-        const a = k * 1.57 + 0.35;
-        addTube(b, S([0, 0.65, 0]), S([Math.cos(a) * 0.62, -0.30, Math.sin(a) * 0.62]), 0.22 * sc, 0.08 * sc, 4, bark, T.BARK);
+      // === CONÍFERA / ABETO MAJESTUOSO SIN PUNTAS (Cojines frondosos redondeados en pisos + hojas moviéndose!) ===
+      for (let k = 0; k < 5; k++) {
+        const a = k * 1.256 + 0.3;
+        addTube(b, S([0, 0.78, 0]), S([Math.cos(a) * 0.72, -0.40, Math.sin(a) * 0.72]), 0.24 * sc, 0.09 * sc, 5, bark, T.BARK);
       }
-      addTube(b, S([0, -0.35, 0]), S([0.04, 3.2, -0.02]), 0.32 * sc, 0.20 * sc, 6, bark, T.BARK);
-      addTube(b, S([0.04, 3.2, -0.02]), S([0.01, 7.2, 0.02]), 0.20 * sc, 0.05 * sc, 5, bark, T.BARK);
+      addTube(b, S([0, -0.45, 0]), S([0.05, 3.3, -0.02]), 0.34 * sc, 0.22 * sc, 7, bark, T.BARK);
+      addTube(b, S([0.05, 3.3, -0.02]), S([0.01, 6.8, 0.02]), 0.22 * sc, 0.08 * sc, 6, bark, T.BARK);
       if (!snowy) {
-        // Pequeño montículo de pasto con flores diminutas en la base del pino (ref. 3)
-        addOrganicOval(b, 0, 0.06 * sc, 0, 0.72 * sc, 0.14 * sc, 0.68 * sc, 6, 3, '#4c7a38', T.LEAF, 0.16, seed);
+        addOrganicOval(b, 0, 0.06 * sc, 0, 0.85 * sc, 0.16 * sc, 0.82 * sc, 7, 3, '#4c7a38', T.LEAF, 0.08, seed);
       }
-      const pDark = snowy ? dark : '#1b3830', pMid = snowy ? leaf : '#2c5b3b', pHi = snowy ? hi : '#559148';
-      const tiers = 9;
+      const pDark = snowy ? dark : '#1d3c32', pMid = snowy ? leaf : '#2e603d', pHi = snowy ? hi : '#58944a';
+      const tiers = 6;
       for (let ti = 0; ti < tiers; ti++) {
         const f = ti / (tiers - 1);
-        const yBase = 1.25 + f * 6.05;
-        const rad = 2.05 * (1 - f * 0.78) + (ti % 2 ? 0.14 : 0);
-        const boughs = ti < 4 ? 7 : ti < 7 ? 6 : 5;
-        const sw0 = 0.06 + f * 0.08, sw1 = 0.16 + f * 0.16;
-        for (let k = 0; k < boughs; k++) {
-          const a = (k / boughs) * Math.PI * 2 + ti * 0.78 + hash2D(seed + ti, k, 41) * 0.18;
-          const ca = Math.cos(a), sa = Math.sin(a);
-          const midR = rad * 0.56, tipR = rad * (0.92 + hash2D(ti, k + seed, 43) * 0.18), w = rad * 0.34;
-          const pRoot = S([0, yBase + 0.42, 0]);
-          const pRootB = S([0, yBase + 0.04, 0]);
-          const pMidL = S([ca * midR - sa * w, yBase + 0.06, sa * midR + ca * w]);
-          const pMidR = S([ca * midR + sa * w, yBase + 0.06, sa * midR - ca * w]);
-          const pMidTop = S([ca * midR * 0.85, yBase + 0.40, sa * midR * 0.85]);
-          const pTip = S([ca * tipR, yBase - 0.34 * (1 - f * 0.50), sa * tipR]);
-          const colTop = snowy ? leaf : ((ti + k) % 3 === 0 ? pHi : pMid);
-          b.face([pRoot, pMidTop, pTip, pMidL], colTop, T.LEAF, { sway: [sw0, sw0 * 1.4, sw1, sw0 * 1.4] });
-          b.face([pRoot, pMidR, pTip, pMidTop], mul(col(colTop), 0.86), T.LEAF, { sway: [sw0, sw0 * 1.4, sw1, sw0 * 1.4] });
-          b.face([pRootB, pMidL, pTip], pDark, T.LEAF, { sway: [sw0, sw0 * 1.4, sw1] });
-          b.face([pRootB, pTip, pMidR], mul(col(pDark), 0.88), T.LEAF, { sway: [sw0, sw1, sw0 * 1.4] });
+        const yBase = 1.65 + f * 5.05;
+        const rad = 1.88 * (1 - f * 0.68);
+        const lobes = ti < 2 ? 6 : ti < 4 ? 5 : 4;
+        const sw = 0.22 + f * 0.26;
+        // Cojín central redondeado de cada piso
+        addOrganicOval(b, 0, yBase * sc, 0, rad * 0.88 * sc, (0.58 - f * 0.12) * sc, rad * 0.88 * sc, 8, 4, pDark, T.LEAF, 0.08, seed + ti * 7, sw * 0.65);
+        for (let k = 0; k < lobes; k++) {
+          const a = (k / lobes) * Math.PI * 2 + ti * 0.65 + hash2D(seed + ti, k, 41) * 0.20;
+          const rr = rad * 0.68;
+          const lx = Math.cos(a) * rr, lz = Math.sin(a) * rr;
+          const colL = snowy ? leaf : ((ti + k) % 3 === 0 ? pHi : pMid);
+          addOrganicOval(b, lx * sc, (yBase - 0.12) * sc, lz * sc, rad * 0.56 * sc, (0.44 - f * 0.08) * sc, rad * 0.56 * sc, 7, 4, colL, T.LEAF, 0.09, seed + ti * 13 + k, sw);
           if (snowy) {
-            const snRoot = [pRoot[0], pRoot[1] + 0.14 * sc, pRoot[2]];
-            const snTop = [pMidTop[0], pMidTop[1] + 0.20 * sc, pMidTop[2]];
-            const snL = [pMidL[0] * 0.80, pMidL[1] + 0.18 * sc, pMidL[2] * 0.80];
-            const snR = [pMidR[0] * 0.80, pMidR[1] + 0.18 * sc, pMidR[2] * 0.80];
-            const snTip = [pTip[0] * 0.84, pTip[1] + 0.22 * sc, pTip[2] * 0.84];
-            b.face([snRoot, snTop, snTip, snL], hi, T.PLAIN, { sway: [sw0, sw0 * 1.4, sw1, sw0 * 1.4] });
-            b.face([snRoot, snR, snTip, snTop], mul(col(hi), 0.94), T.PLAIN, { sway: [sw0, sw0 * 1.4, sw1, sw0 * 1.4] });
+            addOrganicOval(b, lx * 0.92 * sc, (yBase + 0.16) * sc, lz * 0.92 * sc, rad * 0.44 * sc, 0.20 * sc, rad * 0.44 * sc, 6, 3, hi, T.PLAIN, 0.06, seed + k, sw);
+          } else if (ti < 5) {
+            addLeafTuft(lx * 1.32, yBase - 0.18, lz * 1.32, 0.42 * (1 - f * 0.35), (ti + k) % 2 ? pHi : pMid, 0.52 + f * 0.24, ti * 7 + k);
           }
         }
       }
-      addTube(b, S([0, 7.25, 0]), S([0, 8.35, 0]), 0.42 * sc, 0.02 * sc, 5, pHi, snowy ? T.PLAIN : T.LEAF, { fx: 0.24 });
+      // Copa superior suavemente redondeada (sin punta aguja!)
+      addOrganicOval(b, 0, 7.15 * sc, 0, 0.68 * sc, 0.72 * sc, 0.68 * sc, 7, 4, snowy ? hi : pHi, snowy ? T.PLAIN : T.LEAF, 0.08, seed + 99, 0.48);
     } else if (palIdx === 5) {
       if (size > 0) {
-        // Palmera de oasis con tronco curvo en S, cocos bajo la corona y 8 frondas arqueadas en V
-        const pts = [[0, -0.35, 0], [0.22, 1.25, 0.08], [0.58, 2.55, 0.14], [0.84, 3.85, 0.06], [0.76, 5.05, -0.04]].map(S);
-        const rads = [0.30, 0.24, 0.20, 0.17, 0.14].map(r => r * sc);
-        for (let i = 0; i < pts.length - 1; i++) addTube(b, pts[i], pts[i + 1], rads[i], rads[i + 1], 6, i % 2 ? bark : '#6e5032', T.BARK);
+        // Palmera de oasis frondosa con frondas suaves arqueadas al viento
+        const pts = [[0, -0.45, 0], [0.22, 1.35, 0.08], [0.58, 2.75, 0.14], [0.84, 4.05, 0.06], [0.76, 5.25, -0.04]].map(S);
+        const rads = [0.32, 0.25, 0.21, 0.17, 0.14].map(r => r * sc);
+        for (let i = 0; i < pts.length - 1; i++) addTube(b, pts[i], pts[i + 1], rads[i], rads[i + 1], 7, i % 2 ? bark : '#6e5032', T.BARK);
         const top = pts[pts.length - 1];
         for (let k = 0; k < 4; k++) {
           const a = k * 1.57 + 0.4;
-          addOval(b, top[0] + Math.cos(a) * 0.20 * sc, top[1] - 0.18 * sc, top[2] + Math.sin(a) * 0.20 * sc, 0.13 * sc, 0.15 * sc, 0.13 * sc, 5, 3, '#5e3c20', T.BARK);
+          addOval(b, top[0] + Math.cos(a) * 0.20 * sc, top[1] - 0.18 * sc, top[2] + Math.sin(a) * 0.20 * sc, 0.13 * sc, 0.15 * sc, 0.13 * sc, 6, 3, '#5e3c20', T.BARK);
         }
         for (let k = 0; k < 8; k++) {
           const a = (k / 8) * Math.PI * 2 + 0.25, ca = Math.cos(a), sa = Math.sin(a);
@@ -8669,216 +8715,236 @@
           const p2 = [top[0] + ca * reach * 0.76, top[1] + lift * 0.45, top[2] + sa * reach * 0.76];
           const p3 = [top[0] + ca * reach, top[1] - 0.85 * sc, top[2] + sa * reach];
           const side = (p, w, drop) => [[p[0] - sa * w * sc, p[1] - drop * sc, p[2] + ca * w * sc], [p[0] + sa * w * sc, p[1] - drop * sc, p[2] - ca * w * sc]];
-          const [l1, r1] = side(p1, 0.34, 0.12), [l2, r2] = side(p2, 0.38, 0.20);
-          b.face([p0, p1, l1], cF, T.LEAF, { sway: [0.12, 0.26, 0.28] });
-          b.face([p0, r1, p1], mul(col(cF), 0.88), T.LEAF, { sway: [0.12, 0.28, 0.26] });
-          b.face([p1, p2, l2, l1], cF, T.LEAF, { sway: [0.26, 0.44, 0.46, 0.28] });
-          b.face([p1, r1, r2, p2], mul(col(cF), 0.88), T.LEAF, { sway: [0.26, 0.28, 0.46, 0.44] });
-          b.face([p2, p3, l2], dark, T.LEAF, { sway: [0.44, 0.62, 0.46] });
-          b.face([p2, r2, p3], mul(col(dark), 0.90), T.LEAF, { sway: [0.44, 0.46, 0.62] });
+          const [l1, r1] = side(p1, 0.36, 0.12), [l2, r2] = side(p2, 0.40, 0.20);
+          b.face([p0, p1, l1], cF, T.LEAF, { sway: [0.16, 0.34, 0.36] });
+          b.face([p0, r1, p1], mul(col(cF), 0.88), T.LEAF, { sway: [0.16, 0.36, 0.34] });
+          b.face([p1, p2, l2, l1], cF, T.LEAF, { sway: [0.34, 0.56, 0.58, 0.36] });
+          b.face([p1, r1, r2, p2], mul(col(cF), 0.88), T.LEAF, { sway: [0.34, 0.36, 0.58, 0.56] });
+          b.face([p2, p3, l2], dark, T.LEAF, { sway: [0.56, 0.78, 0.58] });
+          b.face([p2, r2, p3], mul(col(dark), 0.90), T.LEAF, { sway: [0.56, 0.58, 0.78] });
         }
       } else {
-        addOrganicOval(b, 0, 0.55 * sc, 0, 1.05 * sc, 0.72 * sc, 1.0 * sc, 7, 3, leaf, T.LEAF, 0.28, seed, 0.14);
-        addOrganicOval(b, 0.42 * sc, 0.45 * sc, 0.32 * sc, 0.68 * sc, 0.52 * sc, 0.65 * sc, 6, 3, hi, T.LEAF, 0.24, seed + 2, 0.16);
+        addOrganicOval(b, 0, 0.55 * sc, 0, 1.05 * sc, 0.72 * sc, 1.0 * sc, 8, 4, leaf, T.LEAF, 0.10, seed, 0.22);
+        addOrganicOval(b, 0.42 * sc, 0.45 * sc, 0.32 * sc, 0.68 * sc, 0.52 * sc, 0.65 * sc, 7, 3, hi, T.LEAF, 0.10, seed + 2, 0.28);
       }
     } else if (isAutumn) {
-      // === IMAGEN 4: ÁRBOL OTOÑAL ALTO DE TRONCO CLARO RAYADO + RACIMOS COBRIZOS/NARANJAS/BURDEOS! ===
+      // === ARCE OTOÑAL GIGANTE (Copa mullida sin puntas + 14 hojas exteriores vibrando al viento!) ===
       const tCol = '#efcbb6';
-      addTube(b, S([0, -0.35, 0]), S([0.08, 2.20, -0.04]), 0.24 * sc, 0.18 * sc, 7, tCol, T.BIRCH);
-      addTube(b, S([0.08, 2.20, -0.04]), S([-0.04, 4.35, 0.04]), 0.18 * sc, 0.13 * sc, 6, tCol, T.BIRCH);
-      addTube(b, S([-0.04, 4.35, 0.04]), S([0.02, 5.95, 0.00]), 0.13 * sc, 0.06 * sc, 5, tCol, T.BIRCH);
-      // Ramas pálidas visibles asomando entre los racimos frondosos
+      for (let k = 0; k < 4; k++) {
+        const a = k * 1.57 + 0.4;
+        addTube(b, S([0, 0.72, 0]), S([Math.cos(a) * 0.68, -0.40, Math.sin(a) * 0.68]), 0.22 * sc, 0.08 * sc, 5, tCol, T.BIRCH);
+      }
+      addTube(b, S([0, -0.45, 0]), S([0.08, 2.25, -0.04]), 0.27 * sc, 0.20 * sc, 7, tCol, T.BIRCH);
+      addTube(b, S([0.08, 2.25, -0.04]), S([-0.04, 4.40, 0.04]), 0.20 * sc, 0.14 * sc, 6, tCol, T.BIRCH);
+      addTube(b, S([-0.04, 4.40, 0.04]), S([0.02, 6.00, 0.00]), 0.14 * sc, 0.07 * sc, 5, tCol, T.BIRCH);
       const brs = [
-        [[-0.02, 3.65, 0.02], [ 1.15, 4.45,  0.55]],
-        [[-0.02, 3.85, 0.02], [-1.10, 4.65,  0.40]],
-        [[-0.02, 4.10, 0.02], [ 0.30, 4.95, -1.05]],
-        [[ 0.00, 4.85, 0.02], [-0.85, 5.75, -0.45]],
-        [[ 0.00, 5.15, 0.02], [ 0.85, 6.05, -0.25]],
+        [[-0.02, 3.65, 0.02], [ 1.25, 4.45,  0.58]],
+        [[-0.02, 3.85, 0.02], [-1.20, 4.65,  0.42]],
+        [[-0.02, 4.10, 0.02], [ 0.32, 4.95, -1.12]],
+        [[ 0.00, 4.85, 0.02], [-0.90, 5.75, -0.48]],
+        [[ 0.00, 5.15, 0.02], [ 0.90, 6.05, -0.28]],
       ];
-      for (const [p0, p1] of brs) addTube(b, S(p0), S(p1), 0.095 * sc, 0.038 * sc, 5, '#e2b8a3', T.BIRCH);
-      // 11 racimos redondeados con gradiente burdeos profundo -> óxido -> naranja vivo -> ámbar!
+      for (const [p0, p1] of brs) addTube(b, S(p0), S(p1), 0.105 * sc, 0.042 * sc, 5, '#e2b8a3', T.BIRCH);
       const cPlum = '#58192c', cRust = '#aa381d', cTang = '#e37218', cGold = '#f5a524';
       const puffs = [
-        [ 0.00, 3.65,  0.00, 1.05, 0.85, 1.02, cPlum, 0.14],
-        [ 1.12, 4.25,  0.58, 0.98, 0.88, 0.95, cRust, 0.20],
-        [-1.12, 4.45,  0.42, 1.02, 0.92, 0.96, cTang, 0.22],
-        [ 0.28, 4.65, -1.05, 1.00, 0.88, 0.95, cPlum, 0.20],
-        [-0.32, 4.10,  0.98, 0.96, 0.86, 0.92, cTang, 0.20],
-        [ 1.05, 5.20, -0.42, 0.96, 0.88, 0.92, cRust, 0.24],
-        [-0.95, 5.45, -0.35, 0.98, 0.90, 0.94, cTang, 0.24],
-        [ 0.12, 5.25,  0.32, 1.12, 1.02, 1.08, cTang, 0.24],
-        [-0.55, 6.15,  0.22, 0.88, 0.80, 0.86, cGold, 0.28],
-        [ 0.65, 6.05, -0.18, 0.85, 0.78, 0.84, cRust, 0.28],
-        [-0.05, 6.85,  0.00, 0.92, 0.85, 0.88, cGold, 0.32],
+        [ 0.00, 3.70,  0.00, 1.18, 0.92, 1.14, cPlum, 0.20],
+        [ 1.20, 4.25,  0.60, 1.08, 0.94, 1.04, cRust, 0.28],
+        [-1.18, 4.45,  0.44, 1.10, 0.96, 1.04, cTang, 0.30],
+        [ 0.30, 4.65, -1.10, 1.08, 0.94, 1.02, cPlum, 0.28],
+        [-0.34, 4.10,  1.04, 1.04, 0.90, 1.00, cTang, 0.28],
+        [ 1.10, 5.20, -0.44, 1.04, 0.92, 1.00, cRust, 0.32],
+        [-1.00, 5.45, -0.36, 1.06, 0.94, 1.02, cTang, 0.32],
+        [ 0.12, 5.25,  0.34, 1.22, 1.08, 1.16, cTang, 0.32],
+        [-0.58, 6.15,  0.22, 0.96, 0.86, 0.92, cGold, 0.38],
+        [ 0.68, 6.05, -0.18, 0.92, 0.84, 0.90, cRust, 0.38],
+        [-0.05, 6.85,  0.00, 1.00, 0.90, 0.96, cGold, 0.42],
       ];
       puffs.forEach(([px, py, pz, rx, ry, rz, cP, sw], idx) => {
-        addOrganicOval(b, px * sc, py * sc, pz * sc, rx * sc, ry * sc, rz * sc, 7, 4, cP, T.LEAF, 0.22, seed + idx * 3, sw);
+        addOrganicOval(b, px * sc, py * sc, pz * sc, rx * sc, ry * sc, rz * sc, 9, 5, cP, T.LEAF, 0.09, seed + idx * 3, sw);
+        addLeafTuft(px * 1.26, py - 0.15, pz * 1.26, 0.52, idx % 2 ? cGold : cTang, 0.68, idx);
       });
     } else if (isBirch) {
-      // === IMAGEN 5: ABEDUL BLANCO CON RAYAS NEGRAS Y COPA DORADA ALTA CON RAMAS BLANCAS VISIBLES! ===
+      // === ABEDUL BLANCO DORADO ALTO (Copa suave redondeada + hojas doradas temblando en la brisa!) ===
       const bWhite = '#f6efe6';
-      addTube(b, S([0, -0.35, 0]), S([0.05, 2.35, 0.02]), 0.23 * sc, 0.17 * sc, 7, bWhite, T.BIRCH);
-      addTube(b, S([0.05, 2.35, 0.02]), S([-0.04, 4.55, -0.02]), 0.17 * sc, 0.11 * sc, 6, bWhite, T.BIRCH);
-      addTube(b, S([-0.04, 4.55, -0.02]), S([0.04, 6.65, 0.02]), 0.11 * sc, 0.04 * sc, 5, bWhite, T.BIRCH);
-      // Ramas blancas nítidas atravesando la copa amarilla (exactamente como la ref. 5!)
+      addTube(b, S([0, -0.45, 0]), S([0.05, 2.40, 0.02]), 0.26 * sc, 0.19 * sc, 7, bWhite, T.BIRCH);
+      addTube(b, S([0.05, 2.40, 0.02]), S([-0.04, 4.60, -0.02]), 0.19 * sc, 0.12 * sc, 6, bWhite, T.BIRCH);
+      addTube(b, S([-0.04, 4.60, -0.02]), S([0.04, 6.70, 0.02]), 0.12 * sc, 0.05 * sc, 5, bWhite, T.BIRCH);
       const brs = [
-        [[ 0.02, 3.25, 0.00], [ 1.12, 4.15,  0.52]],
-        [[ 0.02, 3.45, 0.00], [-1.05, 4.40,  0.35]],
-        [[-0.02, 4.15, 0.00], [ 0.78, 5.25, -0.78]],
-        [[-0.02, 4.55, 0.00], [-0.88, 5.65, -0.32]],
-        [[ 0.02, 5.35, 0.00], [ 0.65, 6.45,  0.38]],
-        [[ 0.02, 5.75, 0.00], [-0.45, 6.95, -0.20]],
+        [[ 0.02, 3.25, 0.00], [ 1.18, 4.15,  0.54]],
+        [[ 0.02, 3.45, 0.00], [-1.12, 4.40,  0.38]],
+        [[-0.02, 4.15, 0.00], [ 0.84, 5.25, -0.82]],
+        [[-0.02, 4.55, 0.00], [-0.94, 5.65, -0.35]],
+        [[ 0.02, 5.35, 0.00], [ 0.68, 6.45,  0.40]],
+        [[ 0.02, 5.75, 0.00], [-0.48, 6.95, -0.22]],
       ];
-      for (const [p0, p1] of brs) addTube(b, S(p0), S(p1), 0.08 * sc, 0.032 * sc, 5, bWhite, T.BIRCH);
+      for (const [p0, p1] of brs) addTube(b, S(p0), S(p1), 0.09 * sc, 0.036 * sc, 5, bWhite, T.BIRCH);
       const yDark = '#a86408', yMid = '#de9810', yHi = '#f7c518';
       const puffs = [
-        [ 0.00, 3.85,  0.00, 1.38, 1.00, 1.32, yDark, 0.16],
-        [ 0.95, 4.35,  0.48, 1.12, 1.05, 1.08, yMid,  0.22],
-        [-0.95, 4.50,  0.36, 1.15, 1.10, 1.08, yMid,  0.22],
-        [ 0.35, 4.65, -0.92, 1.10, 1.02, 1.06, yDark, 0.22],
-        [-0.45, 5.35, -0.45, 1.18, 1.12, 1.14, yMid,  0.25],
-        [ 0.68, 5.45,  0.22, 1.12, 1.10, 1.08, yHi,   0.26],
-        [-0.78, 5.85,  0.28, 1.02, 0.95, 0.98, yHi,   0.28],
-        [ 0.22, 6.35, -0.15, 1.05, 1.02, 1.00, yHi,   0.30],
-        [ 0.02, 7.15,  0.04, 0.82, 0.88, 0.80, yHi,   0.34],
+        [ 0.00, 3.90,  0.00, 1.48, 1.06, 1.42, yDark, 0.22],
+        [ 1.02, 4.38,  0.50, 1.20, 1.10, 1.16, yMid,  0.30],
+        [-1.02, 4.52,  0.38, 1.22, 1.14, 1.16, yMid,  0.30],
+        [ 0.38, 4.68, -0.96, 1.18, 1.06, 1.14, yDark, 0.30],
+        [-0.48, 5.38, -0.48, 1.26, 1.16, 1.22, yMid,  0.34],
+        [ 0.72, 5.48,  0.24, 1.18, 1.14, 1.14, yHi,   0.36],
+        [-0.82, 5.88,  0.30, 1.08, 0.98, 1.04, yHi,   0.38],
+        [ 0.24, 6.38, -0.16, 1.10, 1.06, 1.06, yHi,   0.40],
+        [ 0.02, 7.18,  0.04, 0.90, 0.92, 0.88, yHi,   0.44],
       ];
       puffs.forEach(([px, py, pz, rx, ry, rz, cP, sw], idx) => {
-        addOrganicOval(b, px * sc, py * sc, pz * sc, rx * sc, ry * sc, rz * sc, 7, 4, cP, T.LEAF, 0.22, seed + idx * 5, sw);
+        addOrganicOval(b, px * sc, py * sc, pz * sc, rx * sc, ry * sc, rz * sc, 9, 5, cP, T.LEAF, 0.09, seed + idx * 5, sw);
+        addLeafTuft(px * 1.28, py - 0.12, pz * 1.28, 0.50, idx % 2 ? yHi : yMid, 0.72, idx + 20);
       });
     } else {
-      // === IMAGEN 1 (Roble Ghibli frondoso esmeralda) y Acacia dorada de Sabana ===
-      for (let k = 0; k < 4; k++) {
-        const a = k * 1.57 + (isSavanna ? 0.55 : 0.25);
-        addTube(b, S([0, 0.88, 0]), S([Math.cos(a) * 0.92, -0.30, Math.sin(a) * 0.92]), 0.28 * sc, 0.10 * sc, 5, bark, T.BARK);
+      // === ROBLE MONUMENTAL ESMERALDA Y ACACIA DE SABANA (Copa esponjosa sin puntas + brisa viva en hojas!) ===
+      for (let k = 0; k < 5; k++) {
+        const a = k * 1.256 + (isSavanna ? 0.55 : 0.25);
+        addTube(b, S([0, 0.98, 0]), S([Math.cos(a) * 1.05, -0.40, Math.sin(a) * 1.05]), 0.30 * sc, 0.11 * sc, 6, bark, T.BARK);
       }
       const leanX = isSavanna ? -0.32 : 0.14, topX = isSavanna ? 0.18 : 0.04;
-      addTube(b, S([0, -0.35, 0]), S([leanX, 1.75, -0.08]), 0.42 * sc, 0.30 * sc, 6, bark, T.BARK);
-      addTube(b, S([leanX, 1.75, -0.08]), S([topX, 3.10, 0.06]), 0.30 * sc, 0.21 * sc, 6, bark, T.BARK);
+      addTube(b, S([0, -0.45, 0]), S([leanX, 1.85, -0.08]), 0.46 * sc, 0.33 * sc, 7, bark, T.BARK);
+      addTube(b, S([leanX, 1.85, -0.08]), S([topX, 3.20, 0.06]), 0.33 * sc, 0.23 * sc, 7, bark, T.BARK);
       const branches = isSavanna ? [
-        [[topX, 2.90, 0.06], [ 1.85, 4.05,  0.55]],
-        [[topX, 3.00, 0.06], [-1.65, 4.15,  0.48]],
-        [[topX, 2.95, 0.06], [ 0.25, 4.20, -1.55]],
-        [[topX, 3.10, 0.06], [-0.25, 4.45,  0.85]],
+        [[topX, 2.95, 0.06], [ 1.95, 4.10,  0.58]],
+        [[topX, 3.05, 0.06], [-1.75, 4.20,  0.50]],
+        [[topX, 3.00, 0.06], [ 0.28, 4.25, -1.65]],
+        [[topX, 3.15, 0.06], [-0.28, 4.50,  0.90]],
       ] : [
-        [[topX, 2.75, 0.06], [ 1.48, 3.80,  0.68]],
-        [[topX, 2.88, 0.06], [-1.38, 3.92,  0.58]],
-        [[topX, 2.85, 0.06], [ 0.28, 4.10, -1.32]],
-        [[topX, 2.95, 0.06], [-0.48, 4.40,  0.18]],
+        [[topX, 2.80, 0.06], [ 1.58, 3.85,  0.72]],
+        [[topX, 2.92, 0.06], [-1.48, 3.98,  0.62]],
+        [[topX, 2.90, 0.06], [ 0.30, 4.15, -1.40]],
+        [[topX, 3.00, 0.06], [-0.52, 4.48,  0.20]],
       ];
-      for (const [p0, p1] of branches) addTube(b, S(p0), S(p1), 0.16 * sc, 0.065 * sc, 5, bark, T.BARK);
+      for (const [p0, p1] of branches) addTube(b, S(p0), S(p1), 0.18 * sc, 0.075 * sc, 6, bark, T.BARK);
       const oDark = isSavanna ? dark : '#284c2a', oMid = isSavanna ? leaf : '#447636', oHi = isSavanna ? hi : '#6da846';
       const puffs = isSavanna ? [
-        [ 0.00, 4.25,  0.00, 1.75, 0.88, 1.65, oDark, 0.16],
-        [ 1.75, 4.22,  0.55, 1.48, 0.72, 1.32, oMid,  0.22],
-        [-1.60, 4.32,  0.45, 1.42, 0.70, 1.28, oMid,  0.22],
-        [ 0.28, 4.35, -1.45, 1.45, 0.74, 1.32, oDark, 0.22],
-        [-0.25, 4.65,  0.88, 1.25, 0.68, 1.15, oHi,   0.26],
-        [ 0.95, 4.92, -0.35, 1.35, 0.68, 1.22, oHi,   0.28],
-        [-0.65, 5.05, -0.20, 1.32, 0.72, 1.20, oHi,   0.30],
+        [ 0.00, 4.30,  0.00, 1.88, 0.94, 1.78, oDark, 0.22],
+        [ 1.85, 4.28,  0.58, 1.58, 0.78, 1.42, oMid,  0.30],
+        [-1.70, 4.38,  0.48, 1.52, 0.76, 1.38, oMid,  0.30],
+        [ 0.30, 4.40, -1.55, 1.55, 0.80, 1.42, oDark, 0.30],
+        [-0.28, 4.70,  0.92, 1.35, 0.74, 1.25, oHi,   0.36],
+        [ 1.00, 4.98, -0.38, 1.45, 0.74, 1.32, oHi,   0.38],
+        [-0.70, 5.10, -0.22, 1.42, 0.78, 1.30, oHi,   0.40],
       ] : [
-        [ 0.00, 4.25,  0.00, 1.68, 1.15, 1.58, oDark, 0.16],
-        [ 1.48, 3.95,  0.65, 1.32, 0.92, 1.25, oMid,  0.22],
-        [-1.42, 4.05,  0.58, 1.28, 0.90, 1.22, oMid,  0.22],
-        [ 0.30, 4.20, -1.32, 1.32, 0.94, 1.24, oDark, 0.22],
-        [-1.02, 4.30, -0.88, 1.18, 0.88, 1.12, oMid,  0.24],
-        [ 1.02, 4.85, -0.35, 1.22, 0.86, 1.15, oHi,   0.28],
-        [-0.52, 5.18,  0.24, 1.34, 0.95, 1.24, oHi,   0.30],
-        [ 0.26, 5.62,  0.05, 1.02, 0.74, 0.96, oHi,   0.32],
+        [ 0.00, 4.30,  0.00, 1.82, 1.24, 1.72, oDark, 0.22],
+        [ 1.58, 4.00,  0.68, 1.42, 1.00, 1.35, oMid,  0.30],
+        [-1.52, 4.10,  0.62, 1.38, 0.98, 1.32, oMid,  0.30],
+        [ 0.32, 4.25, -1.40, 1.42, 1.02, 1.34, oDark, 0.30],
+        [-1.08, 4.35, -0.94, 1.28, 0.96, 1.22, oMid,  0.32],
+        [ 1.08, 4.92, -0.38, 1.32, 0.94, 1.25, oHi,   0.38],
+        [-0.56, 5.25,  0.26, 1.44, 1.02, 1.34, oHi,   0.40],
+        [ 0.28, 5.70,  0.06, 1.12, 0.82, 1.06, oHi,   0.44],
       ];
       puffs.forEach(([px, py, pz, rx, ry, rz, cP, sw], idx) => {
-        addOrganicOval(b, px * sc, py * sc, pz * sc, rx * sc, ry * sc, rz * sc, 7, 4, cP, T.LEAF, 0.22, seed + idx, sw);
+        addOrganicOval(b, px * sc, py * sc, pz * sc, rx * sc, ry * sc, rz * sc, 9, 5, cP, T.LEAF, 0.09, seed + idx, sw);
+        addLeafTuft(px * 1.25, py - 0.16, pz * 1.25, 0.56, idx % 2 ? oHi : oMid, 0.74, idx + 40);
       });
     }
     b.pop();
   }
 
-  // FORMACIONES ROCOSAS 3D PIXEL-ART (4 variantes angulares escalonadas taupe-pizarra con matojos verdes estilo ref. 6!)
+  // FORMACIONES ROCOSAS 3D ESCULPIDAS (Peñascos asentados, estratos biselados, guijarros compañeros y musgo/liquen!)
   function rockModel(b, x, y, z, biome, isCoast, scale, seed) {
-    const sc = scale * 0.95;
+    const sc = scale * 1.15;
     const yaw = hash2D(seed, 3, 19) * 6.283;
     b.push(x, y, z, yaw);
-    const addMossTuft = (mx, mz, mr = 0.22) => {
-      addOrganicOval(b, mx * sc, 0.08 * sc, mz * sc, mr * sc, mr * 0.65 * sc, mr * 0.9 * sc, 5, 3, '#5c9c2e', T.LEAF, 0.18, seed + Math.round(mx * 17));
-      addOrganicOval(b, (mx + mr * 0.35) * sc, 0.14 * sc, (mz + mr * 0.2) * sc, mr * 0.55 * sc, mr * 0.45 * sc, mr * 0.55 * sc, 5, 2, '#86c43b', T.LEAF, 0.14, seed + Math.round(mz * 23));
+    const addMossTuft = (mx, my, mz, mr = 0.24, cA = '#467a2c', cB = '#7db33b') => {
+      addOrganicOval(b, mx * sc, my * sc, mz * sc, mr * sc, mr * 0.45 * sc, mr * 0.92 * sc, 6, 3, cA, T.LEAF, 0.10, seed + Math.round(mx * 17), 0.12);
+      addOrganicOval(b, (mx + mr * 0.30) * sc, (my + mr * 0.14) * sc, (mz + mr * 0.18) * sc, mr * 0.58 * sc, mr * 0.36 * sc, mr * 0.56 * sc, 5, 2, cB, T.LEAF, 0.08, seed + Math.round(mz * 23), 0.18);
+    };
+    const addPebbles = (cDark, cMid) => {
+      for (let k = 0; k < 4; k++) {
+        const a = k * 1.62 + hash2D(seed, k, 71) * 0.8;
+        const r = (1.15 + hash2D(seed, k, 73) * 0.65) * sc;
+        const pr = (0.18 + hash2D(seed, k, 79) * 0.16) * sc;
+        addOrganicOval(b, Math.cos(a) * r, -0.02 * sc, Math.sin(a) * r, pr * 1.2, pr * 0.65, pr, 6, 3, k % 2 ? cMid : cDark, T.STONE, 0.12, seed + k * 9);
+      }
     };
     if (biome === 2) {
-      // Glaciar: agujas hexagonales de hielo glacial biseladas
-      addTube(b, [0, -0.25 * sc, 0], [0.22 * sc, 2.05 * sc, 0.10 * sc], 0.56 * sc, 0.10 * sc, 6, '#7ac6db', T.PLAIN);
-      addTube(b, [0.22 * sc, 2.05 * sc, 0.10 * sc], [0.26 * sc, 2.38 * sc, 0.12 * sc], 0.10 * sc, 0.01 * sc, 6, '#e2f7ff', T.PLAIN);
-      addTube(b, [-0.68 * sc, -0.25 * sc, 0.35 * sc], [-1.05 * sc, 1.38 * sc, 0.55 * sc], 0.42 * sc, 0.07 * sc, 6, '#5ea8c2', T.PLAIN);
-      addTube(b, [0.74 * sc, -0.25 * sc, -0.32 * sc], [1.12 * sc, 1.25 * sc, -0.48 * sc], 0.38 * sc, 0.06 * sc, 6, '#6bb8d1', T.PLAIN);
-      addCrag(b, 0, -0.20 * sc, 0, 1.25 * sc, 0.55 * sc, 1.15 * sc, 6, [[1.05,0,0,0],[0.88,0.65,0,0],[0.62,1.0,0,0]], seed, '#3c778f', '#8ed5e8', T.PLAIN);
+      // Glaciar: cristalizaciones hexagonales biseladas + base de hielo fracturado
+      addTube(b, [0, -0.35 * sc, 0], [0.22 * sc, 2.05 * sc, 0.10 * sc], 0.58 * sc, 0.14 * sc, 6, '#7ac6db', T.PLAIN);
+      addTube(b, [0.22 * sc, 2.05 * sc, 0.10 * sc], [0.26 * sc, 2.38 * sc, 0.12 * sc], 0.14 * sc, 0.03 * sc, 6, '#e2f7ff', T.PLAIN);
+      addTube(b, [-0.72 * sc, -0.35 * sc, 0.35 * sc], [-1.05 * sc, 1.38 * sc, 0.55 * sc], 0.44 * sc, 0.09 * sc, 6, '#5ea8c2', T.PLAIN);
+      addTube(b, [0.76 * sc, -0.35 * sc, -0.32 * sc], [1.12 * sc, 1.25 * sc, -0.48 * sc], 0.40 * sc, 0.08 * sc, 6, '#6bb8d1', T.PLAIN);
+      addCrag(b, 0, -0.35 * sc, 0, 1.35 * sc, 0.65 * sc, 1.22 * sc, 7, [[1.10,0,0,0],[0.92,0.62,0,0],[0.65,1.0,0,0]], seed, '#3c778f', '#8ed5e8', T.PLAIN);
+      addPebbles('#48829a', '#9ad9ec');
     } else if (biome === 1) {
-      // Tundra: risco angular de pizarra azulada + mantos de nieve
-      addCrag(b, 0, -0.25 * sc, 0, 1.30 * sc, 1.65 * sc, 1.05 * sc, 6, [[1.08,0,0,0],[0.96,0.42,0.12*sc,0.05*sc],[0.74,0.82,0.22*sc,0.08*sc],[0.38,1.0,0.28*sc,0.08*sc]], seed, '#546473', '#8ba0b0');
-      addCrag(b, -0.95 * sc, -0.25 * sc, 0.45 * sc, 0.78 * sc, 0.95 * sc, 0.70 * sc, 5, [[1.05,0,0,0],[0.86,0.56,-0.10*sc,0],[0.40,1.0,-0.16*sc,0.04*sc]], seed + 3, '#4b5b69', '#7d92a3');
-      addOrganicOval(b, 0.24 * sc, 1.38 * sc, 0.08 * sc, 0.64 * sc, 0.22 * sc, 0.52 * sc, 6, 3, '#e8f1f5', T.PLAIN, 0.12, seed);
-      addOrganicOval(b, -1.08 * sc, 0.72 * sc, 0.46 * sc, 0.44 * sc, 0.16 * sc, 0.38 * sc, 5, 3, '#dce8ee', T.PLAIN, 0.12, seed + 1);
+      // Tundra: afloramiento de pizarra azulada en terrazas con gruesos cojines de nieve
+      addCrag(b, 0, -0.38 * sc, 0, 1.38 * sc, 1.65 * sc, 1.12 * sc, 7, [[1.14,0,0,0],[0.98,0.42,0.10*sc,0.04*sc],[0.76,0.80,0.18*sc,0.07*sc],[0.46,1.0,0.22*sc,0.06*sc]], seed, '#4a5a68', '#8ba0b0');
+      addCrag(b, -0.98 * sc, -0.35 * sc, 0.45 * sc, 0.84 * sc, 0.98 * sc, 0.74 * sc, 6, [[1.10,0,0,0],[0.88,0.56,-0.08*sc,0],[0.48,1.0,-0.12*sc,0.04*sc]], seed + 3, '#42515f', '#7d92a3');
+      addOrganicOval(b, 0.22 * sc, 1.28 * sc, 0.06 * sc, 0.70 * sc, 0.24 * sc, 0.56 * sc, 7, 3, '#e8f1f5', T.PLAIN, 0.08, seed);
+      addOrganicOval(b, -1.06 * sc, 0.65 * sc, 0.46 * sc, 0.48 * sc, 0.18 * sc, 0.42 * sc, 6, 3, '#dce8ee', T.PLAIN, 0.08, seed + 1);
+      addPebbles('#4b5b69', '#8ea3b3');
     } else if (biome === 3) {
-      // Desierto: arenisca estratificada tallada por el viento
-      addCrag(b, 0, -0.25 * sc, 0, 1.38 * sc, 0.68 * sc, 1.15 * sc, 7, [[1.08,0,0,0],[0.96,0.6,0,0],[0.88,1.0,0,0]], seed, '#9c623a', '#c4834d');
-      addCrag(b, 0.08 * sc, 0.36 * sc, -0.04 * sc, 1.12 * sc, 0.58 * sc, 0.94 * sc, 7, [[0.85,0,0,0],[1.06,0.55,0,0],[0.96,1.0,0,0]], seed + 2, '#b37142', '#d99b5e');
-      addCrag(b, 0.04 * sc, 0.88 * sc, -0.02 * sc, 0.95 * sc, 0.46 * sc, 0.82 * sc, 7, [[0.92,0,0,0],[1.08,0.6,0,0],[0.76,1.0,0,0]], seed + 4, '#c7824a', '#e6b273');
-      addCrag(b, -1.10 * sc, -0.20 * sc, 0.65 * sc, 0.54 * sc, 0.48 * sc, 0.48 * sc, 5, [[1.0,0,0,0],[0.9,0.6,0,0],[0.55,1.0,0,0]], seed + 6, '#a66a3e', '#d6975c');
+      // Desierto: mesas de arenisca estratificada en 3 estratos biselados + bloques caídos
+      addCrag(b, 0, -0.38 * sc, 0, 1.48 * sc, 0.74 * sc, 1.24 * sc, 8, [[1.12,0,0,0],[0.98,0.58,0,0],[0.90,1.0,0,0]], seed, '#9c623a', '#c4834d');
+      addCrag(b, 0.08 * sc, 0.30 * sc, -0.04 * sc, 1.18 * sc, 0.62 * sc, 0.98 * sc, 8, [[0.86,0,0,0],[1.06,0.55,0,0],[0.94,1.0,0,0]], seed + 2, '#b37142', '#d99b5e');
+      addCrag(b, 0.04 * sc, 0.84 * sc, -0.02 * sc, 0.98 * sc, 0.48 * sc, 0.84 * sc, 7, [[0.92,0,0,0],[1.06,0.58,0,0],[0.76,1.0,0,0]], seed + 4, '#c7824a', '#e6b273');
+      addCrag(b, -1.16 * sc, -0.30 * sc, 0.65 * sc, 0.58 * sc, 0.50 * sc, 0.52 * sc, 6, [[1.06,0,0,0],[0.90,0.60,0,0],[0.58,1.0,0,0]], seed + 6, '#a66a3e', '#d6975c');
+      addPebbles('#9c623a', '#d6975c');
     } else if (biome === 4) {
-      // Sabana: kopje de domos redondeados de granito ocre cálido
-      addOrganicOval(b, 0, 0.50 * sc, 0, 1.35 * sc, 0.78 * sc, 1.12 * sc, 7, 4, '#b58453', T.STONE, 0.14, seed);
-      addOrganicOval(b, -0.35 * sc, 1.05 * sc, -0.15 * sc, 0.82 * sc, 0.52 * sc, 0.72 * sc, 7, 3, '#cc9962', T.STONE, 0.12, seed + 2);
-      addOrganicOval(b, 1.02 * sc, 0.26 * sc, 0.52 * sc, 0.65 * sc, 0.44 * sc, 0.58 * sc, 6, 3, '#9c6e42', T.STONE, 0.14, seed + 4);
-      addOrganicOval(b, -0.98 * sc, 0.24 * sc, 0.62 * sc, 0.52 * sc, 0.36 * sc, 0.46 * sc, 6, 3, '#a67647', T.STONE, 0.14, seed + 6);
+      // Sabana: kopje de domos redondeados de granito ocre cálido + matojos secos
+      addOrganicOval(b, 0, 0.46 * sc, 0, 1.44 * sc, 0.82 * sc, 1.20 * sc, 8, 4, '#b58453', T.STONE, 0.11, seed);
+      addOrganicOval(b, -0.35 * sc, 1.02 * sc, -0.15 * sc, 0.88 * sc, 0.54 * sc, 0.78 * sc, 8, 4, '#cc9962', T.STONE, 0.10, seed + 2);
+      addOrganicOval(b, 1.06 * sc, 0.24 * sc, 0.54 * sc, 0.70 * sc, 0.46 * sc, 0.62 * sc, 7, 3, '#9c6e42', T.STONE, 0.11, seed + 4);
+      addOrganicOval(b, -1.02 * sc, 0.22 * sc, 0.64 * sc, 0.56 * sc, 0.38 * sc, 0.50 * sc, 7, 3, '#a67647', T.STONE, 0.11, seed + 6);
+      addPebbles('#8c6138', '#c4925a');
     } else if (isCoast) {
-      // Costa / Orilla: rocas húmedas escalonadas con base oscura
-      addCrag(b, 0, -0.25 * sc, 0, 1.42 * sc, 1.15 * sc, 1.18 * sc, 7, [[1.08,0,0,0],[1.02,0.42,0.04*sc,0],[0.82,0.82,0.02*sc,0.04*sc],[0.52,1.0,0,0.04*sc]], seed, '#3a3942', '#8e8a80');
-      addCrag(b, 1.08 * sc, -0.20 * sc, -0.35 * sc, 0.82 * sc, 0.68 * sc, 0.72 * sc, 6, [[1.05,0,0,0],[0.92,0.55,0,0],[0.54,1.0,0,0]], seed + 3, '#35343d', '#807c73');
+      // Costa / Orilla: peñascos costeros húmedos escalonados + rocas bajas de marea
+      addCrag(b, 0, -0.38 * sc, 0, 1.50 * sc, 1.22 * sc, 1.26 * sc, 8, [[1.12,0,0,0],[1.04,0.42,0.04*sc,0],[0.84,0.82,0.02*sc,0.04*sc],[0.54,1.0,0,0.04*sc]], seed, '#3a3942', '#8e8a80');
+      addCrag(b, 1.12 * sc, -0.32 * sc, -0.35 * sc, 0.88 * sc, 0.72 * sc, 0.76 * sc, 7, [[1.08,0,0,0],[0.92,0.55,0,0],[0.56,1.0,0,0]], seed + 3, '#35343d', '#807c73');
+      addPebbles('#36353e', '#7c7870');
     } else {
-      // === IMAGEN 6: 4 VARIANTES DE ROCAS ANGULARES ESCALONADAS TAUPE-GRIS CON SOMBRA PIZARRA Y MATOJOS VERDES! ===
-      const cSh = '#4a3d49', cMid = '#786b5e', cTop = '#a1957f';
+      // === ROCAS TEMPLADAS / BOSQUE / OTOÑO: 4 formaciones esculpidas con estratos, musgo en cimas y guijarros! ===
+      const cSh = '#4c464f', cMid = '#7a736b', cTop = '#a69f90';
       const variant = Math.abs(seed) % 4;
       if (variant === 0) {
-        // Variante 0: Monolito inclinado en diagonal con costillas escalonadas + hierba verde en ambos pies!
-        addCrag(b, -0.35 * sc, -0.25 * sc, 0, 1.12 * sc, 1.75 * sc, 0.86 * sc, 6, [
-          [1.12, 0.00, 0.00, 0],
-          [0.98, 0.38, 0.42 * sc, 0.04 * sc],
-          [0.74, 0.76, 0.86 * sc, 0.06 * sc],
-          [0.36, 1.00, 1.14 * sc, 0.04 * sc],
+        // Variante 0: Peñasco inclinado con repisas estratificadas + manto de musgo en la cima + guijarros
+        addCrag(b, -0.30 * sc, -0.38 * sc, 0, 1.24 * sc, 1.68 * sc, 0.96 * sc, 7, [
+          [1.16, 0.00, 0.00, 0],
+          [1.00, 0.38, 0.32 * sc, 0.04 * sc],
+          [0.78, 0.74, 0.64 * sc, 0.06 * sc],
+          [0.46, 1.00, 0.84 * sc, 0.04 * sc],
         ], seed, cSh, cTop);
-        addCrag(b, -0.82 * sc, -0.22 * sc, 0.32 * sc, 0.68 * sc, 0.72 * sc, 0.58 * sc, 5, [
-          [1.06, 0, 0, 0], [0.88, 0.62, 0.18 * sc, 0], [0.54, 1.0, 0.28 * sc, 0],
+        addCrag(b, -0.88 * sc, -0.35 * sc, 0.36 * sc, 0.76 * sc, 0.82 * sc, 0.66 * sc, 6, [
+          [1.10, 0, 0, 0], [0.90, 0.62, 0.14 * sc, 0], [0.58, 1.0, 0.22 * sc, 0],
         ], seed + 2, cSh, cMid);
-        addCrag(b, 0.58 * sc, -0.22 * sc, -0.25 * sc, 0.72 * sc, 0.88 * sc, 0.64 * sc, 5, [
-          [1.06, 0, 0, 0], [0.92, 0.58, 0.16 * sc, 0], [0.60, 1.0, 0.24 * sc, 0],
+        addCrag(b, 0.66 * sc, -0.35 * sc, -0.28 * sc, 0.80 * sc, 0.92 * sc, 0.70 * sc, 6, [
+          [1.10, 0, 0, 0], [0.92, 0.58, 0.12 * sc, 0], [0.62, 1.0, 0.18 * sc, 0],
         ], seed + 4, cSh, cTop);
-        addMossTuft(-1.18, 0.36, 0.26); addMossTuft(0.95, 0.44, 0.24); addMossTuft(0.18, -0.78, 0.20);
+        addMossTuft(0.45, 1.18, 0.04, 0.42);
+        addMossTuft(-1.18, 0.06, 0.42, 0.28); addMossTuft(1.02, 0.06, 0.46, 0.26);
+        addPebbles(cSh, cMid);
       } else if (variant === 1) {
-        // Variante 1: Gran roca maciza escalonada de cima plana con bloques laterales y grietas profundas!
-        addCrag(b, 0, -0.25 * sc, 0, 1.52 * sc, 0.92 * sc, 1.28 * sc, 7, [
-          [1.12, 0.00, 0, 0], [1.02, 0.55, 0, 0], [0.84, 1.00, -0.05 * sc, 0],
+        // Variante 1: Gran bloque macizo escalonado en 2 terrazas + piedra lateral + musgo frondoso
+        addCrag(b, 0, -0.38 * sc, 0, 1.62 * sc, 0.98 * sc, 1.38 * sc, 8, [
+          [1.16, 0.00, 0, 0], [1.04, 0.55, 0, 0], [0.86, 1.00, -0.04 * sc, 0],
         ], seed, cSh, cMid);
-        addCrag(b, -0.18 * sc, 0.42 * sc, -0.08 * sc, 0.96 * sc, 0.88 * sc, 0.82 * sc, 6, [
-          [1.04, 0.00, 0, 0], [0.92, 0.65, 0, 0], [0.74, 1.00, 0, 0],
+        addCrag(b, -0.18 * sc, 0.38 * sc, -0.08 * sc, 1.06 * sc, 0.92 * sc, 0.92 * sc, 7, [
+          [1.06, 0.00, 0, 0], [0.94, 0.65, 0, 0], [0.72, 1.00, 0, 0],
         ], seed + 3, cMid, cTop);
-        addCrag(b, 0.96 * sc, -0.22 * sc, 0.42 * sc, 0.76 * sc, 0.80 * sc, 0.68 * sc, 5, [
-          [1.05, 0, 0, 0], [0.90, 0.60, 0, 0], [0.68, 1.0, 0, 0],
+        addCrag(b, 1.02 * sc, -0.35 * sc, 0.44 * sc, 0.84 * sc, 0.84 * sc, 0.74 * sc, 6, [
+          [1.08, 0, 0, 0], [0.92, 0.60, 0, 0], [0.66, 1.0, 0, 0],
         ], seed + 6, cSh, cTop);
-        addMossTuft(-1.32, 0.55, 0.28); addMossTuft(1.38, -0.18, 0.22);
+        addMossTuft(-0.22, 1.22, -0.06, 0.48);
+        addMossTuft(-1.36, 0.06, 0.58, 0.30); addMossTuft(1.42, 0.06, -0.18, 0.24);
+        addPebbles(cSh, cMid);
       } else if (variant === 2) {
-        // Variante 2: Peñasco cúbico-angular biselado con piedra compañera acoplada!
-        addCrag(b, 0.14 * sc, -0.22 * sc, 0, 1.05 * sc, 1.08 * sc, 0.92 * sc, 5, [
-          [1.08, 0, 0, 0], [1.00, 0.62, 0.04 * sc, 0], [0.76, 1.0, -0.04 * sc, 0],
-        ], seed, cSh, cTop);
-        addCrag(b, -0.86 * sc, -0.20 * sc, 0.36 * sc, 0.62 * sc, 0.58 * sc, 0.56 * sc, 5, [
-          [1.05, 0, 0, 0], [0.88, 0.68, 0, 0], [0.62, 1.0, 0, 0],
-        ], seed + 5, cSh, cMid);
-        addMossTuft(-0.55, 0.76, 0.19);
+        // Variante 2: Grupo de 3 cantos rodados de granito musgoso (aspecto muy natural y sólido!)
+        addOrganicOval(b, 0.12 * sc, 0.42 * sc, 0, 1.18 * sc, 0.82 * sc, 1.04 * sc, 8, 5, cTop, T.STONE, 0.14, seed);
+        addOrganicOval(b, -0.88 * sc, 0.24 * sc, 0.42 * sc, 0.72 * sc, 0.54 * sc, 0.66 * sc, 7, 4, cMid, T.STONE, 0.14, seed + 5);
+        addOrganicOval(b, 0.88 * sc, 0.18 * sc, -0.44 * sc, 0.64 * sc, 0.44 * sc, 0.58 * sc, 7, 4, cSh, T.STONE, 0.14, seed + 9);
+        addMossTuft(0.10, 1.05, 0.02, 0.52);
+        addMossTuft(-0.62, 0.06, 0.82, 0.26);
+        addPebbles(cSh, cMid);
       } else {
-        // Variante 3: Afloramiento bajo ancho con lomo suave + guijarro vecino
-        addCrag(b, 0, -0.24 * sc, 0, 1.48 * sc, 0.66 * sc, 1.02 * sc, 6, [
-          [1.14, 0, 0, 0], [0.92, 0.58, 0.08 * sc, 0], [0.58, 1.0, 0.12 * sc, 0],
+        // Variante 3: Afloramiento bajo ancho con lomo suave + musgo en grietas + guijarros
+        addCrag(b, 0, -0.36 * sc, 0, 1.56 * sc, 0.72 * sc, 1.12 * sc, 8, [
+          [1.16, 0, 0, 0], [0.96, 0.58, 0.06 * sc, 0], [0.64, 1.0, 0.10 * sc, 0],
         ], seed, cSh, cTop);
-        addCrag(b, -1.42 * sc, -0.18 * sc, 0.25 * sc, 0.42 * sc, 0.32 * sc, 0.36 * sc, 5, [
-          [1.04, 0, 0, 0], [0.68, 1.0, 0, 0],
-        ], seed + 7, cSh, cMid);
-        addMossTuft(1.12, 0.42, 0.20);
+        addOrganicOval(b, -1.32 * sc, 0.10 * sc, 0.32 * sc, 0.56 * sc, 0.38 * sc, 0.48 * sc, 7, 3, cMid, T.STONE, 0.14, seed + 7);
+        addMossTuft(0.12, 0.34, 0.08, 0.44);
+        addMossTuft(1.18, 0.06, 0.44, 0.24);
+        addPebbles(cSh, cMid);
       }
     }
     b.pop();
@@ -10912,6 +10978,7 @@
   ];
   const TIME_PRESETS = [0.20, 0.475, 0.74, 0.01]; // Día -> Atardecer (Firewatch / Ártico!) -> Noche -> Amanecer
   let dayClock = 0.20;
+  let dayIndex = 1; // Avanza cada día para evolucionar variedad y régimen de nubes!
   let cloudClock = 0.35;
   let coldFactor = 0.0; // Transición suave [0..1] cuando entras en biomas helados (Tundra / Glaciar)!
   let curEnv = null;
@@ -12822,7 +12889,7 @@
   function cycleTime() {
     // Salta instantáneamente a la siguiente fase (Día -> Atardecer Firewatch -> Noche -> Amanecer) sin detener el ciclo de 20+20 min!
     let next = TIME_PRESETS.find(p => p > dayClock + 0.04);
-    if (next === undefined) next = TIME_PRESETS[0];
+    if (next === undefined) { next = TIME_PRESETS[0]; dayIndex++; }
     dayClock = next;
     curEnv = sampleDayEnv(dayClock, cloudClock, coldFactor);
     if (elTime) elTime.textContent = curEnv.label;
@@ -13014,8 +13081,10 @@
     const targetFbo = (pm.scale > 1 || pm.outline > 0 || pm.levels > 0) ? ensureFbo(w, h) : null;
     gl.bindFramebuffer(gl.FRAMEBUFFER, targetFbo ? targetFbo.fb : null);
     gl.viewport(0, 0, w, h);
-    // Avance real del ciclo continuo 20 min día / 20 min noche, ciclo de nubes y clima adaptado al bioma actual!
+    // Avance real del ciclo continuo 20 min día / 20 min noche, ciclo de nubes y clima diario adaptado al bioma actual!
+    const prevDayClock = dayClock;
     dayClock = (dayClock + dt / DAY_CYCLE_SEC) % 1;
+    if (dayClock < prevDayClock) dayIndex++;
     cloudClock = (cloudClock + dt / CLOUD_CYCLE_SEC) % 1;
     const curBiome = sampleTerrain(player.x / TILE, player.z / TILE).biome;
     const targetCold = curBiome === 2 ? 1.0 : curBiome === 1 ? 0.82 : 0.0;
@@ -13037,6 +13106,9 @@
     gl.uniform3fv(S.u.uSunDir, sun); gl.uniform3fv(S.u.uZen, env.zen); gl.uniform3fv(S.u.uFog, env.fog); gl.uniform3fv(S.u.uSunCol, env.sunC);
     gl.uniform1f(S.u.uTime, t); gl.uniform1f(S.u.uNight, env.night);
     gl.uniform1f(S.u.uSunset, env.sunset); gl.uniform1f(S.u.uCloud, env.cloud); gl.uniform1f(S.u.uCold, env.cold);
+    const daySeedVal = dayIndex + dayClock + (state.year || 1) * 0.37;
+    const cloudRegimeVal = 1.5 + 1.45 * Math.sin(daySeedVal * 1.15 + 0.4);
+    gl.uniform1f(S.u.uDaySeed, daySeedVal); gl.uniform1f(S.u.uCloudRegime, cloudRegimeVal);
     gl.bindVertexArray(null);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.depthMask(true);
